@@ -7,7 +7,7 @@ ideas connect. Runs in the browser, and later as iPhone, Mac and Windows apps, a
 
 **Status:** Kuteos 2 is being built on the `kuteos-2` branch. Its preview will run at
 `kuteos.com/next/`. kuteos.com itself still serves the classic app (`classic/`) until switch-over.
-The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md).
+The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md). Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY.md).
 
 ## Layout
 
