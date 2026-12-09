@@ -167,16 +167,27 @@ export async function saveRemoteState(userId, state, attempt = 1) {
   return { ok: false }
 }
 
-// ── Shared grocery lists and guest lists (public by link token) ──
+// ── Shared grocery lists and guest lists ──
+// Each request carries the list's link token in an `x-share-token` header. The database
+// rules (supabase/policies/share-links.sql) only show or change the row with that token,
+// so nobody can list or edit shared lists they don't have the link for.
+
+const SHARE_TOKEN_HEADER = 'x-share-token'
 
 export async function saveGroceryShare(token, name, items) {
   return supabase
     .from('grocery_shares')
     .upsert({ token, name, items, updated_at: new Date().toISOString() }, { onConflict: 'token' })
+    .setHeader(SHARE_TOKEN_HEADER, token)
 }
 
 export async function loadGroceryShare(token) {
-  const { data, error } = await supabase.from('grocery_shares').select('name, items').eq('token', token).single()
+  const { data, error } = await supabase
+    .from('grocery_shares')
+    .select('name, items')
+    .eq('token', token)
+    .setHeader(SHARE_TOKEN_HEADER, token)
+    .single()
   return error || !data ? null : data
 }
 
@@ -187,9 +198,15 @@ export async function saveGuestShare(token, ownerId, eventName, guests) {
       { token, owner_id: ownerId, event_name: eventName, guests, updated_at: new Date().toISOString() },
       { onConflict: 'token' },
     )
+    .setHeader(SHARE_TOKEN_HEADER, token)
 }
 
 export async function loadGuestShare(token) {
-  const { data, error } = await supabase.from('guest_shares').select('event_name, guests').eq('token', token).single()
+  const { data, error } = await supabase
+    .from('guest_shares')
+    .select('event_name, guests')
+    .eq('token', token)
+    .setHeader(SHARE_TOKEN_HEADER, token)
+    .single()
   return error || !data ? null : data
 }
