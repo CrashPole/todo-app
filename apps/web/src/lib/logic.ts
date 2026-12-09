@@ -289,8 +289,8 @@ export function correctionEvents(
 // Captures (brain dumps).
 // ---------------------------------------------------------------------------
 
-/** What this device knows about a sort it asked for (the server's `status` lags behind). */
-export type LocalSort = 'sorting' | 'waiting'
+/** The sorter can claim a dump again once it has been "sorting" this long (it probably crashed). */
+export const STALE_SORT_MS = 10 * 60_000
 
 export interface CaptureState {
   label: string
@@ -298,14 +298,29 @@ export interface CaptureState {
   canRetry: boolean
 }
 
-export function captureState(capture: CaptureRow, local: LocalSort | undefined, itemCount: number): CaptureState {
+/**
+ * How a dump reads in the app. `inFlight` means this device is waiting on a
+ * `process-capture` call for it right now (the call takes 20–60 s).
+ */
+export function captureState(
+  capture: CaptureRow,
+  inFlight: boolean,
+  itemCount: number,
+  now: Date = new Date(),
+): CaptureState {
   if (capture.status === 'done') {
     const n = itemCount === 1 ? '1 item' : `${itemCount} items`
     return { label: `Sorted · ${n}`, tone: 'done', canRetry: false }
   }
+  if (inFlight) return { label: 'Sorting…', tone: 'busy', canRetry: false }
   if (capture.status === 'failed') return { label: "Couldn't sort this one", tone: 'failed', canRetry: true }
-  if (capture.status === 'transcribing') return { label: 'Transcribing…', tone: 'busy', canRetry: false }
-  if (capture.status === 'sorting' || local === 'sorting') return { label: 'Sorting…', tone: 'busy', canRetry: false }
+  if (capture.status === 'transcribing' || capture.status === 'sorting') {
+    if (now.getTime() - Date.parse(capture.updated_at) > STALE_SORT_MS) {
+      return { label: 'Taking longer than usual', tone: 'waiting', canRetry: true }
+    }
+    const label = capture.status === 'sorting' ? 'Sorting…' : 'Transcribing…'
+    return { label, tone: 'busy', canRetry: false }
+  }
   return { label: 'Waiting to be sorted', tone: 'waiting', canRetry: true }
 }
 

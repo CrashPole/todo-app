@@ -25,7 +25,7 @@ function SuggestedCategories() {
           <div key={c.id} className="suggestion">
             <div>
               <p className="suggestion-title">
-                New category? <strong>{c.name}</strong>
+                New {c.scope === 'reading' ? 'reading category' : 'category'}? <strong>{c.name}</strong>
               </p>
               <p className="muted small">
                 Kuteos keeps seeing this theme

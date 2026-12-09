@@ -8,10 +8,10 @@
 //   write fails.
 import { DEFAULT_CATEGORIES } from '@kuteos/core'
 import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
-import type { RealtimeChannel } from '@supabase/supabase-js'
+import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
-import { correctionEvents, donePatch, ITEM_COLUMNS, type ItemPatch, type LocalSort } from './logic.ts'
+import { correctionEvents, donePatch, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
 import { supabase } from './supabase.ts'
 import { showToast } from './toast.ts'
 
@@ -29,8 +29,8 @@ export interface State {
   sync: SyncState
   /** Set when the server doesn't have Kuteos 2's tables yet (the migration hasn't run). */
   setupError: string | null
-  /** Sorts this device asked for, by capture id. */
-  localSort: Record<string, LocalSort>
+  /** Dumps this device is waiting on a `process-capture` call for, by capture id. */
+  sorting: Record<string, true>
 }
 
 const EMPTY: State = {
@@ -42,7 +42,7 @@ const EMPTY: State = {
   fresh: false,
   sync: 'idle',
   setupError: null,
-  localSort: {},
+  sorting: {},
 }
 
 let state: State = EMPTY
@@ -238,7 +238,6 @@ async function doRefresh(): Promise<void> {
       ready: true,
       fresh: true,
       setupError: null,
-      localSort: pruneLocalSort(state.localSort, captures),
     })
   } catch (e) {
     if (gen !== generation) return
@@ -255,14 +254,6 @@ async function doRefresh(): Promise<void> {
   }
 }
 
-function pruneLocalSort(local: Record<string, LocalSort>, captures: readonly CaptureRow[]) {
-  const next: Record<string, LocalSort> = {}
-  for (const [id, value] of Object.entries(local)) {
-    const capture = captures.find((c) => c.id === id)
-    if (!capture || capture.status === 'queued') next[id] = value
-  }
-  return next
-}
 
 // ---------------------------------------------------------------------------
 // Realtime
@@ -310,15 +301,7 @@ function upsertRow(table: Table, raw: Record<string, unknown>) {
   const current = index >= 0 ? list[index] : undefined
   if (current?.updated_at && row.updated_at && current.updated_at > row.updated_at) return
   const next = index >= 0 ? list.with(index, row) : [row, ...list]
-  const patch: Partial<State> = { [table]: next }
-  if (table === 'captures') {
-    const capture = row as unknown as CaptureRow
-    if (capture.status !== 'queued' && state.localSort[capture.id]) {
-      const { [capture.id]: _, ...rest } = state.localSort
-      patch.localSort = rest
-    }
-  }
-  setState(patch)
+  setState({ [table]: next } as Partial<State>)
 }
 
 function removeRow(table: Table, id: string) {
@@ -354,27 +337,77 @@ export async function addCapture(text: string): Promise<CaptureRow> {
   return capture
 }
 
-function setLocalSort(captureId: string, value: LocalSort | undefined) {
-  const { [captureId]: _, ...rest } = state.localSort
-  setState({ localSort: value ? { ...rest, [captureId]: value } : rest })
+function setSorting(captureId: string, inFlight: boolean) {
+  const { [captureId]: _, ...rest } = state.sorting
+  setState({ sorting: inFlight ? { ...rest, [captureId]: true } : rest })
+}
+
+function timeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone
+  } catch {
+    return undefined
+  }
+}
+
+interface SorterFailure {
+  status: number | null
+  /** The sorter's own code (bad_request, busy, sorter_failed, ...); null if it never answered. */
+  code: string | null
+  message: string | null
+}
+
+/** process-capture answers errors with `{ error, code, capture_id }`. */
+async function readFailure(error: unknown): Promise<SorterFailure> {
+  if (!(error instanceof FunctionsHttpError)) return { status: null, code: null, message: null }
+  const response = error.context as Response
+  let body: { error?: unknown; code?: unknown; capture_id?: unknown } | null = null
+  try {
+    body = await response.json()
+  } catch {
+    // not JSON
+  }
+  // A 404 without capture_id comes from the gateway: the function isn't deployed.
+  const fromSorter = typeof body?.capture_id === 'string'
+  return {
+    status: response.status,
+    code: fromSorter && typeof body?.code === 'string' ? body.code : null,
+    message: fromSorter && typeof body?.error === 'string' ? body.error : null,
+  }
+}
+
+interface SorterResult {
+  items?: Record<string, unknown>[]
+  new_categories?: Record<string, unknown>[]
 }
 
 /**
- * Runs the `process-capture` Edge Function on a dump. If the function isn't deployed
- * or fails, the dump stays saved and shows as "Waiting to be sorted" with a retry.
+ * Runs the `process-capture` Edge Function on a dump. It answers once sorting is done
+ * (20–60 s), so the dump shows "Sorting…" for that whole time. If the function can't be
+ * reached, the dump stays saved and shows "Waiting to be sorted" with a retry.
  */
 export async function sortCapture(captureId: string): Promise<void> {
+  if (state.sorting[captureId]) return
   const gen = generation
-  setLocalSort(captureId, 'sorting')
-  const { error } = await supabase.functions.invoke('process-capture', { body: { capture_id: captureId } })
+  setSorting(captureId, true)
+  const { data, error } = await supabase.functions.invoke<SorterResult>('process-capture', {
+    body: { capture_id: captureId, timezone: timeZone() },
+  })
   if (gen !== generation) return
-  if (error) {
-    console.warn('Kuteos: process-capture failed', error)
-    setLocalSort(captureId, 'waiting')
-  } else {
-    setLocalSort(captureId, undefined)
+  const failure = error ? await readFailure(error) : null
+  if (gen !== generation) return
+  setSorting(captureId, false)
+  if (data) {
+    for (const category of data.new_categories ?? []) upsertRow('categories', category)
+    for (const item of data.items ?? []) upsertRow('items', item)
   }
+  if (failure && failure.code !== 'busy') console.warn('Kuteos: process-capture failed', failure, error)
+  // 409 busy: another tab or device is sorting it; its progress arrives over Realtime.
   await refreshCapture(captureId)
+  if (gen !== generation || !failure || failure.code === 'busy') return
+  const capture = state.captures.find((c) => c.id === captureId)
+  // A failed sort is shown on the dump itself; anything else gets a short note.
+  if (failure.message && capture?.status !== 'failed') showToast(`Couldn't sort that dump: ${failure.message}`)
 }
 
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */
@@ -386,7 +419,14 @@ async function refreshCapture(captureId: string): Promise<void> {
   ])
   if (gen !== generation) return
   if (capture.data) upsertRow('captures', capture.data)
-  for (const item of (items.data ?? []) as unknown as Record<string, unknown>[]) upsertRow('items', item)
+  if (items.error) return
+  const rows = items.data as unknown as Record<string, unknown>[]
+  // A retry replaces the dump's unreviewed items, so drop any that are gone.
+  const keep = new Set(rows.map((r) => r.id))
+  if (state.items.some((i) => i.capture_id === captureId && !keep.has(i.id))) {
+    setState({ items: state.items.filter((i) => i.capture_id !== captureId || keep.has(i.id)) })
+  }
+  for (const row of rows) upsertRow('items', row)
 }
 
 // ---------------------------------------------------------------------------

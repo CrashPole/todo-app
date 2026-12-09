@@ -4,12 +4,28 @@ import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { byNewest, captureState } from '../lib/logic.ts'
-import { acceptItems, deleteItem, sortCapture, updateItem, useAppState } from '../lib/store.ts'
-import { CategoryPicker, KindPicker, ItemMeta } from './Item.tsx'
+import { acceptItems, deleteItem, setCategoryStatus, sortCapture, updateItem, useAppState } from '../lib/store.ts'
+import { CategoryPicker, categoryById, KindPicker, ItemMeta } from './Item.tsx'
+
+/** The sorter filed this item under a category it is only suggesting: add it in one tap. */
+function SuggestedCategoryHint({ item }: { item: ItemRow }) {
+  const { categories } = useAppState()
+  const category = categoryById(categories, item.category_id)
+  if (category?.status !== 'suggested') return null
+  const what = category.scope === 'reading' ? 'reading category' : 'category'
+  return (
+    <p className="suggest-hint">
+      New {what} <strong>{category.name}</strong>
+      <button type="button" className="link" onClick={() => void setCategoryStatus(category.id, 'active')}>
+        Add it
+      </button>
+    </p>
+  )
+}
 
 export function CaptureStatus({ capture, itemCount }: { capture: CaptureRow; itemCount: number }) {
-  const { localSort } = useAppState()
-  const s = captureState(capture, localSort[capture.id], itemCount)
+  const { sorting } = useAppState()
+  const s = captureState(capture, Boolean(sorting[capture.id]), itemCount)
   return (
     <span className={`pill pill-${s.tone}`}>
       {s.tone === 'busy' && <LoaderCircle size={13} className="spin" aria-hidden="true" />}
@@ -19,8 +35,8 @@ export function CaptureStatus({ capture, itemCount }: { capture: CaptureRow; ite
 }
 
 export function RetryButton({ capture }: { capture: CaptureRow }) {
-  const { localSort } = useAppState()
-  const s = captureState(capture, localSort[capture.id], 0)
+  const { sorting } = useAppState()
+  const s = captureState(capture, Boolean(sorting[capture.id]), 0)
   if (!s.canRetry) return null
   return (
     <button type="button" className="ghost small" onClick={() => void sortCapture(capture.id)}>
@@ -78,6 +94,7 @@ function TrayItem({ item }: { item: ItemRow }) {
       />
       {item.body && <p className="tray-body">{item.body}</p>}
       <ItemMeta item={item} showKind={false} />
+      <SuggestedCategoryHint item={item} />
       <div className="tray-actions">
         <div className="chips">
           <CategoryPicker item={item} />

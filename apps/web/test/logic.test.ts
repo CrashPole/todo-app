@@ -199,7 +199,7 @@ describe('grouping', () => {
 })
 
 describe('dump status', () => {
-  const capture = (status: CaptureRow['status']): CaptureRow => ({
+  const capture = (status: CaptureRow['status'], updated_at = '2026-12-09T12:00:00.000Z'): CaptureRow => ({
     id: 'c',
     user_id: 'u',
     client_id: null,
@@ -212,18 +212,29 @@ describe('dump status', () => {
     status,
     error: null,
     created_at: '',
-    updated_at: '',
+    updated_at,
     processed_at: null,
   })
+  const now = new Date('2026-12-09T12:01:00.000Z')
 
   it('shows waiting with a retry when the sorter could not be reached', () => {
-    expect(captureState(capture('queued'), 'waiting', 0)).toEqual({
+    expect(captureState(capture('queued'), false, 0, now)).toEqual({
       label: 'Waiting to be sorted',
       tone: 'waiting',
       canRetry: true,
     })
-    expect(captureState(capture('queued'), 'sorting', 0).label).toBe('Sorting…')
-    expect(captureState(capture('done'), undefined, 3).label).toBe('Sorted · 3 items')
-    expect(captureState(capture('failed'), undefined, 0).canRetry).toBe(true)
+    expect(captureState(capture('done'), false, 3, now).label).toBe('Sorted · 3 items')
+    expect(captureState(capture('failed'), false, 0, now).canRetry).toBe(true)
+  })
+
+  it('shows Sorting… for the whole call, even over an earlier failure', () => {
+    expect(captureState(capture('queued'), true, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+    expect(captureState(capture('failed'), true, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+    expect(captureState(capture('sorting'), false, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+  })
+
+  it('offers a retry when a sort has been stuck for over ten minutes', () => {
+    const stuck = capture('sorting', '2026-12-09T11:45:00.000Z')
+    expect(captureState(stuck, false, 0, now)).toMatchObject({ tone: 'waiting', canRetry: true })
   })
 })
