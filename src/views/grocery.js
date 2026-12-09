@@ -1,8 +1,8 @@
 import { esc } from '../lib/html.js'
-import { supabase } from '../lib/supabase.js'
 import { uid } from '../lib/ids.js'
 import { confirmDialog } from '../lib/confirm.js'
 import { saveGroceryShare, loadGroceryShare } from '../state.js'
+import { joinGroceryLive } from '../lib/grocery-live.js'
 
 export const GROCERY_CATEGORIES = [
   'Produce',
@@ -53,8 +53,7 @@ export function renderGrocery(state, onChange) {
 
   const lastId = localStorage.getItem(LAST_LIST_KEY)
   let activeId = state.groceryLists.find((l) => l.id === lastId)?.id ?? state.groceryLists[0]?.id ?? null
-  let ownerChannel = null
-  let detailCleanup = null
+  let ownerLive = null // { token, list, conn } for the open shared list
 
   const picker = document.createElement('div')
   picker.className = 'grocery-picker-row'
@@ -137,31 +136,33 @@ export function renderGrocery(state, onChange) {
   const activeList = () => state.groceryLists.find((l) => l.id === activeId) ?? null
 
   // ── Live sync with the shared copy ──
+  // One live connection per open shared list. Re-rendering the same list keeps it, so
+  // edits made by others in between are not missed.
   function unsubscribeOwner() {
-    if (ownerChannel) {
-      supabase.removeChannel(ownerChannel)
-      ownerChannel = null
+    if (ownerLive) {
+      ownerLive.conn.leave()
+      ownerLive = null
     }
   }
   function subscribeOwner(list) {
+    if (!list.shareToken) return unsubscribeOwner()
+    if (ownerLive?.token === list.shareToken) {
+      ownerLive.list = list
+      return
+    }
     unsubscribeOwner()
-    if (!list.shareToken) return
-    ownerChannel = supabase
-      .channel('grocery-owner-' + list.shareToken)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'grocery_shares', filter: `token=eq.${list.shareToken}` },
-        (payload) => {
-          if (!payload.new?.items) return
-          list.items = payload.new.items
-          onChange()
-          renderDetail()
-        },
-      )
-      .subscribe()
+    const live = { token: list.shareToken, list, conn: null }
+    live.conn = joinGroceryLive(list.shareToken, (items) => {
+      live.list.items = items
+      onChange()
+      renderDetail()
+    })
+    ownerLive = live
   }
   function pushShare(list) {
-    if (list.shareToken) saveGroceryShare(list.shareToken, list.name, list.items).catch(() => {})
+    if (!list.shareToken) return
+    saveGroceryShare(list.shareToken, list.name, list.items).catch(() => {})
+    if (ownerLive?.token === list.shareToken) ownerLive.conn.send(list.items)
   }
   async function share(list, button) {
     if (!list.shareToken) {
@@ -182,11 +183,8 @@ export function renderGrocery(state, onChange) {
 
   function renderDetail() {
     detail.innerHTML = ''
-    if (detailCleanup) {
-      detailCleanup()
-      detailCleanup = null
-    }
     const list = activeList()
+    if (!list?.shareToken || ownerLive?.token !== list.shareToken) unsubscribeOwner()
     if (!list) {
       detail.innerHTML = state.groceryLists.length
         ? '<div class="grocery-empty-detail">Select a list above</div>'
@@ -429,7 +427,6 @@ export function renderGrocery(state, onChange) {
 
     renderItems()
     subscribeOwner(list)
-    detailCleanup = unsubscribeOwner
   }
 
   renderPicker()
@@ -437,7 +434,6 @@ export function renderGrocery(state, onChange) {
   wrap._cleanup = () => {
     unsubscribeOwner()
     newListModal.remove()
-    if (detailCleanup) detailCleanup()
   }
   return wrap
 }
@@ -459,6 +455,11 @@ export async function renderSharedGroceryList() {
 
   let items = share.items || []
   const listName = share.name || 'Grocery List'
+  // Edits from the owner or anyone else with the link arrive here.
+  const liveSync = joinGroceryLive(token, (newItems) => {
+    items = newItems
+    renderItems()
+  })
   app.innerHTML = ''
   const page = document.createElement('div')
   page.style.cssText = 'max-width:680px;margin:0 auto;padding:1.5rem 1rem 4rem'
@@ -543,6 +544,7 @@ export async function renderSharedGroceryList() {
   page.appendChild(itemsArea)
 
   async function save() {
+    liveSync.send(items)
     await saveGroceryShare(token, listName, items).catch(() => {})
   }
 
@@ -625,17 +627,5 @@ export async function renderSharedGroceryList() {
   }
 
   renderItems()
-  const channel = supabase
-    .channel('grocery-shared-' + token)
-    .on(
-      'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'grocery_shares', filter: `token=eq.${token}` },
-      (payload) => {
-        if (!payload.new?.items) return
-        items = payload.new.items
-        renderItems()
-      },
-    )
-    .subscribe()
-  window.addEventListener('beforeunload', () => supabase.removeChannel(channel), { once: true })
+  window.addEventListener('beforeunload', () => liveSync.leave(), { once: true })
 }
