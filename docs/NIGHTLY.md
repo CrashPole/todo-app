@@ -161,13 +161,13 @@ Done on 2026-12-09:
 - **The repo:** a separate clone at `~/kuteos-nightly`, which signs in to GitHub through `gh` in that clone's own git settings.
 - **Scheduled tasks:** `kuteos-nightly-mac-2200` (`0 22 * * *`) and `kuteos-nightly-mac-0300` (`0 3 * * *`) in the Claude app, using the Mac run prompt below.
 
-The Mac only works on nights when it's awake: plugged in, with the lid open.
+The Mac only works on nights when it's awake: plugged in, with the lid open. If the app's task editor offers a working folder, set it to `~/kuteos-nightly`.
 
 ### Windows PC
 1. **Claude app:** install the Claude desktop app and sign in with the same Claude account.
 2. **Tools:** in PowerShell, run `winget install Git.Git OpenJS.NodeJS.LTS GitHub.cli`. Node must be 22 or newer.
 3. **GitHub sign-in:** run `gh auth login` (GitHub.com, HTTPS, sign in with a browser) as the repository owner, then `gh auth setup-git`.
-4. **Commit identity:** set `git config --global user.name` and `user.email` to the same values as on the Mac.
+4. **Commit identity:** git on Windows needs one before it can commit. Set `git config --global user.name` to your name and `user.email` to your GitHub no-reply address (GitHub → Settings → Emails), so no private email lands in the public history.
 5. **Clone:** `git clone https://github.com/CrashPole/todo-app.git $HOME\kuteos-nightly`. Nothing else should use that folder.
 6. **Power:** under Windows Settings → System → Power, set Sleep to Never when plugged in. Leave the Claude app running; the tray is enough.
 7. **Scheduled runs:** in the Claude app's Code tab, open the `kuteos-nightly` folder in Auto permission mode and send the Windows setup prompt below.
