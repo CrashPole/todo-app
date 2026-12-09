@@ -50,6 +50,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const [text, setText] = useState(readDraft)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
 
   const support = useMemo(voiceSupport, [])
@@ -120,8 +121,10 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     if (!dump || busy || live) return
     setBusy(true)
     setError(null)
+    setInfo(null)
     try {
-      await addCapture(dump)
+      const { queued } = await addCapture(dump)
+      if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       setText('')
       setRecording(null)
       dispatch({ type: 'dismiss' })
@@ -153,7 +156,10 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
         ref={box}
         value={shown}
         readOnly={live}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setInfo(null)
+        }}
         onKeyDown={onKeyDown}
         placeholder={
           live && voice.liveText
@@ -206,6 +212,10 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
         ) : error ? (
           <p className="form-msg" role="alert">
             {error}
+          </p>
+        ) : info ? (
+          <p className="form-msg ok" role="status">
+            {info}
           </p>
         ) : (
           <span className="hint">{isMac ? '⌘' : 'Ctrl'} + Enter to save</span>
