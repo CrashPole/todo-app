@@ -95,7 +95,7 @@ Each chunk has a status:
 ### Phase 2: voice
 Transcription uses the browser's own speech recognition, which is free. It needs a connection while you speak, and isn't available everywhere.
 
-- **V1 · `todo` · Voice capture.**
+- **V1 · `done` · Voice capture.**
   - A mic button in the dump box.
   - The browser's speech recognition (`SpeechRecognition` / `webkitSpeechRecognition`) writes the words into the dump text live while you speak. Meanwhile `MediaRecorder` keeps the audio for playback, in whatever format the browser records (webm/opus or mp4/aac).
   - The text can be edited before sending.
