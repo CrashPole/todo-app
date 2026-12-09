@@ -1,6 +1,13 @@
 # Nightly build runs
 
-Kuteos 2 is built in small chunks by unattended Claude Code runs on an always-on Windows PC. They start at **22:00 and 03:00** local time, one run per 5-hour plan window.
+Kuteos 2 is built in small chunks by unattended Claude Code runs, one per 5-hour plan window, on whichever machine is available:
+
+| Machine | Starts at | Folder |
+| --- | --- | --- |
+| MacBook (first choice) | 22:00 and 03:00 | `~/kuteos-nightly` |
+| Windows PC (always on, the fallback) | 22:30 and 03:30 | `$HOME\kuteos-nightly` |
+
+A lock on GitHub (`scripts/nightly-lock.mjs`) lets only one machine work at a time. When the Mac is awake it takes the lock first, and the Windows run finds it held and stops. When the Mac is asleep or closed, Windows does the night.
 
 Each run:
 1. takes the next chunk from the queue below;
@@ -15,7 +22,7 @@ The full product plan is in [PLAN.md](PLAN.md).
 Runs follow these exactly and never edit this section.
 
 1. **Never** do any of the following:
-   - merge a pull request, or push to any branch other than `nightly`;
+   - merge a pull request, or push to any branch other than `nightly` (the lock script alone also writes `nightly-lock`);
    - run `deploy:next`, `deploy:classic` or `gh-pages`;
    - run a `supabase` command that touches the hosted project (`deploy`, `db push`, `secrets`, `link`, `login`), or open the Supabase dashboard;
    - run `sorter:samples` or anything else that calls a paid API;
@@ -45,30 +52,33 @@ How to apply it:
 - **If usage can't be read,** do one chunk at most, then stop.
 
 ## Each run
-1. **Lock.** If `.git/nightly.lock` exists and is less than 6 hours old, another run is going, so stop. Otherwise write the current time into it, and delete it when the run ends.
-2. **Get up to date.**
-   1. Run `git fetch origin`.
-   2. Check out `nightly`, creating it from `origin/kuteos-2` if it doesn't exist.
-   3. Run `git merge --no-edit origin/kuteos-2` to pick up what was merged in the daytime.
-   4. On a merge conflict, run `git merge --abort`, report it and stop.
-3. **Install and check.** Run `npm ci`, then the checks from step 7. If they fail before you've changed anything, report it and stop.
-4. **Check the budget**, and the review backlog: if `git log origin/kuteos-2..nightly --oneline --grep "^Nightly "` lists 4 or more chunks, stop. Wait for the review rather than piling up work.
-5. **Build a chunk.** Take the first `todo` chunk whose dependencies are `done`, and build it:
+1. **Night only.** If the local time is between 07:30 and 21:50, stop at once. A run that was due while the machine slept or the app was closed must not start in the daytime. For the same reason, start no new chunk after 07:30.
+2. **Start clean.**
+   1. Run `git fetch origin --prune`.
+   2. If the folder has uncommitted changes, or local `nightly` has commits that `origin/nightly` lacks, an earlier run was cut off. Commit the changes and keep everything on a local branch `leftover-<date>-<time>`, and mention it in the report. Never push it.
+   3. Then run `git checkout -B nightly origin/nightly`, or from `origin/kuteos-2` if there is no remote `nightly` yet.
+3. **Lock.** Run `node scripts/nightly-lock.mjs acquire <machine>` with this machine's name (`mac` or `windows`). If it exits with anything but 0, another machine is working, or GitHub can't be reached: stop.
+   - **From now on:** run `node scripts/nightly-lock.mjs refresh` before each chunk and before every push. If it fails, the lock was lost (a run stalled for over two hours, for example while a laptop slept). Stop at once without pushing, and keep the work on a `leftover-…` branch.
+   - **At every stop:** whatever the reason, the last command is `node scripts/nightly-lock.mjs release`.
+4. **Merge the daytime work.** Run `git merge --no-edit origin/kuteos-2`. On a conflict, run `git merge --abort`, report it and stop.
+5. **Install and check.** Run `npm ci`, then the checks from step 9. If they fail before you've changed anything, report it and stop.
+6. **Check the budget**, and the review backlog: if `git log origin/kuteos-2..nightly --oneline --grep "^Nightly "` lists 4 or more chunks, stop. Wait for the review rather than piling up work.
+7. **Build a chunk.** Take the first `todo` chunk whose dependencies are `done`, and build it:
    - the code, plus tests for any new logic;
    - `README.md` updates when commands or the layout change.
    - **Database changes:** a new file in `supabase/migrations/` with tests in `supabase/tests/`. Never apply it.
    - **Edge Function changes:** the code with Deno tests. Never deploy it.
-6. **Keep it reviewable.** Small commits are fine. Don't reformat or reorganise code the chunk doesn't need.
-7. **Run the checks** and fix any failure before committing: `npm test`, `npm run test:functions`, `npm run check:functions`, `npm run build`.
-8. **Commit** as `Nightly <id>: <title>`. Set the chunk's status in this file, then push `nightly`.
-9. **Report.**
+8. **Keep it reviewable.** Small commits are fine. Don't reformat or reorganise code the chunk doesn't need.
+9. **Run the checks** and fix any failure before committing: `npm test`, `npm run test:functions`, `npm run check:functions`, `npm run build`.
+10. **Commit** as `Nightly <id>: <title>`. Set the chunk's status in this file, then push `nightly`.
+11. **Report.**
    1. Make sure an open draft pull request from `nightly` into `kuteos-2` exists. If not, create one: `gh pr create --draft --base kuteos-2 --head nightly`, titled "Nightly build", with a body that points to this file.
    2. Add a comment covering:
       - the chunks done this run and what changed, in plain words;
       - the test results;
       - **Needs you:** functions to deploy, migrations to apply, decisions, things to try on a phone;
       - usage at the start and end of the run.
-10. **Repeat** from step 4 while the budget allows.
+12. **Repeat** from step 6 while the budget allows.
 
 ## Morning review
 - **Where to look:** the draft pull request and its newest comment, from GitHub on a phone or computer.
@@ -145,16 +155,29 @@ Transcription uses the browser's own speech recognition, which is free. It needs
 ### Phase 6
 - **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
 
-## Setup on the Windows PC (once)
+## Setup (once per machine)
+### MacBook
+Done on 2026-12-09:
+- **The repo:** a separate clone at `~/kuteos-nightly`, which signs in to GitHub through `gh` in that clone's own git settings.
+- **Scheduled tasks:** `kuteos-nightly-mac-2200` (`0 22 * * *`) and `kuteos-nightly-mac-0300` (`0 3 * * *`) in the Claude app, using the Mac run prompt below.
+
+The Mac only works on nights when it's awake: plugged in, with the lid open.
+
+### Windows PC
 1. **Claude app:** install the Claude desktop app and sign in with the same Claude account.
 2. **Tools:** in PowerShell, run `winget install Git.Git OpenJS.NodeJS.LTS GitHub.cli`. Node must be 22 or newer.
 3. **GitHub sign-in:** run `gh auth login` (GitHub.com, HTTPS, sign in with a browser) as the repository owner, then `gh auth setup-git`.
-4. **Clone:** `git clone https://github.com/CrashPole/todo-app.git $HOME\kuteos-nightly`. Nothing else should use that folder.
-5. **Power:** under Windows Settings → System → Power, set Sleep to Never when plugged in. Leave the Claude app running; the tray is enough.
-6. **Scheduled runs:** in the Claude app's Code tab, open the `kuteos-nightly` folder in Auto permission mode and send the setup prompt below.
+4. **Commit identity:** set `git config --global user.name` and `user.email` to the same values as on the Mac.
+5. **Clone:** `git clone https://github.com/CrashPole/todo-app.git $HOME\kuteos-nightly`. Nothing else should use that folder.
+6. **Power:** under Windows Settings → System → Power, set Sleep to Never when plugged in. Leave the Claude app running; the tray is enough.
+7. **Scheduled runs:** in the Claude app's Code tab, open the `kuteos-nightly` folder in Auto permission mode and send the Windows setup prompt below.
 
-### Setup prompt
-> Set up the Kuteos nightly runs described in docs/NIGHTLY.md (check out origin/kuteos-2 first if that file is missing). Create two scheduled tasks with the run prompt below: "kuteos-nightly-2200" with cron `0 22 * * *` and "kuteos-nightly-0300" with cron `0 3 * * *`. Then do a dry run without changing anything: read the plan usage, work out the pace line from the "Usage budget" section, and tell me which chunk the next run would take and whether the budget allows it.
+### Windows setup prompt
+> Set up the Kuteos nightly runs described in docs/NIGHTLY.md (check out origin/kuteos-2 first if that file is missing). Create two scheduled tasks with the Windows run prompt from that file: "kuteos-nightly-win-2230" with cron `30 22 * * *` and "kuteos-nightly-win-0330" with cron `30 3 * * *`. Then do a dry run without changing anything: run `node scripts/nightly-lock.mjs status`, read the plan usage, work out the pace line from the "Usage budget" section, and tell me which chunk the next run would take and whether the budget allows it.
 
-### Run prompt
-> Kuteos nightly build run. Work only in the folder $HOME\kuteos-nightly, a clone of CrashPole/todo-app. Read docs/NIGHTLY.md from the `nightly` branch if it exists, otherwise from `origin/kuteos-2`, and follow its "Rules", "Usage budget" and "Each run" sections exactly. Nobody is awake to answer questions.
+### Run prompts
+Mac:
+> Kuteos nightly build run on machine "mac". Work only in the folder ~/kuteos-nightly, a clone of CrashPole/todo-app. Run `git fetch origin`, then read docs/NIGHTLY.md from `origin/nightly` if that branch exists, otherwise from `origin/kuteos-2`, and follow its "Rules", "Usage budget" and "Each run" sections exactly. Nobody is awake to answer questions.
+
+Windows:
+> Kuteos nightly build run on machine "windows". Work only in the folder $HOME\kuteos-nightly, a clone of CrashPole/todo-app. Run `git fetch origin`, then read docs/NIGHTLY.md from `origin/nightly` if that branch exists, otherwise from `origin/kuteos-2`, and follow its "Rules", "Usage budget" and "Each run" sections exactly. Nobody is awake to answer questions.
