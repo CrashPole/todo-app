@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "npm run dev -w @kuteos/web",
     "build": "npm run build -w @kuteos/web",
-    "test": "npm test -w @kuteos/core && npm run test:db",
+    "test": "npm test -w @kuteos/core && npm test -w @kuteos/web && npm run test:db",
     "test:db": "vitest run --root supabase/tests",
     "gen:schema": "npm run gen:schema -w @kuteos/core",
     "classic:dev": "npm run dev -w kuteos-classic",

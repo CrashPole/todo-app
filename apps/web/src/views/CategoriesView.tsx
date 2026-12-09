@@ -1,0 +1,156 @@
+import type { CategoryRow } from '@kuteos/core'
+import { Check, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { NamedIcon } from '../components/icons.tsx'
+import { ItemRowView } from '../components/Item.tsx'
+import {
+  activeCategories,
+  categoryKey,
+  compareItems,
+  groupByKind,
+  isDone,
+  UNFILED,
+} from '../lib/logic.ts'
+import { setCategoryStatus, useAppState } from '../lib/store.ts'
+
+function SuggestedCategories() {
+  const { categories, items } = useAppState()
+  const suggested = categories.filter((c) => c.status === 'suggested')
+  if (!suggested.length) return null
+  return (
+    <section className="suggested" aria-label="Suggested categories">
+      {suggested.map((c) => {
+        const count = items.filter((i) => i.category_id === c.id).length
+        return (
+          <div key={c.id} className="suggestion">
+            <div>
+              <p className="suggestion-title">
+                New category? <strong>{c.name}</strong>
+              </p>
+              <p className="muted small">
+                Kuteos keeps seeing this theme
+                {count ? ` (${count} item${count === 1 ? '' : 's'} so far)` : ''}.
+              </p>
+            </div>
+            <div className="suggestion-actions">
+              <button type="button" className="ghost small" onClick={() => void setCategoryStatus(c.id, 'archived')}>
+                <X size={14} />
+                Dismiss
+              </button>
+              <button type="button" className="keep" onClick={() => void setCategoryStatus(c.id, 'active')}>
+                <Check size={14} strokeWidth={2.4} />
+                Add
+              </button>
+            </div>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+interface Tab {
+  key: string
+  category: CategoryRow | null
+  label: string
+  open: number
+}
+
+export function CategoriesView({ selected, onSelect }: { selected: string | null; onSelect: (key: string) => void }) {
+  const { categories, items, ready } = useAppState()
+  const [showDone, setShowDone] = useState(false)
+
+  const active = useMemo(() => activeCategories(categories), [categories])
+  const byKey = useMemo(() => {
+    const ids = new Set(active.map((c) => c.id))
+    const map = new Map<string, typeof items>()
+    for (const item of items) {
+      const key = categoryKey(item, ids)
+      const list = map.get(key) ?? []
+      list.push(item)
+      map.set(key, list)
+    }
+    return map
+  }, [items, active])
+
+  const tabs: Tab[] = active.map((c) => ({
+    key: c.id,
+    category: c,
+    label: c.name,
+    open: (byKey.get(c.id) ?? []).filter((i) => !isDone(i)).length,
+  }))
+  const unfiled = byKey.get(UNFILED) ?? []
+  if (unfiled.length) {
+    tabs.push({ key: UNFILED, category: null, label: 'Unfiled', open: unfiled.filter((i) => !isDone(i)).length })
+  }
+
+  const current = tabs.find((t) => t.key === selected) ?? tabs[0]
+  const all = current ? (byKey.get(current.key) ?? []) : []
+  const open = all.filter((i) => !isDone(i)).sort(compareItems)
+  const done = all.filter((i) => isDone(i)).sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))
+  const groups = groupByKind(open)
+
+  return (
+    <>
+      <SuggestedCategories />
+      <nav className="cat-tabs" aria-label="Categories">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            className="chip cat-tab"
+            aria-current={t.key === current?.key ? 'true' : undefined}
+            onClick={() => {
+              setShowDone(false)
+              onSelect(t.key)
+            }}
+          >
+            <span className="dot" style={{ background: t.category?.colour ?? 'var(--faint)' }} />
+            {t.label}
+            {t.open > 0 && <span className="count">{t.open}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {current && (
+        <section aria-labelledby="cat-heading">
+          <h2 id="cat-heading" className="cat-heading">
+            <span className="cat-icon" style={{ color: current.category?.colour ?? undefined }}>
+              <NamedIcon name={current.category?.icon} size={20} />
+            </span>
+            {current.label}
+          </h2>
+          {groups.length === 0 && ready && <p className="empty">Nothing open here.</p>}
+          {groups.map((g) => (
+            <div key={g.id} className="kind-group">
+              <h3>
+                <NamedIcon name={g.kind?.icon} size={14} />
+                {g.label}
+                <span className="count">{g.items.length}</span>
+              </h3>
+              <ul className="items">
+                {g.items.map((item) => (
+                  <ItemRowView key={item.id} item={item} showCategory={false} />
+                ))}
+              </ul>
+            </div>
+          ))}
+          {done.length > 0 && (
+            <div className="kind-group">
+              <button type="button" className="ghost small" onClick={() => setShowDone((v) => !v)}>
+                {showDone ? 'Hide finished' : `Show finished (${done.length})`}
+              </button>
+              {showDone && (
+                <ul className="items">
+                  {done.map((item) => (
+                    <ItemRowView key={item.id} item={item} showCategory={false} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  )
+}

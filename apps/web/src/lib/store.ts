@@ -1,0 +1,471 @@
+// The signed-in user's data and every change to it.
+//
+// - Opening: the IndexedDB cache is shown first, then the server's copy replaces it.
+// - Live sync: Supabase Realtime pushes inserts, updates and deletes from other devices;
+//   after a dropped connection (or the app coming back to the foreground) everything is
+//   fetched again, because Realtime doesn't replay what was missed.
+// - Changes show at once (optimistic) and are rolled back to the server's copy if the
+//   write fails.
+import { DEFAULT_CATEGORIES } from '@kuteos/core'
+import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { useSyncExternalStore } from 'react'
+import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
+import { correctionEvents, donePatch, ITEM_COLUMNS, type ItemPatch, type LocalSort } from './logic.ts'
+import { supabase } from './supabase.ts'
+import { showToast } from './toast.ts'
+
+export type SyncState = 'idle' | 'connecting' | 'live' | 'offline'
+
+export interface State {
+  userId: string | null
+  categories: CategoryRow[]
+  items: ItemRow[]
+  captures: CaptureRow[]
+  /** Data (cached or fresh) is in. */
+  ready: boolean
+  /** The server has answered at least once since sign-in. */
+  fresh: boolean
+  sync: SyncState
+  /** Set when the server doesn't have Kuteos 2's tables yet (the migration hasn't run). */
+  setupError: string | null
+  /** Sorts this device asked for, by capture id. */
+  localSort: Record<string, LocalSort>
+}
+
+const EMPTY: State = {
+  userId: null,
+  categories: [],
+  items: [],
+  captures: [],
+  ready: false,
+  fresh: false,
+  sync: 'idle',
+  setupError: null,
+  localSort: {},
+}
+
+let state: State = EMPTY
+const listeners = new Set<() => void>()
+/** Bumped on every sign-in/sign-out so late answers for a previous user are dropped. */
+let generation = 0
+let channel: RealtimeChannel | null = null
+let lastRefresh = 0
+
+function setState(next: Partial<State>) {
+  state = { ...state, ...next }
+  listeners.forEach((l) => l())
+  scheduleSave()
+}
+
+export function getState(): State {
+  return state
+}
+
+export function useAppState(): State {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state,
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Cache
+// ---------------------------------------------------------------------------
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+function scheduleSave() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    const { userId, ready, categories, items, captures } = state
+    if (!userId || !ready) return
+    void writeSnapshot(userId, { categories, items, captures, savedAt: new Date().toISOString() })
+  }, 500)
+}
+
+// ---------------------------------------------------------------------------
+// Opening and closing a user's data
+// ---------------------------------------------------------------------------
+
+/** Shows this user's cached data. Safe to call before sign-in is confirmed. */
+export function openUser(userId: string): void {
+  if (state.userId === userId) return
+  reset()
+  const gen = generation
+  state = { ...EMPTY, userId }
+  listeners.forEach((l) => l())
+  void readSnapshot(userId).then((snapshot) => {
+    if (gen !== generation || !snapshot || state.fresh) return
+    setState({
+      categories: snapshot.categories,
+      items: snapshot.items,
+      captures: snapshot.captures,
+      ready: true,
+    })
+  })
+}
+
+/** Fetches from the server and starts live sync. Call once sign-in is confirmed. */
+export function connect(): void {
+  const userId = state.userId
+  if (!userId || channel) return
+  setState({ sync: 'connecting' })
+  void refresh()
+  channel = subscribe(userId)
+  window.addEventListener('online', onWake)
+  document.addEventListener('visibilitychange', onWake)
+}
+
+/** Stops sync and forgets the data in memory (and on this device when `forget` is set). */
+export async function closeUser(forget = false): Promise<void> {
+  reset()
+  if (forget) await clearSnapshots()
+}
+
+function reset() {
+  generation++
+  clearTimeout(saveTimer)
+  if (channel) {
+    void supabase.removeChannel(channel)
+    channel = null
+  }
+  window.removeEventListener('online', onWake)
+  document.removeEventListener('visibilitychange', onWake)
+  state = EMPTY
+  listeners.forEach((l) => l())
+}
+
+function onWake() {
+  if (document.visibilityState !== 'visible') return
+  if (Date.now() - lastRefresh > 15_000) void refresh()
+}
+
+// ---------------------------------------------------------------------------
+// Fetching
+// ---------------------------------------------------------------------------
+
+interface DbError {
+  code?: string
+  message: string
+}
+
+const isMissingTable = (e: unknown) => {
+  const code = (e as DbError | null)?.code
+  return code === 'PGRST205' || code === '42P01'
+}
+
+async function fetchCategories(): Promise<CategoryRow[]> {
+  const { data, error } = await supabase.from('categories').select('*').order('sort')
+  if (error) throw error
+  return data as CategoryRow[]
+}
+
+async function fetchItems(): Promise<ItemRow[]> {
+  const page = 1000
+  const all: ItemRow[] = []
+  for (let from = 0; ; from += page) {
+    const { data, error } = await supabase
+      .from('items')
+      .select(ITEM_COLUMNS)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, from + page - 1)
+    if (error) throw error
+    all.push(...(data as unknown as ItemRow[]))
+    if (data.length < page) return all
+  }
+}
+
+async function fetchCaptures(): Promise<CaptureRow[]> {
+  const { data, error } = await supabase
+    .from('captures')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) throw error
+  return data as CaptureRow[]
+}
+
+/** First visit: give the user the default categories. */
+async function seedCategories(): Promise<CategoryRow[]> {
+  const rows = DEFAULT_CATEGORIES.map((c, i) => ({
+    name: c.name,
+    scope: c.scope,
+    colour: c.colour,
+    icon: c.icon,
+    status: 'active' as const,
+    sort: i,
+  }))
+  const { data, error } = await supabase.from('categories').insert(rows).select('*')
+  // Another device seeded them a moment ago: use those.
+  if (error?.code === '23505') return fetchCategories()
+  if (error) throw error
+  return data as CategoryRow[]
+}
+
+let refreshing: { gen: number; promise: Promise<void> } | null = null
+
+/** Replaces everything in memory with the server's copy. Concurrent calls share one fetch. */
+export function refresh(): Promise<void> {
+  if (refreshing?.gen === generation) return refreshing.promise
+  const entry = {
+    gen: generation,
+    promise: doRefresh().finally(() => {
+      if (refreshing === entry) refreshing = null
+    }),
+  }
+  refreshing = entry
+  return entry.promise
+}
+
+async function doRefresh(): Promise<void> {
+  const gen = generation
+  if (!state.userId) return
+  try {
+    let [categories, items, captures] = await Promise.all([fetchCategories(), fetchItems(), fetchCaptures()])
+    if (gen !== generation) return
+    if (categories.length === 0) categories = await seedCategories()
+    if (gen !== generation) return
+    lastRefresh = Date.now()
+    setState({
+      categories,
+      items,
+      captures,
+      ready: true,
+      fresh: true,
+      setupError: null,
+      localSort: pruneLocalSort(state.localSort, captures),
+    })
+  } catch (e) {
+    if (gen !== generation) return
+    if (isMissingTable(e)) {
+      setState({
+        ready: true,
+        setupError:
+          "Kuteos 2's tables aren't on the server yet. The database migration needs to be applied first.",
+      })
+    } else {
+      console.warn('Kuteos: refresh failed', e)
+      setState({ ready: true, sync: 'offline' })
+    }
+  }
+}
+
+function pruneLocalSort(local: Record<string, LocalSort>, captures: readonly CaptureRow[]) {
+  const next: Record<string, LocalSort> = {}
+  for (const [id, value] of Object.entries(local)) {
+    const capture = captures.find((c) => c.id === id)
+    if (!capture || capture.status === 'queued') next[id] = value
+  }
+  return next
+}
+
+// ---------------------------------------------------------------------------
+// Realtime
+// ---------------------------------------------------------------------------
+
+type Table = 'items' | 'captures' | 'categories'
+type Row = { id: string; updated_at?: string }
+
+function subscribe(userId: string): RealtimeChannel {
+  const ch = supabase.channel(`kuteos:${userId}`)
+  for (const table of ['items', 'captures', 'categories'] as const) {
+    const filter = `user_id=eq.${userId}`
+    ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, (p) =>
+      upsertRow(table, p.new),
+    )
+    ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter }, (p) =>
+      upsertRow(table, p.new),
+    )
+    // Deletes can't be filtered; RLS still only sends ids, so unknown ids are ignored.
+    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, (p) => {
+      const id = (p.old as Partial<Row>).id
+      if (id) removeRow(table, id)
+    })
+  }
+  ch.subscribe((status) => {
+    if (channel !== ch) return
+    if (status === 'SUBSCRIBED') {
+      setState({ sync: 'live' })
+      // Catch up on anything that changed while the connection was down.
+      void refresh()
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      setState({ sync: 'offline' })
+    }
+  })
+  return ch
+}
+
+function upsertRow(table: Table, raw: Record<string, unknown>) {
+  if (!raw || typeof raw.id !== 'string') return
+  const row = { ...raw } as Row & Record<string, unknown>
+  if (table === 'items') delete row.embedding
+  const list = state[table] as unknown as Row[]
+  const index = list.findIndex((r) => r.id === row.id)
+  // Ignore an echo older than what we already have.
+  const current = index >= 0 ? list[index] : undefined
+  if (current?.updated_at && row.updated_at && current.updated_at > row.updated_at) return
+  const next = index >= 0 ? list.with(index, row) : [row, ...list]
+  const patch: Partial<State> = { [table]: next }
+  if (table === 'captures') {
+    const capture = row as unknown as CaptureRow
+    if (capture.status !== 'queued' && state.localSort[capture.id]) {
+      const { [capture.id]: _, ...rest } = state.localSort
+      patch.localSort = rest
+    }
+  }
+  setState(patch)
+}
+
+function removeRow(table: Table, id: string) {
+  const list = state[table] as unknown as Row[]
+  if (!list.some((r) => r.id === id)) return
+  setState({ [table]: list.filter((r) => r.id !== id) } as Partial<State>)
+}
+
+// ---------------------------------------------------------------------------
+// Brain dumps
+// ---------------------------------------------------------------------------
+
+function uuid(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+/** Saves a typed dump, then asks the sorter to process it. Throws if the dump couldn't be saved. */
+export async function addCapture(text: string): Promise<CaptureRow> {
+  const { data, error } = await supabase
+    .from('captures')
+    .insert({ source: 'text', raw_text: text, client_id: uuid() })
+    .select('*')
+    .single()
+  if (error) throw error
+  const capture = data as CaptureRow
+  upsertRow('captures', capture as unknown as Record<string, unknown>)
+  void sortCapture(capture.id)
+  return capture
+}
+
+function setLocalSort(captureId: string, value: LocalSort | undefined) {
+  const { [captureId]: _, ...rest } = state.localSort
+  setState({ localSort: value ? { ...rest, [captureId]: value } : rest })
+}
+
+/**
+ * Runs the `process-capture` Edge Function on a dump. If the function isn't deployed
+ * or fails, the dump stays saved and shows as "Waiting to be sorted" with a retry.
+ */
+export async function sortCapture(captureId: string): Promise<void> {
+  const gen = generation
+  setLocalSort(captureId, 'sorting')
+  const { error } = await supabase.functions.invoke('process-capture', { body: { capture_id: captureId } })
+  if (gen !== generation) return
+  if (error) {
+    console.warn('Kuteos: process-capture failed', error)
+    setLocalSort(captureId, 'waiting')
+  } else {
+    setLocalSort(captureId, undefined)
+  }
+  await refreshCapture(captureId)
+}
+
+/** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */
+async function refreshCapture(captureId: string): Promise<void> {
+  const gen = generation
+  const [capture, items] = await Promise.all([
+    supabase.from('captures').select('*').eq('id', captureId).maybeSingle(),
+    supabase.from('items').select(ITEM_COLUMNS).eq('capture_id', captureId),
+  ])
+  if (gen !== generation) return
+  if (capture.data) upsertRow('captures', capture.data)
+  for (const item of (items.data ?? []) as unknown as Record<string, unknown>[]) upsertRow('items', item)
+}
+
+// ---------------------------------------------------------------------------
+// Items
+// ---------------------------------------------------------------------------
+
+async function rollback(message: string, error: unknown) {
+  console.warn(`Kuteos: ${message}`, error)
+  showToast(`${message}. Check your connection and try again.`)
+  await refresh()
+}
+
+/** Edits an item. Category and kind changes are also logged for the sorter to learn from. */
+export async function updateItem(itemId: string, patch: ItemPatch): Promise<void> {
+  const before = state.items.find((i) => i.id === itemId)
+  if (!before || Object.keys(patch).length === 0) return
+  const events = correctionEvents(before, patch, state.categories)
+  setState({ items: state.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) })
+  const { data, error } = await supabase
+    .from('items')
+    .update(patch)
+    .eq('id', itemId)
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) return rollback("Couldn't save that change", error)
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  if (events.length) {
+    const { error: eventError } = await supabase.from('item_events').insert(events)
+    if (eventError) console.warn('Kuteos: could not log correction', eventError)
+  }
+}
+
+/** Accepts items from the "Just sorted" tray. */
+export async function acceptItems(ids: readonly string[]): Promise<void> {
+  if (!ids.length) return
+  const set = new Set(ids)
+  setState({ items: state.items.map((i) => (set.has(i.id) ? { ...i, reviewed: true } : i)) })
+  const { error } = await supabase.from('items').update({ reviewed: true }).in('id', [...ids])
+  if (error) await rollback("Couldn't accept that", error)
+}
+
+export async function setDone(item: ItemRow, done: boolean): Promise<void> {
+  await updateItem(item.id, donePatch(item, done))
+  if (done) {
+    showToast(`Done: ${item.title}`, {
+      label: 'Undo',
+      run: () => void updateItem(item.id, { status: item.status, done_at: item.done_at }),
+    })
+  }
+}
+
+export async function deleteItem(itemId: string): Promise<void> {
+  const before = state.items.find((i) => i.id === itemId)
+  if (!before) return
+  setState({ items: state.items.filter((i) => i.id !== itemId) })
+  const { error } = await supabase.from('items').delete().eq('id', itemId)
+  if (error) return rollback("Couldn't delete that", error)
+  showToast(`Deleted: ${before.title}`, { label: 'Undo', run: () => void restoreItem(before) })
+}
+
+async function restoreItem(item: ItemRow): Promise<void> {
+  upsertRow('items', item as unknown as Record<string, unknown>)
+  const { error } = await supabase.from('items').insert(item)
+  if (error) await rollback("Couldn't bring it back", error)
+}
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
+
+/** Approves a suggested category ('active') or dismisses it ('archived'). */
+export async function setCategoryStatus(categoryId: string, status: CategoryRow['status']): Promise<void> {
+  setState({ categories: state.categories.map((c) => (c.id === categoryId ? { ...c, status } : c)) })
+  const { data, error } = await supabase
+    .from('categories')
+    .update({ status })
+    .eq('id', categoryId)
+    .select('*')
+    .single()
+  if (error) return rollback("Couldn't update that category", error)
+  upsertRow('categories', data)
+}

@@ -1,9 +1,43 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // While Kuteos 2 is being built it is published as a preview at kuteos.com/next/.
 // At switch-over, build with KUTEOS_WEB_BASE=/ to serve it from the site root.
+const base = process.env.KUTEOS_WEB_BASE || '/next/'
+
 export default defineConfig({
-  base: process.env.KUTEOS_WEB_BASE || '/next/',
-  plugins: [react()],
+  base,
+  plugins: [
+    react(),
+    // Installable app ("Add to Home Screen" on iPhone) with an offline app shell.
+    // Data requests go straight to Supabase and are never cached by the service worker;
+    // the app keeps its own copy of the data in IndexedDB (src/lib/cache.ts).
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: false,
+      includeAssets: ['logo.svg', 'apple-touch-icon.png'],
+      manifest: {
+        id: base,
+        name: 'Kuteos',
+        short_name: 'Kuteos',
+        description: 'Dump everything on your mind. Kuteos sorts it.',
+        start_url: base,
+        scope: base,
+        display: 'standalone',
+        background_color: '#f7f6f3',
+        theme_color: '#7F77DD',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
 })
