@@ -1,0 +1,760 @@
+{
+  "kinds": [
+    {
+      "id": "task",
+      "label": "Task",
+      "scope": "life",
+      "statuses": [
+        "open",
+        "done",
+        "dropped"
+      ],
+      "doneStatuses": [
+        "done",
+        "dropped"
+      ],
+      "aiHint": "Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks."
+    },
+    {
+      "id": "idea",
+      "label": "Idea",
+      "scope": "life",
+      "statuses": [
+        "new",
+        "exploring",
+        "parked",
+        "done"
+      ],
+      "doneStatuses": [
+        "done"
+      ],
+      "aiHint": "A project, business or research idea, a \"what if\", something to explore rather than a clear action. Keep the user's own wording in the body; ideas often link to other ideas."
+    },
+    {
+      "id": "note",
+      "label": "Note",
+      "scope": "life",
+      "statuses": [
+        "open",
+        "archived"
+      ],
+      "doneStatuses": [
+        "archived"
+      ],
+      "aiHint": "A thought, reflection, fact or piece of information worth keeping that is neither an action nor an idea to develop (e.g. \"Aysegul prefers the Tuesday slot\", a feeling about work)."
+    },
+    {
+      "id": "article",
+      "label": "Article",
+      "scope": "reading",
+      "statuses": [
+        "unread",
+        "read",
+        "archived"
+      ],
+      "doneStatuses": [
+        "read",
+        "archived"
+      ],
+      "aiHint": "Something to read, watch or listen to: a Substack post, article, Instagram or Facebook post, video, podcast. File it under a reading category (scope \"reading\"), and put a one or two sentence summary of what it is about in the body when the content is known."
+    },
+    {
+      "id": "job",
+      "label": "Job",
+      "scope": "life",
+      "statuses": [
+        "saved",
+        "applying",
+        "applied",
+        "interview",
+        "offer",
+        "closed"
+      ],
+      "doneStatuses": [
+        "closed"
+      ],
+      "aiHint": "A job posting or role the user might apply to. Use the application deadline as `due_on`. Title it \"Role at Company\". File it under the Work category unless the user says otherwise."
+    }
+  ],
+  "defaultCategories": [
+    {
+      "name": "Work",
+      "scope": "life",
+      "colour": "#5B7FD6",
+      "icon": "briefcase",
+      "hint": "The day job, colleagues, work admin, and jobs to apply for."
+    },
+    {
+      "name": "Business ideas",
+      "scope": "life",
+      "colour": "#D68A3C",
+      "icon": "rocket",
+      "hint": "Side projects, startup and product ideas, things to build or sell."
+    },
+    {
+      "name": "Academia",
+      "scope": "life",
+      "colour": "#8E6CC9",
+      "icon": "cap",
+      "hint": "Research, papers, courses, supervisors, conferences, academic admin."
+    },
+    {
+      "name": "Personal errands",
+      "scope": "life",
+      "colour": "#4FA37A",
+      "icon": "bag",
+      "hint": "The user's own errands, home, health, money, appointments, admin."
+    },
+    {
+      "name": "For Aysegul",
+      "scope": "life",
+      "colour": "#D65B8A",
+      "icon": "heart",
+      "hint": "Anything the user is doing for, or with, Aysegul."
+    },
+    {
+      "name": "For others",
+      "scope": "life",
+      "colour": "#6C9CA8",
+      "icon": "people",
+      "hint": "Errands and favours for other people (family, friends, colleagues). Set `person`."
+    }
+  ],
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "summary": {
+        "type": "string",
+        "description": "Two or three sentences on what this dump was about, written to the user (\"You ...\")."
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "Temporary id for this new item: \"n1\", \"n2\", ... Used by `links`."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Short and clear, in the user's own words where possible (aim for under 12 words)."
+                },
+                "body": {
+                  "description": "Extra detail from the dump worth keeping; null if the title says it all.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Exact name of one of the user's categories, or a new name that is also listed in `new_categories`."
+                },
+                "due_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "YYYY-MM-DD, only if the dump implies a date."
+                },
+                "person": {
+                  "description": "Who it is for or with, e.g. \"Aysegul\"; null if nobody in particular.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "task"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "effort": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "quick",
+                            "medium",
+                            "big"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "quick = under 15 minutes, big = several sittings; null if unclear"
+                    },
+                    "recurring": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "daily",
+                            "weekly",
+                            "monthly"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Only when the user says it repeats"
+                    }
+                  },
+                  "required": [
+                    "effort",
+                    "recurring"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ref",
+                "title",
+                "body",
+                "category",
+                "due_on",
+                "person",
+                "priority",
+                "kind",
+                "data"
+              ],
+              "additionalProperties": false,
+              "description": "Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "Temporary id for this new item: \"n1\", \"n2\", ... Used by `links`."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Short and clear, in the user's own words where possible (aim for under 12 words)."
+                },
+                "body": {
+                  "description": "Extra detail from the dump worth keeping; null if the title says it all.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Exact name of one of the user's categories, or a new name that is also listed in `new_categories`."
+                },
+                "due_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "YYYY-MM-DD, only if the dump implies a date."
+                },
+                "person": {
+                  "description": "Who it is for or with, e.g. \"Aysegul\"; null if nobody in particular.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "idea"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "next_step": {
+                      "description": "The smallest concrete next step, if the dump suggests one",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "next_step"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ref",
+                "title",
+                "body",
+                "category",
+                "due_on",
+                "person",
+                "priority",
+                "kind",
+                "data"
+              ],
+              "additionalProperties": false,
+              "description": "A project, business or research idea, a \"what if\", something to explore rather than a clear action. Keep the user's own wording in the body; ideas often link to other ideas."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "Temporary id for this new item: \"n1\", \"n2\", ... Used by `links`."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Short and clear, in the user's own words where possible (aim for under 12 words)."
+                },
+                "body": {
+                  "description": "Extra detail from the dump worth keeping; null if the title says it all.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Exact name of one of the user's categories, or a new name that is also listed in `new_categories`."
+                },
+                "due_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "YYYY-MM-DD, only if the dump implies a date."
+                },
+                "person": {
+                  "description": "Who it is for or with, e.g. \"Aysegul\"; null if nobody in particular.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "note"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false,
+                  "required": []
+                }
+              },
+              "required": [
+                "ref",
+                "title",
+                "body",
+                "category",
+                "due_on",
+                "person",
+                "priority",
+                "kind",
+                "data"
+              ],
+              "additionalProperties": false,
+              "description": "A thought, reflection, fact or piece of information worth keeping that is neither an action nor an idea to develop (e.g. \"Aysegul prefers the Tuesday slot\", a feeling about work)."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "Temporary id for this new item: \"n1\", \"n2\", ... Used by `links`."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Short and clear, in the user's own words where possible (aim for under 12 words)."
+                },
+                "body": {
+                  "description": "Extra detail from the dump worth keeping; null if the title says it all.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Exact name of one of the user's categories, or a new name that is also listed in `new_categories`."
+                },
+                "due_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "YYYY-MM-DD, only if the dump implies a date."
+                },
+                "person": {
+                  "description": "Who it is for or with, e.g. \"Aysegul\"; null if nobody in particular.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "article"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "description": "Link to the piece, exactly as given",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "site": {
+                      "description": "Publication or platform, e.g. \"Substack\", \"Instagram\"",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "site",
+                    "author"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ref",
+                "title",
+                "body",
+                "category",
+                "due_on",
+                "person",
+                "priority",
+                "kind",
+                "data"
+              ],
+              "additionalProperties": false,
+              "description": "Something to read, watch or listen to: a Substack post, article, Instagram or Facebook post, video, podcast. File it under a reading category (scope \"reading\"), and put a one or two sentence summary of what it is about in the body when the content is known."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "Temporary id for this new item: \"n1\", \"n2\", ... Used by `links`."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Short and clear, in the user's own words where possible (aim for under 12 words)."
+                },
+                "body": {
+                  "description": "Extra detail from the dump worth keeping; null if the title says it all.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Exact name of one of the user's categories, or a new name that is also listed in `new_categories`."
+                },
+                "due_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "YYYY-MM-DD, only if the dump implies a date."
+                },
+                "person": {
+                  "description": "Who it is for or with, e.g. \"Aysegul\"; null if nobody in particular.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "job"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "description": "Link to the posting, exactly as given",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "company": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "location": {
+                      "description": "City, country, or \"remote\"",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "salary": {
+                      "description": "As written in the posting",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "company",
+                    "role",
+                    "location",
+                    "salary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ref",
+                "title",
+                "body",
+                "category",
+                "due_on",
+                "person",
+                "priority",
+                "kind",
+                "data"
+              ],
+              "additionalProperties": false,
+              "description": "A job posting or role the user might apply to. Use the application deadline as `due_on`. Title it \"Role at Company\". File it under the Work category unless the user says otherwise."
+            }
+          ]
+        },
+        "description": "Everything worth keeping from the dump, one entry per item."
+      },
+      "links": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "`ref` of a new item, or the id of an existing item."
+            },
+            "to": {
+              "type": "string",
+              "description": "`ref` of a new item, or the id of an existing item."
+            },
+            "reason": {
+              "type": "string",
+              "description": "One short line on how they connect."
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Meaningful connections between ideas or tasks, new or existing. Leave empty if none."
+      },
+      "new_categories": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "life",
+                "reading"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "description": "Why the existing categories do not fit."
+            }
+          },
+          "required": [
+            "name",
+            "scope",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Only when a theme clearly does not fit any existing category. The user approves these first."
+      }
+    },
+    "required": [
+      "summary",
+      "items",
+      "links",
+      "new_categories"
+    ],
+    "additionalProperties": false
+  }
+}

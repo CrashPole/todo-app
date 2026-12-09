@@ -1,0 +1,155 @@
+// Applies the Kuteos 2 migration to an in-memory Postgres (PGlite) with small stand-ins
+// for Supabase's auth, storage and realtime pieces, then checks the safety rules:
+// each user only sees and changes their own rows. Run with: npm run test:db
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { PGlite } from '@electric-sql/pglite'
+import { vector } from '@electric-sql/pglite-pgvector'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+const MIGRATIONS = fileURLToPath(new URL('../migrations/', import.meta.url))
+
+const SUPABASE_STANDINS = `
+  create schema extensions;
+  create schema auth;
+  create schema storage;
+  create role anon nologin;
+  create role authenticated nologin;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create table storage.buckets (
+    id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as $$
+    select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  create publication supabase_realtime;
+  grant usage on schema public, auth, extensions, storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
+`
+
+const A = '00000000-0000-4000-8000-00000000000a'
+const B = '00000000-0000-4000-8000-00000000000b'
+
+let db: PGlite
+
+/** Runs `sql` as a signed-in user (or anon), the way PostgREST would. */
+async function as<T = Record<string, unknown>>(user: string | null, sql: string, params: unknown[] = []) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ''}', false);`)
+  await db.exec(`set role ${user ? 'authenticated' : 'anon'}`)
+  try {
+    return (await db.query<T>(sql, params)).rows
+  } finally {
+    await db.exec('reset role')
+  }
+}
+
+const vec = (hot: number) => `[${Array.from({ length: 384 }, (_, i) => (i === hot ? 1 : 0.01)).join(',')}]`
+
+beforeAll(async () => {
+  db = new PGlite({ extensions: { vector } })
+  await db.exec(SUPABASE_STANDINS)
+  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
+    await db.exec(readFileSync(MIGRATIONS + file, 'utf8'))
+  }
+  await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}')`)
+})
+
+describe('Kuteos 2 migration', () => {
+  let workId: string
+  let itemId: string
+
+  it('lets a user create categories, captures and items that default to them', async () => {
+    const [cat] = await as<{ id: string; user_id: string }>(A,
+      `insert into categories (name) values ('Work') returning id, user_id`)
+    expect(cat.user_id).toBe(A)
+    workId = cat.id
+
+    const [cap] = await as<{ id: string; status: string }>(A,
+      `insert into captures (source, raw_text, client_id)
+       values ('text', 'call the bank, idea: newsletter', gen_random_uuid()) returning id, status`)
+    expect(cap.status).toBe('queued')
+
+    const [item] = await as<{ id: string }>(A,
+      `insert into items (capture_id, kind, title, category_id, status, embedding)
+       values ($1, 'task', 'Call the bank', $2, 'open', $3) returning id`,
+      [cap.id, workId, vec(1)])
+    itemId = item.id
+    expect(await as(A, 'select id from items')).toHaveLength(1)
+  })
+
+  it('hides one user\'s rows from another user and from anon', async () => {
+    for (const table of ['categories', 'captures', 'items']) {
+      expect(await as(B, `select * from ${table}`), table).toHaveLength(0)
+    }
+    await expect(as(null, 'select * from items')).rejects.toThrow(/permission denied/)
+  })
+
+  it('stops another user changing or stealing rows', async () => {
+    const updated = await as(B, `update items set title = 'hacked' where id = $1 returning id`, [itemId])
+    expect(updated).toHaveLength(0)
+    const deleted = await as(B, `delete from categories where id = $1 returning id`, [workId])
+    expect(deleted).toHaveLength(0)
+    await expect(
+      as(B, `insert into items (user_id, kind, title, status) values ($1, 'task', 'x', 'open')`, [A]),
+    ).rejects.toThrow(/row-level security/)
+  })
+
+  it("won't let an item point at another user's category", async () => {
+    await expect(
+      as(B, `insert into items (kind, title, status, category_id) values ('task', 'x', 'open', $1)`, [workId]),
+    ).rejects.toThrow(/foreign key/)
+  })
+
+  it('ignores a repeated upload from the offline outbox', async () => {
+    const client = '11111111-1111-4111-8111-111111111111'
+    await as(A, `insert into captures (source, raw_text, client_id) values ('text', 'x', $1)`, [client])
+    await expect(
+      as(A, `insert into captures (source, raw_text, client_id) values ('text', 'x', $1)`, [client]),
+    ).rejects.toThrow(/duplicate key/)
+  })
+
+  it('keeps one link per pair of items, whichever way round', async () => {
+    const [other] = await as<{ id: string }>(A,
+      `insert into items (kind, title, status, embedding) values ('idea', 'Newsletter', 'new', $1) returning id`,
+      [vec(2)])
+    await as(A, `insert into item_links (from_item, to_item, source) values ($1, $2, 'ai')`, [itemId, other.id])
+    await expect(
+      as(A, `insert into item_links (from_item, to_item) values ($1, $2)`, [other.id, itemId]),
+    ).rejects.toThrow(/duplicate key/)
+  })
+
+  it('finds related items for their owner only', async () => {
+    const mine = await as<{ title: string }>(A, `select title from match_items($1, 5, 0.5)`, [vec(1)])
+    expect(mine.map((r) => r.title)).toEqual(['Call the bank'])
+    expect(await as(B, `select * from match_items($1, 5, 0)`, [vec(1)])).toHaveLength(0)
+  })
+
+  it('keeps items when their category is deleted, and stamps updated_at', async () => {
+    await db.exec(`update items set updated_at = '2000-01-01' where id = '${itemId}'`)
+    await as(A, `delete from categories where id = $1`, [workId])
+    const [row] = await as<{ category_id: string | null; user_id: string; updated_at: Date }>(A,
+      `select category_id, user_id, updated_at from items where id = $1`, [itemId])
+    expect(row.category_id).toBeNull()
+    expect(row.user_id).toBe(A)
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
+  })
+
+  it('creates the private voice bucket with per-user folders', async () => {
+    const [bucket] = (await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'voice'`)).rows
+    expect(bucket.public).toBe(false)
+    await as(A, `insert into storage.objects (bucket_id, name) values ('voice', '${A}/dump.webm')`)
+    await expect(
+      as(A, `insert into storage.objects (bucket_id, name) values ('voice', '${B}/dump.webm')`),
+    ).rejects.toThrow(/row-level security/)
+    expect(await as(B, `select * from storage.objects`)).toHaveLength(0)
+  })
+
+  it('publishes the live tables to Realtime', async () => {
+    const rows = (await db.query<{ tablename: string }>(
+      `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows
+    expect(rows.map((r) => r.tablename)).toEqual(['captures', 'categories', 'item_links', 'items'])
+  })
+})

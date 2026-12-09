@@ -1,0 +1,17 @@
+{
+  "name": "kuteos-classic",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.101.1"
+  },
+  "devDependencies": {
+    "vite": "^8.0.3"
+  }
+}
