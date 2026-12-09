@@ -129,6 +129,7 @@ export async function closeUser(forget = false): Promise<void> {
 function reset() {
   generation++
   clearTimeout(saveTimer)
+  clearTimeout(offlineTimer)
   if (channel) {
     void supabase.removeChannel(channel)
     channel = null
@@ -281,15 +282,23 @@ function subscribe(userId: string): RealtimeChannel {
   ch.subscribe((status) => {
     if (channel !== ch) return
     if (status === 'SUBSCRIBED') {
+      clearTimeout(offlineTimer)
       setState({ sync: 'live' })
       // Catch up on anything that changed while the connection was down.
       void refresh()
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      setState({ sync: 'offline' })
+      // The socket often drops once while sign-in settles and reconnects by itself,
+      // so only call it offline if it stays down for a few seconds.
+      clearTimeout(offlineTimer)
+      offlineTimer = setTimeout(() => {
+        if (channel === ch) setState({ sync: 'offline' })
+      }, 5000)
     }
   })
   return ch
 }
+
+let offlineTimer: ReturnType<typeof setTimeout> | undefined
 
 function upsertRow(table: Table, raw: Record<string, unknown>) {
   if (!raw || typeof raw.id !== 'string') return
