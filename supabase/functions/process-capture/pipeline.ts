@@ -19,7 +19,7 @@ import type {
 
 /**
  * One run of `process-capture`: claim the capture, gather context, ask the sorter, save the
- * result. Database access and the Claude call are passed in, so this runs in tests with fakes.
+ * result. Database access and the sorter call are passed in, so this runs in tests with fakes.
  */
 
 /** Database access for one signed-in user. Every call runs under that user's RLS. */

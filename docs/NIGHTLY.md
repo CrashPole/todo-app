@@ -117,7 +117,7 @@ Transcription uses the browser's own speech recognition, which is free. It needs
 ### Free sorting (replaces the paid Claude sorter)
 The owner wants no recurring AI bill, including when family and friends use the app. Sorting moves to the Gemini API, paid from the cloud credit in the owner's Google plan, with a spending cap set on Google's side.
 
-- **G1 · `todo` · after L2 · Gemini sorter.**
+- **G1 · `done` · after L2 · Gemini sorter.**
   - `process-capture` can sort with Gemini or Claude behind one interface. A `SORTER_PROVIDER` secret (`gemini` or `claude`) picks one. Without it: Gemini when `GEMINI_API_KEY` is set, otherwise Claude.
   - **Never fall back from Gemini to Claude by itself:** that would bring the bill back. When Gemini fails or its allowance is used up, the dump stays saved, says so in plain words, and can be sorted later.
   - Model: Gemini 3.8 Flash, changeable with a `SORTER_MODEL` secret. Check the exact model id and the JSON-schema limits in Google's own documentation first.

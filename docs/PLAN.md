@@ -6,7 +6,7 @@ The classic Kuteos (kuteos.com) is a plain-JS to-do and lists app whose whole st
 **Decisions**
 - One web app, wrapped: a single codebase that works in the browser and as an installed app, later wrapped as a real iPhone app and Mac/Windows apps.
 - Start completely fresh. The old app stays reachable at a side address, unchanged.
-- Claude Opus 5.5 does the AI sorting.
+- Gemini 3.8 Flash does the AI sorting by default (paid from Google cloud credit with a spending cap); Claude Opus 5.5 remains available as an explicit provider option.
 - Dumps are in English.
 
 ## What the app does
@@ -57,7 +57,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
 - `process-capture`:
   1. For voice, send the audio to a speech-to-text service to get the transcript. Claude doesn't transcribe audio; the default pick is OpenAI's transcription API, with the final choice and price checked in phase 2.
   2. Gather the user's categories, recent corrections, and existing items related to the dump (found by embedding search).
-  3. Call Claude Opus 5.5 (`@anthropic-ai/sdk`) with structured outputs and effort set explicitly. It returns the summary, the items, suggested links and suggested categories. The fixed system prompt is cached, and server-side refusal fallback is on.
+  3. Call the configured sorter — Gemini 3.8 Flash by default (via `SORTER_PROVIDER` / `GEMINI_API_KEY`), or Claude Opus 5.5 when selected — with structured outputs and effort set explicitly. It returns the summary, the items, suggested links and suggested categories. Never falls back from Gemini to Claude automatically.
   4. Write the rows and embed the new items.
 - `fetch-link`: reads a page's preview data (title, description, image, site) and its text where readable (Substack and blogs). Instagram and Facebook often block this, so the app keeps the link, any preview it can get, and the user's note. The result then goes through the sorter, which decides between article and job and extracts the fields.
 - `embed`: Supabase's built-in `gte-small` model (free, runs inside Edge Functions) stored with pgvector. It powers "related items".
@@ -99,7 +99,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
 6. **Switch-over:** the new app goes to the kuteos.com root and the old app to `/classic/` with redirects.
 
 ## What the user needs to set up (with costs)
-- **Anthropic API key**, from the Claude Console (`ant auth login` locally): Opus 5.5 costs about 5–10¢ per dump, roughly $8–15 a month at five dumps a day. Articles cost about 2–3¢ each.
+- **Gemini API key**, from Google AI Studio / Google Cloud (default sorter, `gemini-3.8-flash`, covered by Google plan cloud credit with a spending cap). An **Anthropic API key** is optional and only needed if switching `SORTER_PROVIDER=claude` (Opus 5.5 costs about 5–10¢ per dump).
 - **Speech-to-text API key** (OpenAI by default): about half a cent per minute of audio. Needed in phase 2.
 - **Apple Developer Program** ($99/yr) and **Xcode**: Xcode is not installed on this Mac yet (free from the App Store, but a large download). Needed in phase 5.
 - **Rust**, for the Tauri desktop build: not installed yet. Needed in phase 5.

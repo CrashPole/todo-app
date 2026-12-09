@@ -1,4 +1,5 @@
-// process-capture: sorts one brain dump into items with Claude.
+// process-capture: sorts one brain dump into items with Gemini (default when GEMINI_API_KEY
+// is set) or Claude.
 //
 // POST { capture_id: uuid, timezone?: "Europe/London" }
 // with the user's session token in the Authorization header (supabase.functions.invoke
@@ -8,14 +9,15 @@
 // 4xx/5xx { error, code, capture_id? }. When sorting fails the capture is also left with
 // status "failed" and the same `error`, and calling again retries it.
 //
-// Secrets: ANTHROPIC_API_KEY (required). Optional: SORTER_EFFORT, SORTER_DEADLINE_MS.
+// Secrets: GEMINI_API_KEY (or ANTHROPIC_API_KEY).
+// Optional: SORTER_PROVIDER ("gemini" | "claude"), SORTER_MODEL, SORTER_EFFORT, SORTER_DEADLINE_MS.
 
 import { createClient } from '@supabase/supabase-js'
 import { readLink } from '../_shared/link-reader/read-link.ts'
 import { CONTRACT } from './contract.ts'
 import { ProcessError, toProcessError } from './errors.ts'
 import { processCapture } from './pipeline.ts'
-import { createClaudeSorter, parseEffort } from './sorter.ts'
+import { createSorter, resolveSorterConfig } from './sorter.ts'
 import { SupabaseStore } from './store.ts'
 
 const CORS_HEADERS = {
@@ -45,21 +47,12 @@ Deno.serve(async (req) => {
     const { data, error } = await db.auth.getUser(token)
     if (error || !data.user) throw new ProcessError('Your session has expired. Sign in again.', 401, 'unauthorized')
 
-    const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
-    if (!apiKey) {
-      throw new ProcessError("The sorter isn't set up yet (ANTHROPIC_API_KEY is missing).", 500, 'internal')
-    }
-    const deadline = Number(Deno.env.get('SORTER_DEADLINE_MS'))
+    const sorterConfig = resolveSorterConfig((name) => Deno.env.get(name))
 
     const result = await processCapture(
       {
         store: new SupabaseStore(db, data.user.id),
-        sort: createClaudeSorter({
-          contract: CONTRACT,
-          apiKey,
-          effort: parseEffort(Deno.env.get('SORTER_EFFORT')),
-          deadlineMs: Number.isFinite(deadline) && deadline > 0 ? deadline : undefined,
-        }),
+        sort: createSorter({ ...sorterConfig, contract: CONTRACT }),
         readLink: (url) => readLink(url),
         contract: CONTRACT,
         timeZone: body.timeZone,

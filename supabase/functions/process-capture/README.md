@@ -1,6 +1,6 @@
 # process-capture
 
-Sorts one brain dump into items with Claude Opus 5.5. The web app inserts a `captures` row, then calls:
+Sorts one brain dump into items with Gemini (`gemini-3.8-flash`, default when `GEMINI_API_KEY` is set) or Claude (`claude-opus-5-5`). The web app inserts a `captures` row, then calls:
 
 ```ts
 const { data, error } = await supabase.functions.invoke('process-capture', {
@@ -20,9 +20,10 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the 30 newest open items, which the sorter can link to instead of duplicating
    - for a `link` dump, the title, metadata and readable text fetched by `../_shared/link-reader`
    On the first dump it creates the default categories.
-4. Calls `claude-opus-5-5` with structured outputs, adaptive thinking, effort `medium`, a cached system prompt and server-side refusal fallback (`fallbacks: "default"`).
-   - The schema is the contract's `outputSchema`, a flat "wire" format with no unions, because structured outputs allow at most 16 union-typed parameters.
-   - In it, "" means none and kind fields are keyed `<kind>_<field>`.
+4. Calls the configured sorter provider (`SORTER_PROVIDER`: `gemini` or `claude`; without it, Gemini when `GEMINI_API_KEY` is set, otherwise Claude) with structured outputs and effort `medium`:
+   - **Gemini** (`gemini-3.8-flash` by default, `gemini.ts`): `generateContent` with `responseMimeType: "application/json"`, `responseJsonSchema`, and `thinkingConfig.thinkingLevel` (`LOW` / `MEDIUM` / `HIGH`). Never falls back to Claude if Gemini fails or hits its allowance.
+   - **Claude** (`claude-opus-5-5` by default, `sorter.ts`): Messages API with structured outputs, adaptive thinking, a cached system prompt, and server-side refusal fallback (`fallbacks: "default"`).
+   - Both use the contract's `outputSchema`, a flat "wire" format with no unions, where "" means none and kind fields are keyed `<kind>_<field>`.
    - `result.ts` converts the answer back to `SorterOutput`, as `fromWire()` does in `packages/core`.
 5. Saves the result:
    - suggested categories for `new_categories`
@@ -45,8 +46,9 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
 | `index.ts` | HTTP handler: CORS, auth, request parsing |
 | `pipeline.ts` | claim → context → sort → save, behind a `Store` interface |
 | `prompt.ts` | system prompt (cached) and per-dump user message |
-| `sorter.ts` | the Claude call and API error messages |
-| `result.ts` | reads and checks Claude's answer |
+| `sorter.ts` | provider selection, the Claude call and API error messages |
+| `gemini.ts` | the Gemini REST call, response checks and error messages |
+| `result.ts` | reads and checks the sorter's wire-format answer |
 | `plan.ts` | maps the answer to category, item and link rows |
 | `store.ts` | the `Store` on Supabase |
 | `samples/*.txt` | made-up brain dumps for reviewing the sorter |
@@ -59,10 +61,11 @@ npm run test:functions     # unit tests, no network calls (Deno via npx)
 npm run check:functions    # type-check
 ```
 
-`npm run sorter:samples` runs the samples through the real API and prints what would be saved. It costs about 5-10 cents per dump (14 samples). It asks before sending anything. It uses `ANTHROPIC_API_KEY`, or the profile from `ant auth login`.
+`npm run sorter:samples` runs the samples through the real Gemini or Claude API and prints what would be saved. It asks before sending anything. Use `--provider gemini` or `--provider claude` to compare the two (defaults to Gemini when `GEMINI_API_KEY` is set, otherwise Claude with `ANTHROPIC_API_KEY` or `ant auth login`).
 
 ```bash
-npm run sorter:samples -- 07 09                  # only some samples
+npm run sorter:samples -- --provider gemini 07 09            # only some samples on Gemini
+npm run sorter:samples -- --provider claude --out /tmp/claude # compare against Claude
 npm run sorter:samples -- --effort high --out /tmp/sorted
 ```
 
@@ -70,10 +73,13 @@ npm run sorter:samples -- --effort high --out /tmp/sorted
 The Kuteos 2 migration must be applied first (`npx supabase db push`).
 
 ```bash
-npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... --project-ref yvlkkgaywihcjndfibca
+npx supabase secrets set GEMINI_API_KEY=... --project-ref yvlkkgaywihcjndfibca
 npx supabase functions deploy process-capture --project-ref yvlkkgaywihcjndfibca
 ```
 
 **Optional secrets:**
-- `SORTER_EFFORT`: `low` to `max`; the default is `medium`.
+- `SORTER_PROVIDER`: `gemini` or `claude`. Without it: `gemini` when `GEMINI_API_KEY` is set, otherwise `claude`. Never falls back from Gemini to Claude.
+- `SORTER_MODEL`: overrides the default model (`gemini-3.8-flash` for Gemini, `claude-opus-5-5` for Claude).
+- `SORTER_EFFORT`: `low` to `max`; the default is `medium` (mapped to `LOW` / `MEDIUM` / `HIGH` on Gemini).
 - `SORTER_DEADLINE_MS`: the default is 140000. That fits the 150-second limit of the free plan; on a paid plan you can raise it toward 400 s.
+- `ANTHROPIC_API_KEY`: only needed when using `SORTER_PROVIDER=claude` (or without `GEMINI_API_KEY`).
