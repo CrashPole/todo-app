@@ -39,7 +39,7 @@ Deno.test('today is given in the user time zone, with weekday', () => {
   )
 })
 
-Deno.test('categories: active and suggested listed with default hints, archived left out', () => {
+Deno.test('categories: active and suggested listed with hints, dismissed ones set apart', () => {
   const message = buildUserMessage(
     baseContext({
       categories: [
@@ -54,9 +54,14 @@ Deno.test('categories: active and suggested listed with default hints, archived 
   const work = CONTRACT.defaultCategories.find((c) => c.name === 'Work')!
   assert.ok(message.includes(`- "Work": ${work.hint}`))
   assert.ok(message.includes('- "Wedding" (suggested, waiting for approval)'))
-  assert.ok(!message.includes('Old stuff'))
   const reading = message.slice(message.indexOf('Reading categories'))
-  assert.ok(reading.startsWith('Reading categories (articles):\n- "Tech & AI"'))
+  assert.ok(reading.startsWith('Reading categories (articles):\n- "Tech & AI"\nDismissed or archived'))
+  assert.ok(message.includes('do not use or suggest these again):\n- "Old stuff" (life)\n</categories>'))
+  assert.equal(message.split('Old stuff').length, 2, 'listed once, only as dismissed')
+})
+
+Deno.test('the dismissed section is left out when there is nothing dismissed', () => {
+  assert.ok(!buildUserMessage(baseContext(), CONTRACT).includes('Dismissed'))
 })
 
 Deno.test('no reading categories yet is said explicitly', () => {
@@ -102,6 +107,25 @@ Deno.test('corrections are described with category names, newest first', () => {
   assert.ok(message.includes('- "Learn Rust": kind changed from "task" to "idea"'))
   assert.ok(message.includes('- An item: category changed from a category that no longer exists to no category'))
   assert.ok(message.indexOf('Buy flowers') < message.indexOf('Learn Rust'))
+})
+
+Deno.test('corrections logged by the app as { id, name } read naturally', () => {
+  const message = buildUserMessage(
+    baseContext({
+      corrections: [
+        {
+          item_title: 'Gym induction with Deniz',
+          field: 'category_id',
+          // "For others" was renamed since; the deleted one is known only by its logged name.
+          old_value: { id: 'cat-others', name: 'Friends & family' },
+          new_value: { id: 'deleted-id', name: 'Fitness' },
+          created_at: '2026-12-08T10:00:00Z',
+        },
+      ],
+    }),
+    CONTRACT,
+  )
+  assert.ok(message.includes('- "Gym induction with Deniz": category changed from "For others" to "Fitness"'))
 })
 
 Deno.test('no corrections and no items are stated, not left blank', () => {

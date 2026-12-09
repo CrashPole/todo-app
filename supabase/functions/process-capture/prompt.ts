@@ -33,7 +33,7 @@ export function buildSystemPrompt(contract: SorterContract): string {
 ${kinds}
 
 ## Categories
-Every item goes in exactly one of the user's categories, using the name exactly as listed in the context. Articles go in a reading category; every other kind goes in a life category. Some categories come with a description of what belongs there; follow it. Categories marked "suggested" were proposed earlier and are waiting for the user's approval; you can still file items in them.
+Every item goes in exactly one of the user's categories, using the name exactly as listed in the context. Articles go in a reading category; every other kind goes in a life category. Some categories come with a description of what belongs there; follow it. Categories marked "suggested" were proposed earlier and are waiting for the user's approval; you can still file items in them. Categories the user dismissed or archived are listed separately: don't file into them or suggest them again, because the user has said they don't want them.
 
 Suggest a new category in \`new_categories\` only when a theme clearly doesn't fit any existing category and is likely to keep coming up (a house move, a wedding, a new hobby), not for one stray item. When you suggest one, file the matching items under it; the user approves it in the app. Articles are the exception: if no reading category fits, suggest a broad one with scope "reading" (such as "Tech & AI", "Culture", "Careers").
 
@@ -151,6 +151,11 @@ function formatCategories(categories: CategoryRow[], contract: SorterContract): 
       lines.push(`- "${c.name}"${status}${hint ? `: ${hint}` : ''}`)
     }
   }
+  const dismissed = categories.filter((c) => c.status === 'archived')
+  if (dismissed.length) {
+    lines.push('Dismissed or archived by the user (do not use or suggest these again):')
+    for (const c of dismissed) lines.push(`- "${c.name}" (${c.scope})`)
+  }
   lines.push('</categories>')
   return lines.join('\n')
 }
@@ -186,10 +191,14 @@ function describeCorrection(e: ItemEventRow, categories: CategoryRow[]): string 
   return `${subject}: ${field} changed from ${show(e.old_value)} to ${show(e.new_value)}`
 }
 
+/** The app logs `{ id, name }`; a bare id is accepted too. The current name wins after a rename. */
 function categoryLabel(value: unknown, categories: CategoryRow[]): string {
   if (value === null || value === undefined) return 'no category'
-  const found = categories.find((c) => c.id === value)
-  return found ? JSON.stringify(found.name) : 'a category that no longer exists'
+  const logged = typeof value === 'object' ? (value as { id?: unknown; name?: unknown }) : { id: value }
+  const found = categories.find((c) => c.id === logged.id)
+  if (found) return JSON.stringify(found.name)
+  if (typeof logged.name === 'string' && logged.name) return JSON.stringify(logged.name)
+  return 'a category that no longer exists'
 }
 
 function valueLabel(value: unknown): string {

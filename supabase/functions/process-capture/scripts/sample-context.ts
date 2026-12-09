@@ -21,13 +21,15 @@ export const SAMPLE_CATEGORIES: CategoryRow[] = CONTRACT.defaultCategories.map((
 }))
 
 const categoryId = (name: string) => SAMPLE_CATEGORIES.find((c) => c.name === name)!.id
+// The web app logs category moves as { id, name }.
+const logged = (name: string) => ({ id: categoryId(name), name })
 
 export const SAMPLE_CORRECTIONS: ItemEventRow[] = [
   {
     item_title: 'Pick up dry cleaning for both of us',
     field: 'category_id',
-    old_value: categoryId('Personal errands'),
-    new_value: categoryId('For Aysegul'),
+    old_value: logged('Personal errands'),
+    new_value: logged('For Aysegul'),
     created_at: '2026-12-08T19:02:00Z',
   },
   {
@@ -40,8 +42,8 @@ export const SAMPLE_CORRECTIONS: ItemEventRow[] = [
   {
     item_title: 'Climbing session with Deniz',
     field: 'category_id',
-    old_value: categoryId('For others'),
-    new_value: categoryId('Personal errands'),
+    old_value: logged('For others'),
+    new_value: logged('Personal errands'),
     created_at: '2026-12-06T12:15:00Z',
   },
 ]
