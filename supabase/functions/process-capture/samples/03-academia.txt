@@ -1,0 +1,15 @@
+phd stuff, it's piling up
+
+reviewer 2 on the transfer-learning paper wants a new ablation without the pretraining step, and a comparison to the 2024 baseline. resubmission deadline is 20 January. reviewer 1 was basically happy, just typos and figure 3 labels
+
+meeting with Prof. Whitfield next Tuesday 2pm - bring the updated results table and ask about funding for the summer school in Lyon
+
+register for the summer school before early bird ends (end of the month I think, check)
+
+need to read: the new scaling laws paper everyone is talking about, and the survey on continual learning that Dana sent me
+
+TA marking - 40 lab reports due back to students by Friday. ugh
+
+idea: the ablation reviewer 2 wants might actually make a nice short workshop paper on its own if the results are interesting. keep in mind
+
+renew the library card, it expired and I can't get into the reading room

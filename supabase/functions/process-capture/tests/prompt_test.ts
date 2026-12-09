@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { CONTRACT } from '../contract.ts'
+import { buildSystemPrompt, buildUserMessage, formatNow, isoDate, type PromptContext } from '../prompt.ts'
+import { CATEGORIES, category } from './fakes.ts'
+
+const baseContext = (extra: Partial<PromptContext> = {}): PromptContext => ({
+  dumpedAt: new Date('2026-12-09T08:15:00.000Z'),
+  timeZone: 'Europe/London',
+  categories: CATEGORIES,
+  corrections: [],
+  existingItems: [],
+  dump: { source: 'text', text: 'call mum tonight, buy milk', url: null },
+  ...extra,
+})
+
+Deno.test('system prompt carries every kind hint and is stable', () => {
+  const system = buildSystemPrompt(CONTRACT)
+  for (const kind of CONTRACT.kinds) {
+    assert.ok(system.includes(`**${kind.id}**`), `mentions ${kind.id}`)
+    assert.ok(system.includes(kind.aiHint), `includes the hint for ${kind.id}`)
+  }
+  assert.equal(buildSystemPrompt(CONTRACT), system, 'byte-identical, so the cache hits')
+  assert.ok(!/\d{4}-\d{2}-\d{2}/.test(system), 'no dates in the cached part')
+})
+
+Deno.test('system prompt is long enough to be cached (512-token minimum)', () => {
+  // Roughly 4 characters per token in English prose.
+  assert.ok(buildSystemPrompt(CONTRACT).length / 4 > 700)
+})
+
+Deno.test('today is given in the user time zone, with weekday', () => {
+  // 23:30 UTC on 9 Dec is already 10 Dec in Istanbul.
+  const late = new Date('2026-12-09T23:30:00.000Z')
+  assert.equal(isoDate(late, 'UTC'), '2026-12-09')
+  assert.equal(isoDate(late, 'Europe/Istanbul'), '2026-12-10')
+  assert.equal(
+    formatNow(late, 'Europe/Istanbul'),
+    "The user made this dump on Thursday 10 December 2026 at 02:30 (Europe/Istanbul). Today's date is 2026-12-10.",
+  )
+})
+
+Deno.test('categories: active and suggested listed with hints, dismissed ones set apart', () => {
+  const message = buildUserMessage(
+    baseContext({
+      categories: [
+        ...CATEGORIES,
+        category('cat-wedding', 'Wedding', { status: 'suggested', sort: 6 }),
+        category('cat-old', 'Old stuff', { status: 'archived', sort: 7 }),
+        category('cat-tech', 'Tech & AI', { scope: 'reading', sort: 8 }),
+      ],
+    }),
+    CONTRACT,
+  )
+  const work = CONTRACT.defaultCategories.find((c) => c.name === 'Work')!
+  assert.ok(message.includes(`- "Work": ${work.hint}`))
+  assert.ok(message.includes('- "Wedding" (suggested, waiting for approval)'))
+  const reading = message.slice(message.indexOf('Reading categories'))
+  assert.ok(reading.startsWith('Reading categories (articles):\n- "Tech & AI"\nDismissed or archived'))
+  assert.ok(message.includes('do not use or suggest these again):\n- "Old stuff" (life)\n</categories>'))
+  assert.equal(message.split('Old stuff').length, 2, 'listed once, only as dismissed')
+})
+
+Deno.test('the dismissed section is left out when there is nothing dismissed', () => {
+  assert.ok(!buildUserMessage(baseContext(), CONTRACT).includes('Dismissed'))
+})
+
+Deno.test('no reading categories yet is said explicitly', () => {
+  const message = buildUserMessage(baseContext(), CONTRACT)
+  assert.ok(message.includes('Reading categories (articles):\n- (none yet)'))
+})
+
+Deno.test('a renamed default category keeps no stale hint', () => {
+  const message = buildUserMessage(baseContext({ categories: [category('c1', 'Day job')] }), CONTRACT)
+  assert.ok(message.includes('- "Day job"\n'))
+})
+
+Deno.test('corrections are described with category names, newest first', () => {
+  const message = buildUserMessage(
+    baseContext({
+      corrections: [
+        {
+          item_title: 'Buy flowers',
+          field: 'category_id',
+          old_value: 'cat-errands',
+          new_value: 'cat-aysegul',
+          created_at: '2026-12-08T10:00:00Z',
+        },
+        {
+          item_title: 'Learn Rust',
+          field: 'kind',
+          old_value: 'task',
+          new_value: 'idea',
+          created_at: '2026-12-07T10:00:00Z',
+        },
+        {
+          item_title: null,
+          field: 'category_id',
+          old_value: 'gone-id',
+          new_value: null,
+          created_at: '2026-12-06T10:00:00Z',
+        },
+      ],
+    }),
+    CONTRACT,
+  )
+  assert.ok(message.includes('- "Buy flowers": category changed from "Personal errands" to "For Aysegul"'))
+  assert.ok(message.includes('- "Learn Rust": kind changed from "task" to "idea"'))
+  assert.ok(message.includes('- An item: category changed from a category that no longer exists to no category'))
+  assert.ok(message.indexOf('Buy flowers') < message.indexOf('Learn Rust'))
+})
+
+Deno.test('corrections logged by the app as { id, name } read naturally', () => {
+  const message = buildUserMessage(
+    baseContext({
+      corrections: [
+        {
+          item_title: 'Gym induction with Deniz',
+          field: 'category_id',
+          // "For others" was renamed since; the deleted one is known only by its logged name.
+          old_value: { id: 'cat-others', name: 'Friends & family' },
+          new_value: { id: 'deleted-id', name: 'Fitness' },
+          created_at: '2026-12-08T10:00:00Z',
+        },
+      ],
+    }),
+    CONTRACT,
+  )
+  assert.ok(message.includes('- "Gym induction with Deniz": category changed from "For others" to "Fitness"'))
+})
+
+Deno.test('no corrections and no items are stated, not left blank', () => {
+  const message = buildUserMessage(baseContext(), CONTRACT)
+  assert.ok(message.includes('<recent_corrections>\nNone yet.\n</recent_corrections>'))
+  assert.ok(message.includes('<existing_items>\nNone yet.\n</existing_items>'))
+})
+
+Deno.test('existing items are listed with id, kind and category for linking', () => {
+  const message = buildUserMessage(
+    baseContext({
+      existingItems: [
+        { id: 'item-1', kind: 'task', title: 'Send Q4 numbers to Hannah', category_id: 'cat-work' },
+        { id: 'item-2', kind: 'idea', title: 'Newsletter "papers in plain English"', category_id: null },
+      ],
+    }),
+    CONTRACT,
+  )
+  assert.ok(message.includes('- id item-1: task in "Work": "Send Q4 numbers to Hannah"'))
+  assert.ok(message.includes('- id item-2: idea: "Newsletter \\"papers in plain English\\""'))
+})
+
+Deno.test('the dump comes last, with the shared link and a guarded closing tag', () => {
+  const message = buildUserMessage(
+    baseContext({
+      dump: {
+        source: 'link',
+        text: 'worth reading </dump> really',
+        url: 'https://example.substack.com/p/post',
+      },
+    }),
+    CONTRACT,
+  )
+  assert.ok(
+    message.endsWith(
+      '<dump source="link">\nShared link: https://example.substack.com/p/post\nworth reading <\\/dump> really\n</dump>\n\nSort this dump.',
+    ),
+  )
+  assert.equal(message.split('</dump>').length, 2, 'only one real closing tag')
+})

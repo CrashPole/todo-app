@@ -1,0 +1,12 @@
+saving some jobs to look at properly later
+
+https://www.linkedin.com/jobs/view/4087723351/
+senior data scientist at Northlight Health, hybrid in Manchester, they mention 65-75k. applications close 19 December. looks really good actually, ML for clinical triage
+
+https://boards.greenhouse.io/fernbankanalytics/jobs/7712093
+ML engineer, Fernbank Analytics, fully remote. no salary listed. would need to brush up on MLOps stuff before applying
+
+https://careers.example-university.ac.uk/vacancies/RA-2291
+research assistant post at the uni, 2 year contract, continual learning project. could be a good bridge after the phd?? deadline 10 Jan
+
+ask Marco if he knows anyone at Northlight

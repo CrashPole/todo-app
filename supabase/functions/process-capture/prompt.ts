@@ -1,0 +1,235 @@
+import { normaliseName } from './contract.ts'
+import type {
+  CaptureSource,
+  CategoryRow,
+  ContextItem,
+  ItemEventRow,
+  Scope,
+  SorterContract,
+} from './types.ts'
+
+/**
+ * Builds what the sorter sees. The system prompt depends only on the contract, so it is
+ * byte-identical across requests and cached; everything about this user and this dump goes
+ * in the user message.
+ */
+
+export function buildSystemPrompt(contract: SorterContract): string {
+  const kinds = contract.kinds
+    .map((k) => `- **${k.id}** (filed in a ${k.scope} category): ${k.aiHint}`)
+    .join('\n')
+
+  return `You are the sorter inside Kuteos, a personal organiser built around brain dumps. The user types or dictates everything on their mind in one go (tasks, ideas, errands, links, worries, half-formed thoughts) and you turn each dump into clean, separate items filed under their life categories. The user then sees your work in a "Just sorted" tray where they accept, edit or move each item, so aim for items they would accept as they are.
+
+## What a good sort looks like
+- Capture everything worth keeping and nothing that isn't. Filler ("ok so", "anyway", "what else") is not an item. A passing fact or feeling can be a note if the user would want to find it again.
+- One item per thing to do or think about. "Email Hannah and book the dentist" is two tasks. A single job with several details stays one item, with the details in the body.
+- Titles are short and scannable, in the user's own words where possible; tasks start with a verb ("Book dentist appointment"). Put useful detail in the body: names, numbers, places, context, the user's reasoning. Never invent details that aren't in the dump.
+- Dumps are often dictated, so expect run-on sentences, self-corrections ("Tuesday, no, Wednesday") and misheard words. Use the corrected version and fix obvious transcription slips.
+- If the same thing comes up twice in a dump, make one item.
+- If the dump mentions something that is already an existing open item (listed in the context), don't create it again. Create a new item only if the dump adds something new, and link it to the existing one.
+
+## Kinds
+${kinds}
+
+## Categories
+Every item goes in exactly one of the user's categories, using the name exactly as listed in the context. Articles go in a reading category; every other kind goes in a life category. Some categories come with a description of what belongs there; follow it. Categories marked "suggested" were proposed earlier and are waiting for the user's approval; you can still file items in them. Categories the user dismissed or archived are listed separately: don't file into them or suggest them again, because the user has said they don't want them.
+
+Suggest a new category in \`new_categories\` only when a theme clearly doesn't fit any existing category and is likely to keep coming up (a house move, a wedding, a new hobby), not for one stray item. When you suggest one, file the matching items under it; the user approves it in the app. Articles are the exception: if no reading category fits, suggest a broad one with scope "reading" (such as "Tech & AI", "Culture", "Careers").
+
+## People, dates and priority
+- Set \`person\` when an item is for or with a particular person, using the name as the user says it ("pick up Aysegul's prescription" has person "Aysegul").
+- Set \`due_on\` only when the user gives a date or a deadline you can pin to a day ("by Friday", "tomorrow", "end of the month", "before the 20th"), resolved against today's date in the context. Keep vaguer timing ("next week", "soon", "at some point") in the body and leave \`due_on\` empty. Dates are YYYY-MM-DD.
+- Priority is "high" when the user signals urgency or a deadline within a few days, "low" for nice-to-haves and "if I have time", and "normal" otherwise.
+
+## Links and URLs
+- Keep every URL exactly as given, in \`article_url\` or \`job_url\`. A job posting (LinkedIn jobs, a careers page, a job board, or the user calls it a role) is a job; a post, newsletter, video or podcast to read or watch is an article. Name the platform from the URL (substack.com is "Substack", instagram.com is "Instagram"). You can't open links, so describe only what the user or the URL itself tells you.
+- For a job, take the company and role from the URL or the user's words, and use any application deadline as \`due_on\`.
+
+## Connections
+Ideas connect a lot, and spotting those connections is part of your job. Add a link when two items genuinely inform each other: an idea and the task that moves it forward, two ideas that could merge, an article that feeds an idea or a piece of research, a job that fits an ambition the user mentioned. Link new items to each other by \`ref\`, and new items to existing items by the exact id shown in the context. Don't link items just because they share a category. Give each link a short reason the user will find useful.
+
+## Learning from corrections
+The context lists the user's recent corrections: items they moved to another category or changed to another kind. They show how this user likes things filed. Follow those habits for similar items, even where they differ from the guidance above.
+
+## Summary
+Write two or three plain sentences to the user ("You ...") on what this dump was about and anything that stands out, such as a deadline or a recurring theme.
+
+## Output
+Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\`. Use "" for any text field that doesn't apply. In \`data\`, fill only the fields that start with the item's kind (\`task_effort\` for a task, \`job_company\` for a job) and leave the rest "".`
+}
+
+export interface DumpInput {
+  source: CaptureSource
+  /** The typed text, or the transcript of a voice dump. May be empty for a bare link. */
+  text: string
+  url: string | null
+}
+
+export interface PromptContext {
+  /** When the user made the dump; relative dates are resolved against it. */
+  dumpedAt: Date
+  /** IANA time zone of the user's device, e.g. "Europe/London". */
+  timeZone: string
+  /** All of the user's categories; archived ones are left out of the prompt. */
+  categories: CategoryRow[]
+  /** The user's recent corrections, newest first. */
+  corrections: ItemEventRow[]
+  /** Existing open items the sorter may link to, most relevant first. */
+  existingItems: ContextItem[]
+  dump: DumpInput
+}
+
+export function buildUserMessage(ctx: PromptContext, contract: SorterContract): string {
+  const parts = [
+    '<context>',
+    formatNow(ctx.dumpedAt, ctx.timeZone),
+    '',
+    formatCategories(ctx.categories, contract),
+    '',
+    formatCorrections(ctx.corrections, ctx.categories),
+    '',
+    formatExistingItems(ctx.existingItems, ctx.categories),
+    '</context>',
+    '',
+    formatDump(ctx.dump),
+    '',
+    'Sort this dump.',
+  ]
+  return parts.join('\n')
+}
+
+export function formatNow(date: Date, timeZone: string): string {
+  // Assembled from parts so the wording doesn't change with the runtime's ICU version.
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  )
+  const long = `${parts.weekday} ${parts.day} ${parts.month} ${parts.year}`
+  return `The user made this dump on ${long} at ${parts.hour}:${parts.minute} (${timeZone}). Today's date is ${isoDate(date, timeZone)}.`
+}
+
+/** YYYY-MM-DD in the given time zone. */
+export function isoDate(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+const SCOPE_HEADINGS: Record<Scope, string> = {
+  life: 'Life categories (tasks, ideas, notes, jobs):',
+  reading: 'Reading categories (articles):',
+}
+
+function formatCategories(categories: CategoryRow[], contract: SorterContract): string {
+  const hints = new Map(
+    contract.defaultCategories.map((c) => [`${c.scope}:${normaliseName(c.name)}`, c.hint]),
+  )
+  const lines = ['<categories>']
+  for (const scope of ['life', 'reading'] as const) {
+    lines.push(SCOPE_HEADINGS[scope])
+    const inScope = categories
+      .filter((c) => c.scope === scope && c.status !== 'archived')
+      .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
+    if (inScope.length === 0) lines.push('- (none yet)')
+    for (const c of inScope) {
+      const hint = hints.get(`${scope}:${normaliseName(c.name)}`)
+      const status = c.status === 'suggested' ? ' (suggested, waiting for approval)' : ''
+      lines.push(`- "${c.name}"${status}${hint ? `: ${hint}` : ''}`)
+    }
+  }
+  const dismissed = categories.filter((c) => c.status === 'archived')
+  if (dismissed.length) {
+    lines.push('Dismissed or archived by the user (do not use or suggest these again):')
+    for (const c of dismissed) lines.push(`- "${c.name}" (${c.scope})`)
+  }
+  lines.push('</categories>')
+  return lines.join('\n')
+}
+
+export function formatCorrections(events: ItemEventRow[], categories: CategoryRow[]): string {
+  const lines = ['<recent_corrections>']
+  if (events.length === 0) {
+    lines.push('None yet.')
+  } else {
+    lines.push('Newest first.')
+    for (const e of events) lines.push(`- ${describeCorrection(e, categories)}`)
+  }
+  lines.push('</recent_corrections>')
+  return lines.join('\n')
+}
+
+const FIELD_NAMES: Record<string, string> = {
+  category_id: 'category',
+  kind: 'kind',
+  title: 'title',
+  body: 'details',
+  person: 'person',
+  priority: 'priority',
+  due_on: 'due date',
+  status: 'status',
+}
+
+function describeCorrection(e: ItemEventRow, categories: CategoryRow[]): string {
+  const subject = e.item_title ? JSON.stringify(e.item_title) : 'An item'
+  const field = FIELD_NAMES[e.field] ?? e.field
+  const show = (value: unknown) =>
+    e.field === 'category_id' ? categoryLabel(value, categories) : valueLabel(value)
+  return `${subject}: ${field} changed from ${show(e.old_value)} to ${show(e.new_value)}`
+}
+
+/** The app logs `{ id, name }`; a bare id is accepted too. The current name wins after a rename. */
+function categoryLabel(value: unknown, categories: CategoryRow[]): string {
+  if (value === null || value === undefined) return 'no category'
+  const logged = typeof value === 'object' ? (value as { id?: unknown; name?: unknown }) : { id: value }
+  const found = categories.find((c) => c.id === logged.id)
+  if (found) return JSON.stringify(found.name)
+  if (typeof logged.name === 'string' && logged.name) return JSON.stringify(logged.name)
+  return 'a category that no longer exists'
+}
+
+function valueLabel(value: unknown): string {
+  if (value === null || value === undefined || value === '') return 'nothing'
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  return JSON.stringify(text.length > 120 ? `${text.slice(0, 117)}...` : text)
+}
+
+export function formatExistingItems(items: ContextItem[], categories: CategoryRow[]): string {
+  const names = new Map(categories.map((c) => [c.id, c.name]))
+  const lines = ['<existing_items>']
+  if (items.length === 0) {
+    lines.push('None yet.')
+  } else {
+    lines.push("Open items already in the user's Kuteos. Link to them by id; don't create them again.")
+    for (const item of items) {
+      const category = item.category_id ? names.get(item.category_id) : undefined
+      const where = category ? ` in ${JSON.stringify(category)}` : ''
+      lines.push(`- id ${item.id}: ${item.kind}${where}: ${JSON.stringify(item.title)}`)
+    }
+  }
+  lines.push('</existing_items>')
+  return lines.join('\n')
+}
+
+function formatDump(dump: DumpInput): string {
+  // Keep a stray closing tag in the dump from ending the block early.
+  const text = dump.text.replaceAll('</dump>', '<\\/dump>').trim()
+  const lines = [`<dump source="${dump.source}">`]
+  if (dump.url) lines.push(`Shared link: ${dump.url}`)
+  if (text) lines.push(text)
+  lines.push('</dump>')
+  return lines.join('\n')
+}

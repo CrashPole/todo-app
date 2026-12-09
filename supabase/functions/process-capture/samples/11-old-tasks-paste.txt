@@ -1,0 +1,16 @@
+Pasting my old to-do list from the other app:
+
+[ ] Fix website contact form
+[x] Pay electricity bill
+[ ] Learn Rust (chapters 4-8)
+[ ] Write blog post about thesis topic
+[ ] Buy birthday present for Deniz (June)
+[ ] Organise photos from Japan trip
+[ ] Car insurance renewal - compare quotes
+[ ] Call grandma
+[ ] Read "Thinking in Systems"
+[ ] Idea: app that matches people for language exchange walks
+[ ] Clean out garage
+[ ] Update LinkedIn profile
+[ ] Get bike serviced
+[ ] Ask Prof. Whitfield about co-authoring the review paper

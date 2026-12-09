@@ -1,0 +1,189 @@
+import { kindInfo } from './contract.ts'
+import { ProcessError } from './errors.ts'
+import type {
+  Priority,
+  Scope,
+  SorterContract,
+  SorterItem,
+  SorterLink,
+  SorterNewCategory,
+  SorterOutput,
+} from './types.ts'
+
+/**
+ * Turns Claude's reply into a checked SorterOutput. Claude answers in the contract's flat
+ * wire format ("" for none, data fields keyed `<kind>_<field>`); this converts it the same
+ * way fromWire() in packages/core does. Structured outputs already guarantee the shape, so
+ * the rest guards against refusals, truncation and small slips (a blank title, an
+ * impossible date), with messages the user can read.
+ */
+
+/** The parts of a Messages API response this needs (keeps this file free of the SDK). */
+export interface MessageLike {
+  stop_reason: string | null
+  stop_details?: { category?: string | null; explanation?: string | null } | null
+  content: Array<{ type: string; text?: string }>
+}
+
+export function readSorterMessage(message: MessageLike, contract: SorterContract): SorterOutput {
+  if (message.stop_reason === 'refusal') {
+    const category = message.stop_details?.category
+    throw new ProcessError(
+      'The sorter declined to sort this dump' +
+        (category ? ` (safety category "${category}")` : '') +
+        '. Try rewording it, or split out the part that might have triggered this.',
+      502,
+      'sorter_failed',
+    )
+  }
+  if (message.stop_reason === 'max_tokens') {
+    throw new ProcessError(
+      'This dump is too long to sort in one go. Try splitting it into a few smaller dumps.',
+      502,
+      'sorter_failed',
+    )
+  }
+
+  // With a server-side fallback, a `fallback` block marks where another model took over. On a
+  // stream the fallback continues the partial text; otherwise only the text after the last
+  // fallback block is the answer. Try the whole text first, then the part after the boundary.
+  const texts = (blocks: MessageLike['content']) =>
+    blocks.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('')
+  const lastFallback = message.content.findLastIndex((b) => b.type === 'fallback')
+  const candidates = [texts(message.content)]
+  if (lastFallback >= 0) candidates.push(texts(message.content.slice(lastFallback + 1)))
+
+  let lastError: unknown
+  for (const text of candidates) {
+    try {
+      return parseSorterOutput(text, contract)
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError
+}
+
+export function parseSorterOutput(text: string, contract: SorterContract): SorterOutput {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw invalid('the reply was not valid JSON')
+  }
+  const root = asObject(raw, 'the reply')
+
+  const items: SorterItem[] = []
+  const seenRefs = new Set<string>()
+  asArray(root.items, 'items').forEach((value, i) => {
+    const item = parseItem(value, i, contract)
+    if (!item) return
+    if (seenRefs.has(item.ref)) item.ref = `${item.ref}#${i + 1}`
+    seenRefs.add(item.ref)
+    items.push(item)
+  })
+
+  const links: SorterLink[] = asArray(root.links, 'links').map((value, i) => {
+    const link = asObject(value, `links[${i}]`)
+    return {
+      from: asString(link.from, `links[${i}].from`).trim(),
+      to: asString(link.to, `links[${i}].to`).trim(),
+      reason: asString(link.reason, `links[${i}].reason`).trim(),
+    }
+  })
+
+  const newCategories: SorterNewCategory[] = asArray(root.new_categories, 'new_categories')
+    .map((value, i) => {
+      const category = asObject(value, `new_categories[${i}]`)
+      return {
+        name: cleanName(asString(category.name, `new_categories[${i}].name`)),
+        scope: asScope(category.scope, `new_categories[${i}].scope`),
+        reason: asString(category.reason, `new_categories[${i}].reason`).trim(),
+      }
+    })
+    .filter((c) => c.name.length > 0)
+
+  return {
+    summary: asString(root.summary, 'summary').trim(),
+    items,
+    links,
+    new_categories: newCategories,
+  }
+}
+
+function parseItem(value: unknown, i: number, contract: SorterContract): SorterItem | null {
+  const where = `items[${i}]`
+  const item = asObject(value, where)
+  const kind = asString(item.kind, `${where}.kind`)
+  const info = kindInfo(contract, kind)
+  if (!info) throw invalid(`${where} has an unknown kind "${kind}"`)
+  const title = asString(item.title, `${where}.title`).trim()
+  if (!title) return null // nothing to show; skip rather than fail the whole dump
+  const wireData = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
+    ? (item.data as Record<string, unknown>)
+    : {}
+  return {
+    ref: asString(item.ref, `${where}.ref`).trim() || `n${i + 1}`,
+    kind,
+    title,
+    body: nullableText(item.body),
+    category: cleanName(asString(item.category, `${where}.category`)),
+    due_on: validDate(nullableText(item.due_on)),
+    person: nullableText(item.person),
+    priority: asPriority(item.priority),
+    // Only this kind's fields, under their own names; "" (none) becomes null.
+    data: Object.fromEntries(
+      Object.entries(info.dataKeys).map(([field, key]) => [field, nullableText(wireData[key])]),
+    ),
+  }
+}
+
+/** Category names are stored trimmed, single-spaced and at most 60 characters. */
+export function cleanName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').slice(0, 60).trim()
+}
+
+/** A real calendar date in YYYY-MM-DD form, or null. */
+export function validDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null
+}
+
+function nullableText(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text ? text : null
+}
+
+function asPriority(value: unknown): Priority {
+  return value === 'low' || value === 'high' ? value : 'normal'
+}
+
+function asScope(value: unknown, where: string): Scope {
+  if (value === 'life' || value === 'reading') return value
+  throw invalid(`${where} must be "life" or "reading"`)
+}
+
+function asObject(value: unknown, where: string): Record<string, unknown> {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  throw invalid(`${where} is not an object`)
+}
+
+function asArray(value: unknown, where: string): unknown[] {
+  if (Array.isArray(value)) return value
+  throw invalid(`${where} is not a list`)
+}
+
+function asString(value: unknown, where: string): string {
+  if (typeof value === 'string') return value
+  throw invalid(`${where} is not text`)
+}
+
+function invalid(detail: string): ProcessError {
+  return new ProcessError(
+    `The sorter's answer couldn't be read (${detail}). Please try again.`,
+    502,
+    'sorter_failed',
+  )
+}
