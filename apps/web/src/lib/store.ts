@@ -11,7 +11,7 @@ import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
-import { correctionEvents, donePatch, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
+import { correctionEvents, donePatch, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
 import {
   deleteEntry,
   errorMessage,
@@ -24,6 +24,7 @@ import {
   type OutboxEntry,
   type OutboxSummary,
 } from './outbox.ts'
+import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
 import { showToast } from './toast.ts'
 
@@ -380,6 +381,27 @@ export async function addCapture(text: string): Promise<AddResult> {
   })
 }
 
+/**
+ * Saves a voice dump: the audio goes to the `voice` bucket and the (edited) words
+ * become its transcript. Without words it is kept as audio only and not sorted.
+ */
+export async function addVoiceCapture(text: string, recording: Pick<Recording, 'blob' | 'mime'>): Promise<AddResult> {
+  const userId = state.userId
+  if (!userId) throw new Error('Not signed in')
+  return saveDump({
+    client_id: uuid(),
+    user_id: userId,
+    source: 'voice',
+    text,
+    audio: recording.blob,
+    audio_mime: recording.mime || recording.blob.type,
+    // Chosen now so the audio's path stays the same on every retry.
+    capture_id: uuid(),
+    created_at: new Date().toISOString(),
+    attempts: 0,
+  })
+}
+
 async function saveDump(entry: OutboxEntry): Promise<AddResult> {
   const kept = await putEntry(entry).then(
     () => true,
@@ -406,11 +428,26 @@ async function saveDump(entry: OutboxEntry): Promise<AddResult> {
 async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
   uploading.add(entry.client_id)
   try {
+    // The audio goes first, so the dump never points at a file that isn't there.
+    let audioPath: string | null = null
+    if (entry.audio) {
+      entry.capture_id ??= uuid()
+      const mime = entry.audio_mime || entry.audio.type
+      audioPath = `${entry.user_id}/${entry.capture_id}.${audioExtension(mime)}`
+      const upload = await supabase.storage
+        .from('voice')
+        .upload(audioPath, entry.audio, { contentType: audioContentType(mime), upsert: true })
+      if (upload.error) throw upload.error
+    }
+    const spoken = entry.source === 'voice'
     const { data, error } = await supabase
       .from('captures')
       .insert({
+        ...(entry.capture_id ? { id: entry.capture_id } : {}),
         source: entry.source,
-        raw_text: entry.text || null,
+        raw_text: spoken ? null : entry.text || null,
+        transcript: spoken ? entry.text.trim() || null : null,
+        audio_path: audioPath,
         client_id: entry.client_id,
         created_at: entry.created_at,
       })
@@ -425,7 +462,7 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
     }
     if (!capture) throw new Error('The server did not return the dump')
     upsertRow('captures', capture as unknown as Record<string, unknown>)
-    if (capture.status === 'queued') void sortCapture(capture.id)
+    if (capture.status === 'queued' && !isAudioOnly(capture)) void sortCapture(capture.id)
     return capture
   } finally {
     uploading.delete(entry.client_id)
@@ -536,7 +573,7 @@ export async function sortCapture(captureId: string): Promise<void> {
   if (gen !== generation || !failure || failure.code === 'busy') return
   const capture = state.captures.find((c) => c.id === captureId)
   // A failed sort is shown on the dump itself; anything else gets a short note.
-  if (failure.message && capture?.status !== 'failed') showToast(`Couldn't sort that dump: ${failure.message}`)
+  if (failure.message && capture?.status !== 'failed' && failure.code !== 'not_supported') showToast(`Couldn't sort that dump: ${failure.message}`)
 }
 
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */

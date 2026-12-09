@@ -4,7 +4,7 @@
 // the audio; the text can be edited before it is saved.
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Mic, Square, X } from 'lucide-react'
-import { addCapture } from '../lib/store.ts'
+import { addCapture, addVoiceCapture } from '../lib/store.ts'
 import {
   composeText,
   formatDuration,
@@ -118,12 +118,12 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     const dump = text.trim()
-    if (!dump || busy || live) return
+    if ((!dump && !recording) || busy || live) return
     setBusy(true)
     setError(null)
     setInfo(null)
     try {
-      const { queued } = await addCapture(dump)
+      const { queued } = recording ? await addVoiceCapture(dump, recording) : await addCapture(dump)
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       setText('')
       setRecording(null)
@@ -196,7 +196,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           >
             <X size={16} />
           </button>
-          <p className="hint">The recording stays on this device for now; only the text is saved.</p>
+          {!text.trim() ? <p className="hint">No words yet, so it will be saved as audio only.</p> : null}
         </div>
       ) : null}
       <div className="dump-foot">
@@ -246,7 +246,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
               </button>
             )
           ) : null}
-          <button type="submit" className="primary" disabled={busy || live || !text.trim()}>
+          <button type="submit" className="primary" disabled={busy || live || (!text.trim() && !recording)}>
             {busy ? 'Saving…' : 'Dump it'}
           </button>
         </div>

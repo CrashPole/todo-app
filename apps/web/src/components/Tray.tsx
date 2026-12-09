@@ -3,7 +3,7 @@
 import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, CloudOff, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { byNewest, captureState } from '../lib/logic.ts'
+import { byNewest, captureState, isAudioOnly } from '../lib/logic.ts'
 import {
   acceptItems,
   deleteItem,
@@ -69,7 +69,7 @@ export function CaptureError({ capture }: { capture: CaptureRow }) {
 export function PendingCaptures() {
   const { captures, outbox } = useAppState()
   const pending = useMemo(
-    () => captures.filter((c) => c.status !== 'done').sort(byNewest).slice(0, 5),
+    () => captures.filter((c) => c.status !== 'done' && !isAudioOnly(c)).sort(byNewest).slice(0, 5),
     [captures],
   )
   if (!pending.length && !outbox.length) return null
@@ -92,7 +92,7 @@ export function PendingCaptures() {
       ))}
       {pending.map((c) => (
         <div key={c.id} className="pending-row">
-          <p className="pending-text">{c.raw_text ?? c.url ?? 'Voice dump'}</p>
+          <p className="pending-text">{c.raw_text ?? c.transcript ?? c.url ?? 'Voice dump'}</p>
           <div className="pending-foot">
             <CaptureStatus capture={c} itemCount={0} />
             <RetryButton capture={c} />

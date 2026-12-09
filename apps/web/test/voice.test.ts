@@ -1,5 +1,8 @@
+import type { CaptureRow } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
+import { captureState, isAudioOnly } from '../src/lib/logic.ts'
 import {
+  audioContentType,
   audioExtension,
   composeText,
   formatDuration,
@@ -157,5 +160,48 @@ describe('micNotice', () => {
     expect(micNotice({ name: 'NotFoundError' })).toBe('No microphone was found.')
     expect(micNotice(new Error('x'))).toBe("Couldn't start the microphone.")
     expect(micNotice(null)).toBe("Couldn't start the microphone.")
+  })
+})
+
+describe('audioContentType', () => {
+  it('drops codecs and maps to a type the voice bucket accepts', () => {
+    expect(audioContentType('audio/webm;codecs=opus')).toBe('audio/webm')
+    expect(audioContentType('audio/mp4;codecs=mp4a.40.2')).toBe('audio/mp4')
+    expect(audioContentType('video/webm')).toBe('audio/webm')
+    expect(audioContentType('audio/aac')).toBe('audio/aac')
+    expect(audioContentType('')).toBe('audio/webm')
+  })
+})
+
+describe('audio-only dumps', () => {
+  const voice = (over: Partial<CaptureRow> = {}): CaptureRow => ({
+    id: 'c',
+    user_id: 'u',
+    client_id: null,
+    source: 'voice',
+    raw_text: null,
+    url: null,
+    audio_path: 'u/c.webm',
+    transcript: null,
+    summary: null,
+    status: 'queued',
+    error: null,
+    created_at: '2026-12-09T12:00:00.000Z',
+    updated_at: '2026-12-09T12:00:00.000Z',
+    processed_at: null,
+    ...over,
+  })
+
+  it('shows a voice dump without words as saved, not as waiting or failed', () => {
+    expect(isAudioOnly(voice())).toBe(true)
+    expect(captureState(voice(), false, 0)).toEqual({ label: 'Saved as audio only', tone: 'done', canRetry: false })
+    expect(captureState(voice({ status: 'failed' }), false, 0).label).toBe('Saved as audio only')
+  })
+
+  it('sorts a voice dump that has a transcript as usual', () => {
+    expect(isAudioOnly(voice({ transcript: 'call the dentist' }))).toBe(false)
+    expect(isAudioOnly(voice({ transcript: '   ' }))).toBe(true)
+    expect(isAudioOnly(voice({ source: 'text', raw_text: 'x', audio_path: null }))).toBe(false)
+    expect(captureState(voice({ transcript: 'x' }), false, 0).label).toBe('Waiting to be sorted')
   })
 })

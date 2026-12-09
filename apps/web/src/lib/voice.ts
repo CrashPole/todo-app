@@ -138,6 +138,19 @@ export function audioExtension(mime: string): string {
   return 'webm'
 }
 
+/** The upload's content type: the bucket accepts plain audio types, without codecs. */
+export function audioContentType(mime: string): string {
+  const types: Record<string, string> = {
+    webm: 'audio/webm',
+    m4a: 'audio/mp4',
+    aac: 'audio/aac',
+    ogg: 'audio/ogg',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+  }
+  return types[audioExtension(mime)]
+}
+
 /** 0:07, 1:32, 12:05 */
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))

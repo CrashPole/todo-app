@@ -105,7 +105,7 @@ Transcription uses the browser's own speech recognition, which is free. It needs
   - A text or voice dump made offline, or whose upload fails, waits in IndexedDB with its `client_id`.
   - It uploads on reconnect or at the next start. The unique `client_id` index rules out duplicates.
   - A small "waiting to upload" indicator.
-- **V3 · `todo` · after V2 · Voice upload.**
+- **V3 · `done` · after V2 · Voice upload.**
   - The audio goes to the `voice` bucket at `<user id>/<capture id>.<ext>`.
   - The capture row gets `source = 'voice'`, `audio_path` and `transcript`.
   - `process-capture` already sorts a voice dump that has a transcript, and answers 422 for audio without one. Show that case as "saved as audio only" rather than as a failure.
