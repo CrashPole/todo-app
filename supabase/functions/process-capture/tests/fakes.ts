@@ -1,3 +1,4 @@
+import { CONTRACT } from '../contract.ts'
 import type { Store } from '../pipeline.ts'
 import type {
   CaptureRow,
@@ -77,6 +78,32 @@ export function sorterOutput(extra: Partial<SorterOutput> = {}): SorterOutput {
     links: [],
     new_categories: [],
     ...extra,
+  }
+}
+
+/**
+ * The answer as Claude sends it (the contract's wire format): null becomes "", and every
+ * kind's data fields are present under `<kind>_<field>`, filled only for the item's kind.
+ * Strings are passed through untouched, so tests can feed in slips like "   ".
+ */
+export function toWire(output: SorterOutput) {
+  const blank = Object.fromEntries(CONTRACT.kinds.flatMap((k) => Object.values(k.dataKeys).map((key) => [key, ''])))
+  return {
+    ...output,
+    items: output.items.map((item) => {
+      const keys = CONTRACT.kinds.find((k) => k.id === item.kind)?.dataKeys ?? {}
+      const data = { ...blank }
+      for (const [field, value] of Object.entries(item.data)) {
+        if (keys[field]) data[keys[field]] = value === null ? '' : String(value)
+      }
+      return {
+        ...item,
+        body: item.body ?? '',
+        due_on: item.due_on ?? '',
+        person: item.person ?? '',
+        data,
+      }
+    }),
   }
 }
 

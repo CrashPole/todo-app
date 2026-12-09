@@ -11,9 +11,11 @@ import type {
 } from './types.ts'
 
 /**
- * Turns Claude's reply into a checked SorterOutput. Structured outputs already guarantee the
- * shape, so this mostly guards against refusals, truncation and small slips (a blank title,
- * an impossible date), with messages the user can read.
+ * Turns Claude's reply into a checked SorterOutput. Claude answers in the contract's flat
+ * wire format ("" for none, data fields keyed `<kind>_<field>`); this converts it the same
+ * way fromWire() in packages/core does. Structured outputs already guarantee the shape, so
+ * the rest guards against refusals, truncation and small slips (a blank title, an
+ * impossible date), with messages the user can read.
  */
 
 /** The parts of a Messages API response this needs (keeps this file free of the SDK). */
@@ -113,21 +115,26 @@ function parseItem(value: unknown, i: number, contract: SorterContract): SorterI
   const where = `items[${i}]`
   const item = asObject(value, where)
   const kind = asString(item.kind, `${where}.kind`)
-  if (!kindInfo(contract, kind)) throw invalid(`${where} has an unknown kind "${kind}"`)
+  const info = kindInfo(contract, kind)
+  if (!info) throw invalid(`${where} has an unknown kind "${kind}"`)
   const title = asString(item.title, `${where}.title`).trim()
   if (!title) return null // nothing to show; skip rather than fail the whole dump
+  const wireData = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
+    ? (item.data as Record<string, unknown>)
+    : {}
   return {
     ref: asString(item.ref, `${where}.ref`).trim() || `n${i + 1}`,
     kind,
     title,
     body: nullableText(item.body),
     category: cleanName(asString(item.category, `${where}.category`)),
-    due_on: validDate(item.due_on),
+    due_on: validDate(nullableText(item.due_on)),
     person: nullableText(item.person),
     priority: asPriority(item.priority),
-    data: item.data && typeof item.data === 'object' && !Array.isArray(item.data)
-      ? (item.data as Record<string, unknown>)
-      : {},
+    // Only this kind's fields, under their own names; "" (none) becomes null.
+    data: Object.fromEntries(
+      Object.entries(info.dataKeys).map(([field, key]) => [field, nullableText(wireData[key])]),
+    ),
   }
 }
 

@@ -2,27 +2,54 @@ import assert from 'node:assert/strict'
 import { CONTRACT } from '../contract.ts'
 import { ProcessError } from '../errors.ts'
 import { parseSorterOutput, readSorterMessage, validDate } from '../result.ts'
-import { sorterOutput } from './fakes.ts'
+import type { SorterOutput } from '../types.ts'
+import { sorterOutput, toWire } from './fakes.ts'
 
 const json = (value: unknown) => JSON.stringify(value)
 
-Deno.test('a well-formed answer parses as is', () => {
+Deno.test('the contract schema has no union-typed parameters (structured outputs allow 16)', () => {
+  const schema = JSON.stringify(CONTRACT.outputSchema)
+  assert.ok(!schema.includes('anyOf'))
+  assert.ok(!schema.includes('"null"'))
+})
+
+Deno.test('a well-formed wire answer converts back to the sorter output', () => {
   const output = sorterOutput()
-  assert.deepEqual(parseSorterOutput(json(output), CONTRACT), output)
+  assert.deepEqual(parseSorterOutput(json(toWire(output)), CONTRACT), output)
+})
+
+Deno.test('every kind round-trips through the wire format', () => {
+  for (const kind of CONTRACT.kinds) {
+    const data = Object.fromEntries(Object.keys(kind.dataKeys).map((field) => [field, `${field} value`]))
+    const output = sorterOutput({
+      items: [{ ...sorterOutput().items[1], kind: kind.id, title: `A ${kind.id}`, data }],
+    })
+    assert.deepEqual(parseSorterOutput(json(toWire(output)), CONTRACT), output, kind.id)
+  }
+})
+
+Deno.test('wire data: only the item kind fields are kept, "" becomes null', () => {
+  const wire = toWire(sorterOutput())
+  const task = wire.items[0]
+  task.data = { ...task.data, task_effort: '', task_recurring: 'weekly', job_company: 'Acme', idea_next_step: 'x' }
+  const output = parseSorterOutput(json(wire), CONTRACT)
+  assert.deepEqual(output.items[0].data, { effort: null, recurring: 'weekly' })
 })
 
 Deno.test('small slips are tidied instead of failing the dump', () => {
   const output = parseSorterOutput(
-    json({
-      summary: '  You dumped things.  ',
-      items: [
-        { ...sorterOutput().items[0], title: '  Call mum ', body: '   ', person: '', due_on: '2026-02-30' },
-        { ...sorterOutput().items[1], title: '   ' },
-        { ...sorterOutput().items[1], ref: 'n1', priority: 'urgent' },
-      ],
-      links: [],
-      new_categories: [{ name: '  Home   move ', scope: 'life', reason: 'moving soon' }],
-    }),
+    json(
+      toWire({
+        summary: '  You dumped things.  ',
+        items: [
+          { ...sorterOutput().items[0], title: '  Call mum ', body: '   ', person: '', due_on: '2026-02-30' },
+          { ...sorterOutput().items[1], title: '   ' },
+          { ...sorterOutput().items[1], ref: 'n1', priority: 'urgent' },
+        ],
+        links: [],
+        new_categories: [{ name: '  Home   move ', scope: 'life', reason: 'moving soon' }],
+      } as unknown as SorterOutput),
+    ),
     CONTRACT,
   )
   assert.equal(output.summary, 'You dumped things.')
@@ -37,7 +64,7 @@ Deno.test('small slips are tidied instead of failing the dump', () => {
 })
 
 Deno.test('an unknown kind or broken JSON is a readable sorter failure', () => {
-  const badKind = { ...sorterOutput(), items: [{ ...sorterOutput().items[0], kind: 'recipe' }] }
+  const badKind = toWire({ ...sorterOutput(), items: [{ ...sorterOutput().items[0], kind: 'recipe' }] })
   assert.throws(() => parseSorterOutput(json(badKind), CONTRACT), (e: unknown) => {
     assert.ok(e instanceof ProcessError)
     assert.equal(e.code, 'sorter_failed')
@@ -56,7 +83,7 @@ Deno.test('validDate accepts only real calendar dates', () => {
 })
 
 Deno.test('reads the text blocks and ignores thinking', () => {
-  const text = json(sorterOutput())
+  const text = json(toWire(sorterOutput()))
   const output = readSorterMessage(
     {
       stop_reason: 'end_turn',
@@ -72,7 +99,7 @@ Deno.test('reads the text blocks and ignores thinking', () => {
 })
 
 Deno.test('after a server-side fallback, either form of answer is read', () => {
-  const text = json(sorterOutput())
+  const text = json(toWire(sorterOutput()))
   // Streaming: the fallback model continues the partial text.
   const continued = readSorterMessage(
     {

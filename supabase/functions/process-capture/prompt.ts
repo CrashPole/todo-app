@@ -39,11 +39,11 @@ Suggest a new category in \`new_categories\` only when a theme clearly doesn't f
 
 ## People, dates and priority
 - Set \`person\` when an item is for or with a particular person, using the name as the user says it ("pick up Aysegul's prescription" has person "Aysegul").
-- Set \`due_on\` only when the user gives a date or a deadline you can pin to a day ("by Friday", "tomorrow", "end of the month", "before the 20th"), resolved against today's date in the context. Keep vaguer timing ("next week", "soon", "at some point") in the body and leave \`due_on\` null. Dates are YYYY-MM-DD.
+- Set \`due_on\` only when the user gives a date or a deadline you can pin to a day ("by Friday", "tomorrow", "end of the month", "before the 20th"), resolved against today's date in the context. Keep vaguer timing ("next week", "soon", "at some point") in the body and leave \`due_on\` empty. Dates are YYYY-MM-DD.
 - Priority is "high" when the user signals urgency or a deadline within a few days, "low" for nice-to-haves and "if I have time", and "normal" otherwise.
 
 ## Links and URLs
-- Keep every URL exactly as given, in \`data.url\` for articles and jobs. A job posting (LinkedIn jobs, a careers page, a job board, or the user calls it a role) is a job; a post, newsletter, video or podcast to read or watch is an article. Name the platform from the URL (substack.com is "Substack", instagram.com is "Instagram"). You can't open links, so describe only what the user or the URL itself tells you.
+- Keep every URL exactly as given, in \`article_url\` or \`job_url\`. A job posting (LinkedIn jobs, a careers page, a job board, or the user calls it a role) is a job; a post, newsletter, video or podcast to read or watch is an article. Name the platform from the URL (substack.com is "Substack", instagram.com is "Instagram"). You can't open links, so describe only what the user or the URL itself tells you.
 - For a job, take the company and role from the URL or the user's words, and use any application deadline as \`due_on\`.
 
 ## Connections
@@ -56,7 +56,7 @@ The context lists the user's recent corrections: items they moved to another cat
 Write two or three plain sentences to the user ("You ...") on what this dump was about and anything that stands out, such as a deadline or a recurring theme.
 
 ## Output
-Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\`. Use null for fields that don't apply.`
+Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\`. Use "" for any text field that doesn't apply. In \`data\`, fill only the fields that start with the item's kind (\`task_effort\` for a task, \`job_company\` for a job) and leave the rest "".`
 }
 
 export interface DumpInput {

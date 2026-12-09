@@ -19,7 +19,10 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - today's date
    - the 30 newest open items, which the sorter can link to instead of duplicating
    On the first dump it creates the default categories.
-4. Calls `claude-opus-5-5` with structured outputs (the contract's `outputSchema`), adaptive thinking, effort `medium`, a cached system prompt and server-side refusal fallback (`fallbacks: "default"`).
+4. Calls `claude-opus-5-5` with structured outputs, adaptive thinking, effort `medium`, a cached system prompt and server-side refusal fallback (`fallbacks: "default"`).
+   - The schema is the contract's `outputSchema`, a flat "wire" format with no unions, because structured outputs allow at most 16 union-typed parameters.
+   - In it, "" means none and kind fields are keyed `<kind>_<field>`.
+   - `result.ts` converts the answer back to `SorterOutput`, as `fromWire()` does in `packages/core`.
 5. Saves the result:
    - suggested categories for `new_categories`
    - items with the kind's first status and `reviewed = false`

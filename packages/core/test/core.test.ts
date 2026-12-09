@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { CONTRACT_PATH, renderContract } from '../scripts/gen-schema.ts'
 import {
   DEFAULT_CATEGORIES,
+  fromWire,
   getKind,
   isDoneStatus,
   KIND_IDS,
   KINDS,
   sorterJsonSchema,
   sorterOutputSchema,
+  sorterWireOutputSchema,
+  wireDataKey,
 } from '../src/index.ts'
 
 type Json = { [key: string]: unknown }
@@ -76,11 +79,31 @@ describe('sorter output schema', () => {
     })
   })
 
-  it('offers one item shape per kind', () => {
-    const items = (schema.properties as Json).items as Json
-    const variants = (items.items as Json).anyOf as Json[]
-    const kinds = variants.map((v) => ((v.properties as Json).kind as Json).const)
-    expect(kinds).toEqual(KIND_IDS)
+  it('has no union-typed parameters at all (structured outputs allow at most 16)', () => {
+    let unions = 0
+    walk(schema, (node, path) => {
+      if (path.endsWith('.properties') || path.endsWith('.$defs')) return
+      if ('anyOf' in node || 'oneOf' in node || Array.isArray(node.type)) unions++
+    })
+    expect(unions).toBe(0)
+    // Nothing on the wire is nullable, so no description should ask for null.
+    expect(JSON.stringify(schema)).not.toMatch(/\bnull\b/)
+  })
+
+  it('names every kind in an enum and gives each data field its own prefixed key', () => {
+    const item = ((schema.properties as Json).items as Json).items as Json
+    const props = item.properties as Json
+    expect((props.kind as Json).enum).toEqual(KIND_IDS)
+    const dataKeys = Object.keys((props.data as Json).properties as Json)
+    const expected = KINDS.flatMap((k) => Object.keys(k.data.shape).map((f) => wireDataKey(k.id, f)))
+    expect(dataKeys).toEqual(expected)
+    expect(dataKeys).toContain('task_effort')
+    expect(dataKeys).toContain('job_company')
+    // Nullable enums gain "" as their "none" value.
+    expect(((props.data as Json).properties as Json).task_effort).toMatchObject({
+      type: 'string',
+      enum: ['quick', 'medium', 'big', ''],
+    })
   })
 
   it('parses a realistic sorter result and rejects a wrong one', () => {
@@ -110,6 +133,88 @@ describe('sorter output schema', () => {
     const badDate = structuredClone(good)
     badDate.items[0].due_on = 'next Tuesday'
     expect(() => sorterOutputSchema.parse(badDate)).toThrow()
+  })
+})
+
+describe('wire format', () => {
+  const blankData = () =>
+    Object.fromEntries(
+      KINDS.flatMap((k) => Object.keys(k.data.shape).map((f) => [wireDataKey(k.id, f), ''])),
+    )
+  const wireItem = (fields: Record<string, unknown>, data: Record<string, string> = {}) => ({
+    ref: 'n1', kind: 'task', title: 'Untitled', body: '', category: 'Work', due_on: '',
+    person: '', priority: 'normal', data: { ...blankData(), ...data }, ...fields,
+  })
+  const wire = (items: unknown[]) =>
+    sorterWireOutputSchema.parse({ summary: 'You dumped.', items, links: [], new_categories: [] })
+
+  it('turns "" into null and keeps only the item kind data fields', () => {
+    const out = fromWire(
+      wire([
+        wireItem(
+          { title: 'Book dentist for Aysegul', category: 'For Aysegul', due_on: '2026-12-15', person: 'Aysegul' },
+          { task_effort: 'quick', job_company: 'leaked from another kind' },
+        ),
+        wireItem(
+          { ref: 'n2', kind: 'job', title: 'Data analyst at Acme', priority: 'high' },
+          { job_url: 'https://example.com/job', job_company: 'Acme', job_role: 'Data analyst', job_location: 'remote', task_effort: 'big' },
+        ),
+        wireItem({ ref: 'n3', kind: 'note', title: 'Focus time works', body: '  ' }),
+      ]),
+    )
+    expect(out.items).toEqual([
+      {
+        ref: 'n1', kind: 'task', title: 'Book dentist for Aysegul', body: null, category: 'For Aysegul',
+        due_on: '2026-12-15', person: 'Aysegul', priority: 'normal',
+        data: { effort: 'quick', recurring: null },
+      },
+      {
+        ref: 'n2', kind: 'job', title: 'Data analyst at Acme', body: null, category: 'Work',
+        due_on: null, person: null, priority: 'high',
+        data: { url: 'https://example.com/job', company: 'Acme', role: 'Data analyst', location: 'remote', salary: null },
+      },
+      {
+        ref: 'n3', kind: 'note', title: 'Focus time works', body: null, category: 'Work',
+        due_on: null, person: null, priority: 'normal', data: {},
+      },
+    ])
+  })
+
+  it('round-trips every kind through the wire format', () => {
+    for (const kind of KINDS) {
+      const fields = Object.keys(kind.data.shape)
+      const data = Object.fromEntries(fields.map((f) => [wireDataKey(kind.id, f), '']))
+      const out = fromWire(wire([wireItem({ kind: kind.id, title: `A ${kind.id}` }, data)]))
+      expect(out.items[0].kind).toBe(kind.id)
+      expect(Object.keys(out.items[0].data)).toEqual(fields)
+      expect(Object.values(out.items[0].data).every((v) => v === null)).toBe(true)
+      expect(() => sorterOutputSchema.parse(out)).not.toThrow()
+    }
+  })
+
+  it('drops a due date that is not a real day', () => {
+    const out = fromWire(
+      wire([
+        wireItem({ due_on: '2026-02-30' }),
+        wireItem({ ref: 'n2', due_on: 'next Tuesday' }),
+        wireItem({ ref: 'n3', due_on: '2028-02-29' }),
+      ]),
+    )
+    expect(out.items.map((i) => i.due_on)).toEqual([null, null, '2028-02-29'])
+  })
+
+  it('passes summary, links and new categories through unchanged', () => {
+    const out = fromWire(
+      sorterWireOutputSchema.parse({
+        summary: 'You planned your week.',
+        items: [wireItem({}), wireItem({ ref: 'n2', kind: 'idea', title: 'Newsletter' })],
+        links: [{ from: 'n1', to: 'n2', reason: 'Same topic' }],
+        new_categories: [{ name: 'Running', scope: 'life', reason: 'Training for a 10k' }],
+      }),
+    )
+    expect(out.summary).toBe('You planned your week.')
+    expect(out.links).toEqual([{ from: 'n1', to: 'n2', reason: 'Same topic' }])
+    expect(out.new_categories).toEqual([{ name: 'Running', scope: 'life', reason: 'Training for a 10k' }])
   })
 })
 

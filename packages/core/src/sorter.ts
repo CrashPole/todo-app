@@ -1,11 +1,17 @@
 import { z } from 'zod'
-import { KINDS } from './kinds/index.ts'
+import { getKind, KIND_IDS, KINDS } from './kinds/index.ts'
 import type { KindDefinition } from './kinds/types.ts'
 
 /**
  * The contract between a brain dump and the AI sorter (`process-capture`).
- * The sorter must return exactly this shape; it is sent to Claude as a structured
- * output schema, so the response is guaranteed to parse.
+ *
+ * Two shapes:
+ * - `sorterOutputSchema` / `SorterOutput`: what the rest of Kuteos works with. One item
+ *   shape per kind, nullable fields, `data` holding only that kind's fields.
+ * - `sorterWireOutputSchema`: what Claude is asked to return. It is flat and has no unions
+ *   at all, because structured outputs limit how many union-typed (nullable or anyOf)
+ *   parameters a schema may have. Text fields use "" for "none", and every kind's data
+ *   fields sit side by side as `<kind>_<field>`. `fromWire()` turns it into a SorterOutput.
  */
 
 const itemFields = {
@@ -71,6 +77,116 @@ export const sorterOutputSchema = z.object({
 
 export type SorterItem = z.infer<typeof sorterItemSchema>
 export type SorterOutput = z.infer<typeof sorterOutputSchema>
+
+// ---------------------------------------------------------------------------
+// Wire format: what Claude returns. No nullable fields and no anyOf, so adding kinds or
+// fields never runs into the structured-output limit on union-typed parameters.
+// ---------------------------------------------------------------------------
+
+/** Key of a kind's data field in the wire format, e.g. "task_effort". */
+export const wireDataKey = (kindId: string, field: string) => `${kindId}_${field}`
+
+function wireDataField(kind: KindDefinition, field: string, schema: z.ZodType): z.ZodType {
+  let inner: z.ZodType = schema
+  while (inner instanceof z.ZodNullable || inner instanceof z.ZodOptional) inner = inner.unwrap() as z.ZodType
+  // The kind's own description talks about null; on the wire, "" means none.
+  const what = (schema.description ?? inner.description ?? field.replace(/_/g, ' '))
+    .replace(/\.$/, '')
+    .replace(/\bnull\b/g, '""')
+  const description = `Only for ${kind.id} items: ${what}. "" for other kinds, or when not known.`
+  if (inner instanceof z.ZodString) return z.string().describe(description)
+  if (inner instanceof z.ZodEnum) {
+    const values = [...(inner.options as string[]), '']
+    return z.enum(values as [string, ...string[]]).describe(description)
+  }
+  throw new Error(
+    `Kind "${kind.id}", data field "${field}": the sorter's wire format supports only text and enum fields.`,
+  )
+}
+
+const wireDataShape = Object.fromEntries(
+  KINDS.flatMap((kind) =>
+    Object.entries(kind.data.shape).map(([field, schema]) => [
+      wireDataKey(kind.id, field),
+      wireDataField(kind, field, schema as z.ZodType),
+    ]),
+  ),
+)
+
+export const sorterWireItemSchema = z.object({
+  ref: itemFields.ref,
+  kind: z
+    .enum(KIND_IDS)
+    .describe(`What this item is. ${KINDS.map((k) => `"${k.id}": ${k.aiHint}`).join(' ')}`),
+  title: itemFields.title,
+  body: z
+    .string()
+    .describe('Extra detail from the dump worth keeping; "" if the title says it all.'),
+  category: itemFields.category,
+  due_on: z
+    .string()
+    .describe('YYYY-MM-DD, only if the dump implies a date; "" otherwise.'),
+  person: z
+    .string()
+    .describe('Who it is for or with, e.g. "Aysegul"; "" if nobody in particular.'),
+  priority: itemFields.priority,
+  data: z
+    .object(wireDataShape)
+    .describe(
+      "Fields for particular kinds. Fill only the ones that start with this item's kind " +
+        '(for example `task_effort` for a task) and leave every other one "".',
+    ),
+})
+
+export const sorterWireOutputSchema = sorterOutputSchema.extend({
+  items: z.array(sorterWireItemSchema).describe('Everything worth keeping from the dump, one entry per item.'),
+})
+
+export type SorterWireItem = z.infer<typeof sorterWireItemSchema>
+export type SorterWireOutput = z.infer<typeof sorterWireOutputSchema>
+
+/** "" (or only spaces) means none. */
+const noneToNull = (value: string | undefined): string | null => {
+  const text = (value ?? '').trim()
+  return text ? text : null
+}
+
+/** A real calendar date in YYYY-MM-DD form, or null. */
+const calendarDate = (value: string | null): string | null => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null
+}
+
+/**
+ * Turns Claude's wire-format answer into a SorterOutput: "" becomes null, a date that isn't
+ * a real day is dropped, and each item keeps only its own kind's data fields.
+ */
+export function fromWire(wire: SorterWireOutput): SorterOutput {
+  return sorterOutputSchema.parse({
+    summary: wire.summary,
+    items: wire.items.map((item) => {
+      const kind = getKind(item.kind)
+      if (!kind) throw new Error(`Unknown kind "${item.kind}"`)
+      const wireData = item.data as Record<string, string | undefined>
+      return {
+        ref: item.ref,
+        kind: item.kind,
+        title: item.title.trim(),
+        body: noneToNull(item.body),
+        category: item.category.trim(),
+        due_on: calendarDate(noneToNull(item.due_on)),
+        person: noneToNull(item.person),
+        priority: item.priority,
+        data: Object.fromEntries(
+          Object.keys(kind.data.shape).map((field) => [field, noneToNull(wireData[wireDataKey(kind.id, field)])]),
+        ),
+      }
+    }),
+    links: wire.links,
+    new_categories: wire.new_categories,
+  })
+}
 
 // Keywords Claude's structured outputs accept. Everything else is removed; zod still
 // validates the dropped constraints (e.g. the date pattern) when the result is parsed.
@@ -140,8 +256,8 @@ function sanitize(node: unknown): unknown {
   return out
 }
 
-/** JSON Schema for `output_config.format` on the Claude Messages API. */
+/** JSON Schema for `output_config.format` on the Claude Messages API (the wire format). */
 export function sorterJsonSchema(): Json {
-  const raw = z.toJSONSchema(sorterOutputSchema, { target: 'draft-2020-12', io: 'output' })
+  const raw = z.toJSONSchema(sorterWireOutputSchema, { target: 'draft-2020-12', io: 'output' })
   return sanitize(raw) as Json
 }

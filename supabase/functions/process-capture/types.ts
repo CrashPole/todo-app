@@ -17,6 +17,8 @@ export interface KindInfo {
   statuses: string[]
   doneStatuses: string[]
   aiHint: string
+  /** Data field -> its key in the wire format's flat `data` object, e.g. effort -> task_effort. */
+  dataKeys: Record<string, string>
 }
 
 export interface DefaultCategoryInfo {
@@ -34,7 +36,9 @@ export interface SorterContract {
 }
 
 // ---------------------------------------------------------------------------
-// What the sorter returns (validated copy of packages/core SorterOutput).
+// The sorter's answer after conversion from the wire format (packages/core SorterOutput).
+// Claude returns the flat wire format (`outputSchema`); result.ts converts it, as
+// fromWire() does in packages/core.
 // ---------------------------------------------------------------------------
 export interface SorterItem {
   ref: string
