@@ -114,6 +114,23 @@ Transcription uses the browser's own speech recognition, which is free. It needs
   - Show the transcript and summary.
   - Delete a dump together with its audio, and optionally its unreviewed items.
 
+### Free sorting (replaces the paid Claude sorter)
+The owner wants no recurring AI bill, including when family and friends use the app. Sorting moves to the Gemini API, paid from the cloud credit in the owner's Google plan, with a spending cap set on Google's side.
+
+- **G1 · `todo` · after L2 · Gemini sorter.**
+  - `process-capture` can sort with Gemini or Claude behind one interface. A `SORTER_PROVIDER` secret (`gemini` or `claude`) picks one. Without it: Gemini when `GEMINI_API_KEY` is set, otherwise Claude.
+  - **Never fall back from Gemini to Claude by itself:** that would bring the bill back. When Gemini fails or its allowance is used up, the dump stays saved, says so in plain words, and can be sorted later.
+  - Model: Gemini 3.8 Flash, changeable with a `SORTER_MODEL` secret. Check the exact model id and the JSON-schema limits in Google's own documentation first.
+  - Same prompt, same contract and the same `fromWire()` checks as now. Log ids, models and token counts only, never the dump.
+  - `sorter:samples` gets a provider option, so the owner can compare the two. Don't run it.
+  - Tests with the network mocked. Update the function's README, PLAN.md and this file where they say Claude sorts.
+  - Needs a function deploy and the `GEMINI_API_KEY` secret.
+- **G2 · `todo` · after G1 · Daily limit per person.**
+  - Anyone with an account can sort up to 20 dumps a day (`SORTER_DAILY_LIMIT`). Past that, dumps are still saved and can be sorted the next day, and the app says so.
+  - Counted on the server, so deleting a dump doesn't reset the count and nobody can edit their own.
+  - Tests for the limit and for the database rules.
+  - Needs a migration and a function deploy.
+
 ### Phase 3: saved links
 - **L1 · `done` · Link reader.** A shared Edge Function module that fetches a URL server-side.
   - **Safety:** time and size limits, http(s) only, private and loopback addresses refused, few redirects.
