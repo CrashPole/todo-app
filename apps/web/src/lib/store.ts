@@ -445,7 +445,9 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
       .insert({
         ...(entry.capture_id ? { id: entry.capture_id } : {}),
         source: entry.source,
-        raw_text: spoken ? null : entry.text || null,
+        // A link on its own is the whole dump; with a note, keep what was typed.
+        raw_text: spoken || entry.text.trim() === entry.url ? null : entry.text || null,
+        url: entry.url ?? null,
         transcript: spoken ? entry.text.trim() || null : null,
         audio_path: audioPath,
         client_id: entry.client_id,

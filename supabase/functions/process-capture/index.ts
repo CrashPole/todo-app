@@ -11,6 +11,7 @@
 // Secrets: ANTHROPIC_API_KEY (required). Optional: SORTER_EFFORT, SORTER_DEADLINE_MS.
 
 import { createClient } from '@supabase/supabase-js'
+import { readLink } from '../_shared/link-reader/read-link.ts'
 import { CONTRACT } from './contract.ts'
 import { ProcessError, toProcessError } from './errors.ts'
 import { processCapture } from './pipeline.ts'
@@ -59,6 +60,7 @@ Deno.serve(async (req) => {
           effort: parseEffort(Deno.env.get('SORTER_EFFORT')),
           deadlineMs: Number.isFinite(deadline) && deadline > 0 ? deadline : undefined,
         }),
+        readLink: (url) => readLink(url),
         contract: CONTRACT,
         timeZone: body.timeZone,
         // Logs ids, models and token counts only, never the dump itself.

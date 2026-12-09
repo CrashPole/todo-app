@@ -339,3 +339,23 @@ export function captureState(
 export function byNewest<T extends { created_at: Timestamp }>(a: T, b: T): number {
   return b.created_at.localeCompare(a.created_at)
 }
+
+// ---------- Link dumps ----------
+
+/** Longer than this around a link, the dump is a brain dump that happens to mention one. */
+const MAX_LINK_NOTE = 280
+
+/** The link in a dump that is one pasted link, alone or with a short note; else null. */
+export function dumpLink(text: string): string | null {
+  const found = text.match(/https?:\/\/[^\s<>"]+/gi)
+  if (found?.length !== 1) return null
+  let url = found[0].replace(/[.,;:!?'\]}]+$/, '')
+  // A closing bracket belongs to the link only if it was opened inside it.
+  while (url.endsWith(')') && url.split(')').length > url.split('(').length) url = url.slice(0, -1).replace(/[.,;:!?]+$/, '')
+  if (text.trim().length - url.length > MAX_LINK_NOTE) return null
+  try {
+    return new URL(url).hostname.includes('.') ? url : null
+  } catch {
+    return null
+  }
+}
