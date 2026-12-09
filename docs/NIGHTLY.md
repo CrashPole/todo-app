@@ -115,7 +115,7 @@ Transcription uses the browser's own speech recognition, which is free. It needs
   - Delete a dump together with its audio, and optionally its unreviewed items.
 
 ### Phase 3: saved links
-- **L1 · `todo` · Link reader.** A shared Edge Function module that fetches a URL server-side.
+- **L1 · `done` · Link reader.** A shared Edge Function module that fetches a URL server-side.
   - **Safety:** time and size limits, http(s) only, private and loopback addresses refused, few redirects.
   - **What it reads:** title, description, image, site and author (Open Graph, meta tags, JSON-LD), plus readable text for articles such as Substack and blogs.
   - **Job pages:** company, role, location and salary where present.

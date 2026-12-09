@@ -16,7 +16,7 @@ The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md). Phases 2 onwa
 | `apps/web/` | The Kuteos 2 app: Vite + React + TypeScript. The same code is wrapped for iOS and desktop later. |
 | `packages/core/` | The shared contract: item kinds (`src/kinds/`), default categories, row types, and the AI sorter's output schema. |
 | `supabase/migrations/` | Database tables, Row Level Security and the private `voice` bucket. |
-| `supabase/functions/` | Edge Functions (the AI sorter comes in phase 1). `_shared/sorter-contract.json` is generated from `packages/core`. |
+| `supabase/functions/` | Edge Functions (the AI sorter comes in phase 1). `_shared/sorter-contract.json` is generated from `packages/core`; `_shared/link-reader/` reads web pages for saved links. |
 | `supabase/tests/` | Applies the migrations to an in-memory Postgres and checks that users only see their own data. |
 | `supabase/policies/` | SQL for the classic app's shared grocery and guest lists. |
 | `classic/` | The classic Kuteos app (plain JS), unchanged. |
