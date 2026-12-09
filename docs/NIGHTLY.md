@@ -95,21 +95,21 @@ Each chunk has a status:
 ### Phase 2: voice
 Transcription uses the browser's own speech recognition, which is free. It needs a connection while you speak, and isn't available everywhere.
 
-- **V1 · `todo` · Voice capture.**
+- **V1 · `done` · Voice capture.**
   - A mic button in the dump box.
   - The browser's speech recognition (`SpeechRecognition` / `webkitSpeechRecognition`) writes the words into the dump text live while you speak. Meanwhile `MediaRecorder` keeps the audio for playback, in whatever format the browser records (webm/opus or mp4/aac).
   - The text can be edited before sending.
   - Feature-detect both. Where speech recognition is missing (Firefox, app wrappers, possibly the iPhone home-screen app), still record and say that live text isn't available there.
   - Unit tests for the recorder's state logic.
-- **V2 · `todo` · after V1 · Offline outbox.**
+- **V2 · `done` · after V1 · Offline outbox.**
   - A text or voice dump made offline, or whose upload fails, waits in IndexedDB with its `client_id`.
   - It uploads on reconnect or at the next start. The unique `client_id` index rules out duplicates.
   - A small "waiting to upload" indicator.
-- **V3 · `todo` · after V2 · Voice upload.**
+- **V3 · `done` · after V2 · Voice upload.**
   - The audio goes to the `voice` bucket at `<user id>/<capture id>.<ext>`.
   - The capture row gets `source = 'voice'`, `audio_path` and `transcript`.
   - `process-capture` already sorts a voice dump that has a transcript, and answers 422 for audio without one. Show that case as "saved as audio only" rather than as a failure.
-- **V4 · `todo` · after V3 · Dumps history.**
+- **V4 · `done` · after V3 · Dumps history.**
   - Play recordings from signed URLs.
   - Show the transcript and summary.
   - Delete a dump together with its audio, and optionally its unreviewed items.

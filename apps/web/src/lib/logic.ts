@@ -302,6 +302,16 @@ export interface CaptureState {
  * How a dump reads in the app. `inFlight` means this device is waiting on a
  * `process-capture` call for it right now (the call takes 20–60 s).
  */
+/** A voice dump with no words: kept as audio only, since there is nothing to sort. */
+export function isAudioOnly(capture: CaptureRow): boolean {
+  return (
+    capture.source === 'voice' &&
+    Boolean(capture.audio_path) &&
+    !(capture.transcript ?? capture.raw_text ?? '').trim() &&
+    capture.status !== 'done'
+  )
+}
+
 export function captureState(
   capture: CaptureRow,
   inFlight: boolean,
@@ -312,6 +322,7 @@ export function captureState(
     const n = itemCount === 1 ? '1 item' : `${itemCount} items`
     return { label: `Sorted · ${n}`, tone: 'done', canRetry: false }
   }
+  if (isAudioOnly(capture)) return { label: 'Saved as audio only', tone: 'done', canRetry: false }
   if (inFlight) return { label: 'Sorting…', tone: 'busy', canRetry: false }
   if (capture.status === 'failed') return { label: "Couldn't sort this one", tone: 'failed', canRetry: true }
   if (capture.status === 'transcribing' || capture.status === 'sorting') {

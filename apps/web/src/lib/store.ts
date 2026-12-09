@@ -11,7 +11,20 @@ import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
-import { correctionEvents, donePatch, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
+import { correctionEvents, donePatch, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
+import {
+  deleteEntry,
+  errorMessage,
+  flushEntries,
+  isDuplicate,
+  listEntries,
+  putEntry,
+  retryDelay,
+  summarize,
+  type OutboxEntry,
+  type OutboxSummary,
+} from './outbox.ts'
+import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
 import { showToast } from './toast.ts'
 
@@ -31,6 +44,8 @@ export interface State {
   setupError: string | null
   /** Dumps this device is waiting on a `process-capture` call for, by capture id. */
   sorting: Record<string, true>
+  /** Dumps kept on this device until they upload. */
+  outbox: OutboxSummary[]
 }
 
 const EMPTY: State = {
@@ -43,6 +58,7 @@ const EMPTY: State = {
   sync: 'idle',
   setupError: null,
   sorting: {},
+  outbox: [],
 }
 
 let state: State = EMPTY
@@ -98,6 +114,7 @@ export function openUser(userId: string): void {
   const gen = generation
   state = { ...EMPTY, userId }
   listeners.forEach((l) => l())
+  void loadOutbox()
   void readSnapshot(userId).then((snapshot) => {
     if (gen !== generation || !snapshot || state.fresh) return
     setState({
@@ -115,6 +132,7 @@ export function connect(): void {
   if (!userId || channel) return
   setState({ sync: 'connecting' })
   void refresh()
+  void flushOutbox()
   channel = subscribe(userId)
   window.addEventListener('online', onWake)
   document.addEventListener('visibilitychange', onWake)
@@ -130,6 +148,7 @@ function reset() {
   generation++
   clearTimeout(saveTimer)
   clearTimeout(offlineTimer)
+  clearTimeout(retryTimer)
   if (channel) {
     void supabase.removeChannel(channel)
     channel = null
@@ -142,6 +161,7 @@ function reset() {
 
 function onWake() {
   if (document.visibilityState !== 'visible') return
+  if (state.outbox.length) void flushOutbox()
   if (Date.now() - lastRefresh > 15_000) void refresh()
 }
 
@@ -332,18 +352,155 @@ function uuid(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
-/** Saves a typed dump, then asks the sorter to process it. Throws if the dump couldn't be saved. */
-export async function addCapture(text: string): Promise<CaptureRow> {
-  const { data, error } = await supabase
-    .from('captures')
-    .insert({ source: 'text', raw_text: text, client_id: uuid() })
-    .select('*')
-    .single()
-  if (error) throw error
-  const capture = data as CaptureRow
-  upsertRow('captures', capture as unknown as Record<string, unknown>)
-  void sortCapture(capture.id)
-  return capture
+export interface AddResult {
+  capture: CaptureRow | null
+  /** The upload failed; the dump is kept on this device and uploads later. */
+  queued: boolean
+}
+
+/** client_ids being uploaded right now, so a flush never sends one twice at once. */
+const uploading = new Set<string>()
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+let flushing: Promise<void> | null = null
+
+/**
+ * Saves a typed dump: first on this device, then on the server, then asks the sorter
+ * to process it. If the upload fails the dump waits in the outbox (`queued`).
+ * Throws only if the dump couldn't be kept anywhere.
+ */
+export async function addCapture(text: string): Promise<AddResult> {
+  const userId = state.userId
+  if (!userId) throw new Error('Not signed in')
+  return saveDump({
+    client_id: uuid(),
+    user_id: userId,
+    source: 'text',
+    text,
+    created_at: new Date().toISOString(),
+    attempts: 0,
+  })
+}
+
+/**
+ * Saves a voice dump: the audio goes to the `voice` bucket and the (edited) words
+ * become its transcript. Without words it is kept as audio only and not sorted.
+ */
+export async function addVoiceCapture(text: string, recording: Pick<Recording, 'blob' | 'mime'>): Promise<AddResult> {
+  const userId = state.userId
+  if (!userId) throw new Error('Not signed in')
+  return saveDump({
+    client_id: uuid(),
+    user_id: userId,
+    source: 'voice',
+    text,
+    audio: recording.blob,
+    audio_mime: recording.mime || recording.blob.type,
+    // Chosen now so the audio's path stays the same on every retry.
+    capture_id: uuid(),
+    created_at: new Date().toISOString(),
+    attempts: 0,
+  })
+}
+
+async function saveDump(entry: OutboxEntry): Promise<AddResult> {
+  const kept = await putEntry(entry).then(
+    () => true,
+    (error: unknown) => {
+      console.warn('Kuteos: outbox unavailable', error)
+      return false
+    },
+  )
+  try {
+    const capture = await uploadEntry(entry)
+    if (kept) await deleteEntry(entry.client_id).catch(() => {})
+    return { capture, queued: false }
+  } catch (error) {
+    if (!kept) throw error
+    console.warn('Kuteos: dump kept in the outbox', error)
+    await putEntry({ ...entry, attempts: 1, last_error: errorMessage(error) }).catch(() => {})
+    await loadOutbox()
+    scheduleRetry()
+    return { capture: null, queued: true }
+  }
+}
+
+/** Puts a dump on the server (or finds it there from an earlier try), then sorts it. */
+async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
+  uploading.add(entry.client_id)
+  try {
+    // The audio goes first, so the dump never points at a file that isn't there.
+    let audioPath: string | null = null
+    if (entry.audio) {
+      entry.capture_id ??= uuid()
+      const mime = entry.audio_mime || entry.audio.type
+      audioPath = `${entry.user_id}/${entry.capture_id}.${audioExtension(mime)}`
+      const upload = await supabase.storage
+        .from('voice')
+        .upload(audioPath, entry.audio, { contentType: audioContentType(mime), upsert: true })
+      if (upload.error) throw upload.error
+    }
+    const spoken = entry.source === 'voice'
+    const { data, error } = await supabase
+      .from('captures')
+      .insert({
+        ...(entry.capture_id ? { id: entry.capture_id } : {}),
+        source: entry.source,
+        raw_text: spoken ? null : entry.text || null,
+        transcript: spoken ? entry.text.trim() || null : null,
+        audio_path: audioPath,
+        client_id: entry.client_id,
+        created_at: entry.created_at,
+      })
+      .select('*')
+      .single()
+    let capture = data as CaptureRow | null
+    if (error) {
+      if (!isDuplicate(error)) throw error
+      const existing = await supabase.from('captures').select('*').eq('client_id', entry.client_id).single()
+      if (existing.error) throw existing.error
+      capture = existing.data as CaptureRow
+    }
+    if (!capture) throw new Error('The server did not return the dump')
+    upsertRow('captures', capture as unknown as Record<string, unknown>)
+    if (capture.status === 'queued' && !isAudioOnly(capture)) void sortCapture(capture.id)
+    return capture
+  } finally {
+    uploading.delete(entry.client_id)
+  }
+}
+
+async function loadOutbox(): Promise<void> {
+  const userId = state.userId
+  if (!userId) return
+  const gen = generation
+  const entries = await listEntries(userId)
+  if (gen !== generation) return
+  setState({ outbox: entries.map(summarize) })
+}
+
+function scheduleRetry() {
+  clearTimeout(retryTimer)
+  if (!state.outbox.length) return
+  const attempts = Math.min(...state.outbox.map((e) => e.attempts))
+  retryTimer = setTimeout(() => void flushOutbox(), retryDelay(attempts))
+}
+
+/** Uploads every dump waiting on this device, oldest first. Safe to call any time. */
+export function flushOutbox(): Promise<void> {
+  flushing ??= (async () => {
+    clearTimeout(retryTimer)
+    const userId = state.userId
+    if (!userId) return
+    const gen = generation
+    const entries = (await listEntries(userId)).filter((e) => !uploading.has(e.client_id))
+    if (entries.length) await flushEntries(entries, { upload: uploadEntry, remove: deleteEntry, save: putEntry })
+    if (gen !== generation) return
+    await loadOutbox()
+    scheduleRetry()
+  })().finally(() => {
+    flushing = null
+  })
+  return flushing
 }
 
 function setSorting(captureId: string, inFlight: boolean) {
@@ -416,7 +573,7 @@ export async function sortCapture(captureId: string): Promise<void> {
   if (gen !== generation || !failure || failure.code === 'busy') return
   const capture = state.captures.find((c) => c.id === captureId)
   // A failed sort is shown on the dump itself; anything else gets a short note.
-  if (failure.message && capture?.status !== 'failed') showToast(`Couldn't sort that dump: ${failure.message}`)
+  if (failure.message && capture?.status !== 'failed' && failure.code !== 'not_supported') showToast(`Couldn't sort that dump: ${failure.message}`)
 }
 
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */
@@ -441,6 +598,55 @@ async function refreshCapture(captureId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Items
 // ---------------------------------------------------------------------------
+
+/** A signed link to a voice dump's recording, valid for an hour. */
+export async function recordingUrl(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('voice').createSignedUrl(path, 60 * 60)
+  if (error || !data?.signedUrl) throw error ?? new Error('No link for the recording')
+  return data.signedUrl
+}
+
+/**
+ * Deletes a dump and its recording, and, if asked, the items from it still waiting in
+ * "Just sorted". Items already reviewed are kept (the server unlinks them). The
+ * recording goes first, so a deleted dump never leaves its audio behind.
+ */
+export async function deleteCapture(captureId: string, withUnreviewed: boolean): Promise<boolean> {
+  const capture = state.captures.find((c) => c.id === captureId)
+  if (!capture) return false
+  const itemIds = withUnreviewed
+    ? state.items.filter((i) => i.capture_id === captureId && !i.reviewed).map((i) => i.id)
+    : []
+  if (capture.audio_path) {
+    const { error } = await supabase.storage.from('voice').remove([capture.audio_path])
+    if (error) {
+      console.warn("Kuteos: couldn't delete the recording", error)
+      showToast("Couldn't delete the recording. Check your connection and try again.")
+      return false
+    }
+  }
+  const dropped = new Set(itemIds)
+  setState({
+    captures: state.captures.filter((c) => c.id !== captureId),
+    items: state.items
+      .filter((i) => !dropped.has(i.id))
+      .map((i) => (i.capture_id === captureId ? { ...i, capture_id: null } : i)),
+  })
+  if (itemIds.length) {
+    const { error } = await supabase.from('items').delete().in('id', itemIds)
+    if (error) {
+      await rollback("Couldn't delete that dump", error)
+      return false
+    }
+  }
+  const { error } = await supabase.from('captures').delete().eq('id', captureId)
+  if (error) {
+    await rollback("Couldn't delete that dump", error)
+    return false
+  }
+  showToast('Dump deleted')
+  return true
+}
 
 async function rollback(message: string, error: unknown) {
   console.warn(`Kuteos: ${message}`, error)

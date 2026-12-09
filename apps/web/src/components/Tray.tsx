@@ -1,10 +1,18 @@
 // Dumps still being sorted, and the "Just sorted" tray of items waiting for a quick
 // look: keep, rename, move to another category or kind, or delete.
 import type { CaptureRow, ItemRow } from '@kuteos/core'
-import { Check, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
+import { Check, CloudOff, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { byNewest, captureState } from '../lib/logic.ts'
-import { acceptItems, deleteItem, setCategoryStatus, sortCapture, updateItem, useAppState } from '../lib/store.ts'
+import { byNewest, captureState, isAudioOnly } from '../lib/logic.ts'
+import {
+  acceptItems,
+  deleteItem,
+  flushOutbox,
+  setCategoryStatus,
+  sortCapture,
+  updateItem,
+  useAppState,
+} from '../lib/store.ts'
 import { CategoryPicker, categoryById, KindPicker, ItemMeta } from './Item.tsx'
 
 /** The sorter filed this item under a category it is only suggesting: add it in one tap. */
@@ -57,19 +65,34 @@ export function CaptureError({ capture }: { capture: CaptureRow }) {
   )
 }
 
-/** Dumps that haven't finished sorting. */
+/** Dumps waiting on this device to upload, then dumps that haven't finished sorting. */
 export function PendingCaptures() {
-  const { captures } = useAppState()
+  const { captures, outbox } = useAppState()
   const pending = useMemo(
-    () => captures.filter((c) => c.status !== 'done').sort(byNewest).slice(0, 5),
+    () => captures.filter((c) => c.status !== 'done' && !isAudioOnly(c)).sort(byNewest).slice(0, 5),
     [captures],
   )
-  if (!pending.length) return null
+  if (!pending.length && !outbox.length) return null
   return (
     <section className="pending" aria-label="Dumps being sorted">
+      {outbox.map((o) => (
+        <div key={o.client_id} className="pending-row">
+          <p className="pending-text">{o.preview || (o.source === 'voice' ? 'Voice dump' : 'Dump')}</p>
+          <div className="pending-foot">
+            <span className="pill pill-waiting" title={o.last_error ?? undefined}>
+              <CloudOff size={13} aria-hidden="true" />
+              Waiting to upload
+            </span>
+            <button type="button" className="ghost small" onClick={() => void flushOutbox()}>
+              <RotateCw size={14} />
+              Try now
+            </button>
+          </div>
+        </div>
+      ))}
       {pending.map((c) => (
         <div key={c.id} className="pending-row">
-          <p className="pending-text">{c.raw_text ?? c.url ?? 'Voice dump'}</p>
+          <p className="pending-text">{c.raw_text ?? c.transcript ?? c.url ?? 'Voice dump'}</p>
           <div className="pending-foot">
             <CaptureStatus capture={c} itemCount={0} />
             <RetryButton capture={c} />

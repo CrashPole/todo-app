@@ -1,7 +1,22 @@
-// The big box: type everything on your mind, Cmd/Ctrl+Enter saves it.
+// The big box: type or say everything on your mind, Cmd/Ctrl+Enter saves it.
 // The draft is kept on this device until it is saved, so nothing typed is lost.
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { addCapture } from '../lib/store.ts'
+// The mic writes what you say into the box live (where the browser can) and keeps
+// the audio; the text can be edited before it is saved.
+import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Mic, Square, X } from 'lucide-react'
+import { addCapture, addVoiceCapture } from '../lib/store.ts'
+import {
+  composeText,
+  formatDuration,
+  idleVoice,
+  joinText,
+  micNotice,
+  startVoice,
+  voiceReducer,
+  voiceSupport,
+  type Recording,
+  type VoiceSession,
+} from '../lib/voice.ts'
 
 const DRAFT_KEY = 'kuteos.draft'
 
@@ -24,11 +39,28 @@ const writeDraft = (text: string) => {
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
+/** An object URL for a blob, revoked when the blob changes or the component goes. */
+function useObjectUrl(blob: Blob | null | undefined): string | null {
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
+  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
+  return url
+}
+
 export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const [text, setText] = useState(readDraft)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+
+  const support = useMemo(voiceSupport, [])
+  const [voice, dispatch] = useReducer(voiceReducer, idleVoice)
+  const session = useRef<VoiceSession | null>(null)
+  const mounted = useRef(true)
+  const [recording, setRecording] = useState<Recording | null>(null)
+  const audioUrl = useObjectUrl(recording?.blob)
+  const [now, setNow] = useState(() => Date.now())
+  const live = voice.status !== 'idle'
 
   useEffect(() => {
     writeDraft(text)
@@ -37,16 +69,65 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     // Don't pop the keyboard up on phones; do focus on a computer.
     if (autoFocus && window.matchMedia('(hover: hover) and (pointer: fine)').matches) box.current?.focus()
   }, [autoFocus])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      session.current?.cancel()
+    }
+  }, [])
+  useEffect(() => {
+    if (voice.status !== 'recording') return
+    const timer = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(timer)
+  }, [voice.status])
+
+  async function startRecording() {
+    if (live || busy) return
+    const base = text
+    setRecording(null)
+    setError(null)
+    setNow(Date.now())
+    dispatch({ type: 'start', base })
+    try {
+      const started = await startVoice({
+        onSpeech: (finals, interim) => dispatch({ type: 'speech', finals, interim }),
+        onLiveTextLost: (notice) => dispatch({ type: 'liveTextLost', notice }),
+        onStopped: (clip, transcript) => {
+          session.current = null
+          if (!mounted.current) return
+          setText(joinText(base, transcript))
+          setRecording(clip)
+          dispatch({ type: 'stopped' })
+        },
+      })
+      if (!mounted.current) return started.cancel()
+      session.current = started
+      dispatch({ type: 'started', liveText: started.liveText, notice: started.notice, at: Date.now() })
+    } catch (err) {
+      console.warn('Kuteos: could not start recording', err)
+      dispatch({ type: 'failed', notice: micNotice(err) })
+    }
+  }
+
+  function stopRecording() {
+    dispatch({ type: 'stop' })
+    session.current?.stop()
+  }
 
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     const dump = text.trim()
-    if (!dump || busy) return
+    if ((!dump && !recording) || busy || live) return
     setBusy(true)
     setError(null)
+    setInfo(null)
     try {
-      await addCapture(dump)
+      const { queued } = recording ? await addVoiceCapture(dump, recording) : await addCapture(dump)
+      if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       setText('')
+      setRecording(null)
+      dispatch({ type: 'dismiss' })
     } catch (err) {
       console.warn('Kuteos: could not save dump', err)
       setError("Couldn't save this dump. It's still here; try again when you're back online.")
@@ -62,32 +143,113 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     }
   }
 
+  const shown = live ? composeText(voice) : text
+  const elapsed = voice.startedAt ? formatDuration(now - voice.startedAt) : '0:00'
+
   return (
-    <form className="dump" onSubmit={submit}>
+    <form className={live ? 'dump recording' : 'dump'} onSubmit={submit}>
       <label htmlFor="dump-text" className="sr-only">
         Brain dump
       </label>
       <textarea
         id="dump-text"
         ref={box}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
+        value={shown}
+        readOnly={live}
+        onChange={(e) => {
+          setText(e.target.value)
+          setInfo(null)
+        }}
         onKeyDown={onKeyDown}
-        placeholder="What's on your mind? Tasks, ideas, errands, links… dump it all here."
+        placeholder={
+          live && voice.liveText
+            ? 'Listening… your words appear here.'
+            : "What's on your mind? Tasks, ideas, errands, links… dump it all here."
+        }
         rows={4}
         enterKeyHint="enter"
       />
+      {voice.notice ? (
+        <p className="voice-note">
+          <span>{voice.notice}</span>
+          {!live ? (
+            <button
+              type="button"
+              className="ghost small"
+              onClick={() => dispatch({ type: 'dismiss' })}
+              aria-label="Dismiss"
+            >
+              <X size={14} />
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+      {recording && audioUrl && !live ? (
+        <div className="voice-clip">
+          <audio controls preload="metadata" src={audioUrl} />
+          <button
+            type="button"
+            className="ghost small"
+            onClick={() => setRecording(null)}
+            aria-label="Discard the recording"
+            title="Discard the recording"
+          >
+            <X size={16} />
+          </button>
+          {!text.trim() ? <p className="hint">No words yet, so it will be saved as audio only.</p> : null}
+        </div>
+      ) : null}
       <div className="dump-foot">
-        {error ? (
+        {live ? (
+          <span className="voice-live" role="status">
+            <span className="rec-dot" aria-hidden="true" />
+            {voice.status === 'starting'
+              ? 'Starting the mic…'
+              : voice.status === 'stopping'
+                ? 'Finishing…'
+                : `Recording ${elapsed}`}
+          </span>
+        ) : error ? (
           <p className="form-msg" role="alert">
             {error}
+          </p>
+        ) : info ? (
+          <p className="form-msg ok" role="status">
+            {info}
           </p>
         ) : (
           <span className="hint">{isMac ? '⌘' : 'Ctrl'} + Enter to save</span>
         )}
-        <button type="submit" className="primary" disabled={busy || !text.trim()}>
-          {busy ? 'Saving…' : 'Dump it'}
-        </button>
+        <div className="dump-actions">
+          {support.record || support.liveText ? (
+            live ? (
+              <button
+                type="button"
+                className="mic on"
+                onClick={stopRecording}
+                disabled={voice.status !== 'recording'}
+                aria-label="Stop recording"
+                title="Stop recording"
+              >
+                <Square size={15} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="mic"
+                onClick={() => void startRecording()}
+                disabled={busy}
+                aria-label="Record a voice dump"
+                title="Record a voice dump"
+              >
+                <Mic size={18} />
+              </button>
+            )
+          ) : null}
+          <button type="submit" className="primary" disabled={busy || live || (!text.trim() && !recording)}>
+            {busy ? 'Saving…' : 'Dump it'}
+          </button>
+        </div>
       </div>
     </form>
   )

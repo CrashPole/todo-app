@@ -1,10 +1,104 @@
 import type { CaptureRow } from '@kuteos/core'
-import { useMemo } from 'react'
+import { Play, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
 import { byNewest, whenLabel } from '../lib/logic.ts'
-import { useAppState } from '../lib/store.ts'
+import { deleteCapture, recordingUrl, useAppState } from '../lib/store.ts'
 
-function DumpCard({ capture, itemCount }: { capture: CaptureRow; itemCount: number }) {
+/** Plays a voice dump's recording. The signed URL is fetched only when asked for. */
+function RecordingPlayer({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  async function load() {
+    setStatus('loading')
+    try {
+      setUrl(await recordingUrl(path))
+      setStatus('idle')
+    } catch (error) {
+      console.warn('Kuteos: could not load the recording', error)
+      setStatus('error')
+    }
+  }
+
+  if (url) {
+    return (
+      <audio
+        className="dump-audio"
+        controls
+        autoPlay
+        src={url}
+        onError={() => {
+          setUrl(null)
+          setStatus('error')
+        }}
+      />
+    )
+  }
+  return (
+    <button type="button" className="ghost small" onClick={() => void load()} disabled={status === 'loading'}>
+      <Play size={14} />
+      {status === 'loading' ? 'Loading…' : status === 'error' ? "Couldn't load it. Try again" : 'Play recording'}
+    </button>
+  )
+}
+
+/** Deleting asks first, since the recording can't be brought back. */
+function DeleteDump({ capture, unreviewed }: { capture: CaptureRow; unreviewed: number }) {
+  const [asking, setAsking] = useState(false)
+  const [withItems, setWithItems] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  if (!asking) {
+    return (
+      <button type="button" className="ghost small danger" onClick={() => setAsking(true)}>
+        <Trash2 size={14} />
+        Delete
+      </button>
+    )
+  }
+
+  async function confirm() {
+    setBusy(true)
+    const deleted = await deleteCapture(capture.id, withItems)
+    if (!deleted) setBusy(false)
+  }
+
+  const items = unreviewed === 1 ? 'the 1 item from it' : `the ${unreviewed} items from it`
+  return (
+    <div className="dump-delete" role="group" aria-label="Delete this dump">
+      <p>
+        Delete this dump{capture.audio_path ? ' and its recording' : ''}? This can't be undone. Items already
+        sorted from it are kept.
+      </p>
+      {unreviewed > 0 ? (
+        <label>
+          <input type="checkbox" checked={withItems} onChange={(e) => setWithItems(e.target.checked)} />
+          Also delete {items} still waiting in "Just sorted"
+        </label>
+      ) : null}
+      <div className="dump-delete-actions">
+        <button type="button" className="ghost small" onClick={() => setAsking(false)} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className="primary danger" onClick={() => void confirm()} disabled={busy}>
+          {busy ? 'Deleting…' : 'Delete'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function DumpCard({
+  capture,
+  itemCount,
+  unreviewed,
+}: {
+  capture: CaptureRow
+  itemCount: number
+  unreviewed: number
+}) {
+  const spoken = capture.source === 'voice'
   const raw = capture.raw_text ?? capture.transcript ?? capture.url ?? ''
   return (
     <article className="dump-card">
@@ -17,16 +111,22 @@ function DumpCard({ capture, itemCount }: { capture: CaptureRow; itemCount: numb
           <p className="summary">{capture.summary}</p>
           {raw && (
             <details>
-              <summary>What you wrote</summary>
+              <summary>{spoken ? 'What you said' : 'What you wrote'}</summary>
               <p className="raw">{raw}</p>
             </details>
           )}
         </>
-      ) : (
+      ) : raw ? (
         <p className="raw">{raw}</p>
-      )}
+      ) : spoken ? (
+        <p className="muted small">No words, just the recording.</p>
+      ) : null}
       <CaptureError capture={capture} />
-      <RetryButton capture={capture} />
+      <div className="dump-card-foot">
+        <RetryButton capture={capture} />
+        {capture.audio_path ? <RecordingPlayer path={capture.audio_path} /> : null}
+        <DeleteDump capture={capture} unreviewed={unreviewed} />
+      </div>
     </article>
   )
 }
@@ -35,9 +135,14 @@ export function DumpsView() {
   const { captures, items, ready } = useAppState()
   const sorted = useMemo(() => [...captures].sort(byNewest), [captures])
   const counts = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const i of items) if (i.capture_id) map.set(i.capture_id, (map.get(i.capture_id) ?? 0) + 1)
-    return map
+    const all = new Map<string, number>()
+    const waiting = new Map<string, number>()
+    for (const i of items) {
+      if (!i.capture_id) continue
+      all.set(i.capture_id, (all.get(i.capture_id) ?? 0) + 1)
+      if (!i.reviewed) waiting.set(i.capture_id, (waiting.get(i.capture_id) ?? 0) + 1)
+    }
+    return { all, waiting }
   }, [items])
 
   return (
@@ -49,7 +154,12 @@ export function DumpsView() {
       {sorted.length === 0 && ready && <p className="empty">Your brain dumps will be kept here.</p>}
       <div className="dump-list">
         {sorted.map((c) => (
-          <DumpCard key={c.id} capture={c} itemCount={counts.get(c.id) ?? 0} />
+          <DumpCard
+            key={c.id}
+            capture={c}
+            itemCount={counts.all.get(c.id) ?? 0}
+            unreviewed={counts.waiting.get(c.id) ?? 0}
+          />
         ))}
       </div>
     </section>
