@@ -30,7 +30,9 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
 
-  useEffect(() => writeDraft(text), [text])
+  useEffect(() => {
+    writeDraft(text)
+  }, [text])
   useEffect(() => {
     // Don't pop the keyboard up on phones; do focus on a computer.
     if (autoFocus && window.matchMedia('(hover: hover) and (pointer: fine)').matches) box.current?.focus()

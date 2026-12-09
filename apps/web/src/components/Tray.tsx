@@ -46,6 +46,17 @@ export function RetryButton({ capture }: { capture: CaptureRow }) {
   )
 }
 
+/** Why a sort failed. Often technical, so it stays folded away. */
+export function CaptureError({ capture }: { capture: CaptureRow }) {
+  if (capture.status !== 'failed' || !capture.error) return null
+  return (
+    <details className="capture-error">
+      <summary>Details</summary>
+      <p>{capture.error}</p>
+    </details>
+  )
+}
+
 /** Dumps that haven't finished sorting. */
 export function PendingCaptures() {
   const { captures } = useAppState()
@@ -63,7 +74,7 @@ export function PendingCaptures() {
             <CaptureStatus capture={c} itemCount={0} />
             <RetryButton capture={c} />
           </div>
-          {c.status === 'failed' && c.error && <p className="muted small">{c.error}</p>}
+          <CaptureError capture={c} />
         </div>
       ))}
     </section>

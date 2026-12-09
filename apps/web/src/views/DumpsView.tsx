@@ -1,6 +1,6 @@
 import type { CaptureRow } from '@kuteos/core'
 import { useMemo } from 'react'
-import { CaptureStatus, RetryButton } from '../components/Tray.tsx'
+import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
 import { byNewest, whenLabel } from '../lib/logic.ts'
 import { useAppState } from '../lib/store.ts'
 
@@ -25,7 +25,7 @@ function DumpCard({ capture, itemCount }: { capture: CaptureRow; itemCount: numb
       ) : (
         <p className="raw">{raw}</p>
       )}
-      {capture.status === 'failed' && capture.error && <p className="muted small">{capture.error}</p>}
+      <CaptureError capture={capture} />
       <RetryButton capture={capture} />
     </article>
   )

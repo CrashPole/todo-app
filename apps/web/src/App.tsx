@@ -82,7 +82,11 @@ function useHash(): string {
 function Shell({ email }: { email: string }) {
   const { items, categories, setupError, sync } = useAppState()
   const { view, sub } = parseHash(useHash())
-  useEffect(() => window.scrollTo(0, 0), [view])
+  useEffect(() => {
+    // Block body on purpose: newer browsers return a Promise from scrollTo, and an
+    // effect must not return anything but a clean-up function.
+    window.scrollTo(0, 0)
+  }, [view])
 
   const unreviewed = items.filter((i) => !i.reviewed).length
   const suggested = categories.filter((c) => c.status === 'suggested').length

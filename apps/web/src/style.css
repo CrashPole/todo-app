@@ -231,9 +231,9 @@ h2 {
   gap: 12px;
   margin: 0 -16px;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* Solid, not blurred: a backdrop-filter here would trap the fixed bottom tab bar
+     (which lives inside the header) in the header's box. */
+  background: var(--bg);
 }
 
 .brand {
@@ -555,6 +555,8 @@ h2 {
 }
 
 .pending-row {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 12px 14px;
   border-radius: 14px;
   background: var(--surface-2);
@@ -576,6 +578,21 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.capture-error {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.capture-error summary {
+  cursor: pointer;
+}
+
+.capture-error p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .pill {
