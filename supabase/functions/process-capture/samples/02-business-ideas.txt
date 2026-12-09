@@ -1,0 +1,9 @@
+random ideas from the walk home
+
+what if there was a tool for private tutors that does the boring admin - scheduling, invoices, reminders to parents, lesson notes. tutors I know all use whatsapp + a spreadsheet and hate it. could charge like 8 a month. first step would be talking to 5 tutors, I know at least Leyla and her cousin do it
+
+second thing, the newsletter idea again. a weekly email that explains one research paper in plain english for people outside academia. I read papers anyway for the phd so the marginal effort is small?? could be the distribution channel for the tutor thing too, parents are exactly the audience that likes that kind of stuff. hmm maybe not, different audience. still worth thinking about
+
+and a tiny one: a browser extension that turns any recipe page into just the ingredients + steps, no life story. probably exists already, check first before building anything
+
+also want to look into how people price b2b micro-saas, someone mentioned the "charge more than you think" rule

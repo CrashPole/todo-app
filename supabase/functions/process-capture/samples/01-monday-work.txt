@@ -1,0 +1,12 @@
+ok monday brain dump before standup
+
+- need to send the Q4 numbers to Hannah in finance, she asked last week and I keep forgetting. by wednesday latest
+- prep for the roadmap review on thursday, slides are half done, need the churn chart from Marco
+- reply to the vendor (Brightwire) about the contract renewal, they want an answer before the 15th
+- 1:1 with Sam on friday, want to talk about him taking over the onboarding docs
+- expense report from the Lisbon trip, receipts are in my bag somewhere
+- book a room for the team retro, the big one on 4th floor is always gone
+
+honestly feeling a bit stretched this week, too many meetings and no time to actually build anything. maybe block mornings as focus time? actually yes, do that, block 9-11 every day
+
+oh and the laptop battery thing - raise a ticket with IT, it dies after like 2 hours now

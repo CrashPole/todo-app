@@ -1,0 +1,248 @@
+import { doneStatuses } from './contract.ts'
+import { ProcessError, toProcessError } from './errors.ts'
+import { type SavePlan, planSave } from './plan.ts'
+import { buildSystemPrompt, buildUserMessage, type DumpInput } from './prompt.ts'
+import type {
+  CaptureRow,
+  CategoryInsert,
+  CategoryRow,
+  ContextItem,
+  ItemEventRow,
+  ItemInsert,
+  ItemLinkRow,
+  ItemRow,
+  LinkInsert,
+  SorterContract,
+  SorterOutput,
+} from './types.ts'
+
+/**
+ * One run of `process-capture`: claim the capture, gather context, ask the sorter, save the
+ * result. Database access and the Claude call are passed in, so this runs in tests with fakes.
+ */
+
+/** Database access for one signed-in user. Every call runs under that user's RLS. */
+export interface Store {
+  readonly userId: string
+  getCapture(id: string): Promise<CaptureRow | null>
+  /**
+   * Sets status "sorting" if the capture is queued or failed, or has been stuck in
+   * "sorting"/"transcribing" since before `staleBefore`. Returns null if it wasn't claimable.
+   */
+  claimCapture(id: string, staleBefore: string): Promise<CaptureRow | null>
+  listCategories(): Promise<CategoryRow[]>
+  /** Inserts categories; a row whose name is already taken is skipped. */
+  insertCategories(rows: CategoryInsert[]): Promise<CategoryRow[]>
+  reviveCategories(ids: string[]): Promise<CategoryRow[]>
+  recentCorrections(limit: number): Promise<ItemEventRow[]>
+  /** Newest open items, leaving out the ones made from `exceptCaptureId`. */
+  recentOpenItems(limit: number, doneStatuses: string[], exceptCaptureId: string): Promise<ContextItem[]>
+  /** Items related to the dump. Phase 4 hook: embedding search through `match_items`. */
+  relatedItems(dumpText: string, limit: number): Promise<ContextItem[]>
+  /** Removes what an earlier failed run left behind (items the user hasn't accepted yet). */
+  deleteUnreviewedItems(captureId: string): Promise<void>
+  insertItems(rows: ItemInsert[]): Promise<ItemRow[]>
+  insertLinks(rows: LinkInsert[]): Promise<ItemLinkRow[]>
+  itemsForCapture(captureId: string): Promise<ItemRow[]>
+  linksForItems(itemIds: string[]): Promise<ItemLinkRow[]>
+  finishCapture(id: string, summary: string): Promise<void>
+  failCapture(id: string, error: string): Promise<void>
+}
+
+export interface SortRequest {
+  system: string
+  user: string
+}
+
+export interface SortResult {
+  output: SorterOutput
+  /** The model that produced the answer (differs from the requested one after a fallback). */
+  model: string
+  usage: Record<string, unknown>
+}
+
+export type SortFn = (request: SortRequest) => Promise<SortResult>
+
+/**
+ * Phase 2 hook: voice dumps. This is where the audio in `capture.audio_path` will be sent to
+ * a speech-to-text service (status "transcribing") and the transcript saved before sorting.
+ */
+export type TranscribeFn = (capture: CaptureRow) => Promise<string>
+
+export interface Deps {
+  store: Store
+  sort: SortFn
+  contract: SorterContract
+  transcribe?: TranscribeFn
+  timeZone?: string
+  newId?: () => string
+  now?: () => Date
+  log?: (message: string, extra?: Record<string, unknown>) => void
+}
+
+export interface ProcessResult {
+  capture_id: string
+  status: 'done'
+  /** True when the capture had already been sorted and nothing new was done. */
+  already_done: boolean
+  summary: string | null
+  items: ItemRow[]
+  links: ItemLinkRow[]
+  /** Suggested categories created (or brought back) by this run. */
+  new_categories: CategoryRow[]
+}
+
+export const CONTEXT_LIMITS = {
+  corrections: 20,
+  recentItems: 30,
+  relatedItems: 12,
+}
+
+/** A capture stuck in "sorting" this long is assumed abandoned and may be claimed again. */
+export const STALE_AFTER_MS = 10 * 60 * 1000
+
+export async function processCapture(deps: Deps, captureId: string): Promise<ProcessResult> {
+  const { store, contract } = deps
+  const now = deps.now ?? (() => new Date())
+  const log = deps.log ?? (() => {})
+
+  const capture = await store.getCapture(captureId)
+  if (!capture) throw new ProcessError('That dump was not found.', 404, 'not_found')
+  if (capture.status === 'done') return finished(store, capture)
+
+  const staleBefore = new Date(now().getTime() - STALE_AFTER_MS).toISOString()
+  const claimed = await store.claimCapture(captureId, staleBefore)
+  if (!claimed) {
+    const current = await store.getCapture(captureId)
+    if (current?.status === 'done') return finished(store, current)
+    throw new ProcessError('This dump is already being sorted.', 409, 'busy')
+  }
+
+  try {
+    const dump = await dumpInput(claimed, deps.transcribe)
+    const categories = await ensureCategories(store, contract)
+    const [corrections, recent, related] = await Promise.all([
+      store.recentCorrections(CONTEXT_LIMITS.corrections),
+      store.recentOpenItems(CONTEXT_LIMITS.recentItems, doneStatuses(contract), captureId),
+      store.relatedItems([dump.url, dump.text].filter(Boolean).join('\n'), CONTEXT_LIMITS.relatedItems),
+    ])
+    const existingItems = mergeItems(related, recent)
+
+    const system = buildSystemPrompt(contract)
+    const user = buildUserMessage(
+      {
+        dumpedAt: new Date(claimed.created_at),
+        timeZone: deps.timeZone ?? 'UTC',
+        categories,
+        corrections,
+        existingItems,
+        dump,
+      },
+      contract,
+    )
+    const result = await deps.sort({ system, user })
+    log('sorted', { capture_id: captureId, model: result.model, usage: result.usage })
+
+    const plan = planSave(
+      {
+        output: result.output,
+        userId: store.userId,
+        captureId,
+        categories,
+        knownItemIds: new Set(existingItems.map((i) => i.id)),
+        newId: deps.newId ?? (() => crypto.randomUUID()),
+      },
+      contract,
+    )
+    if (plan.droppedLinks.length) log('dropped links', { capture_id: captureId, links: plan.droppedLinks })
+
+    const saved = await save(store, plan, captureId, result.output.summary)
+    return {
+      capture_id: captureId,
+      status: 'done',
+      already_done: false,
+      summary: result.output.summary,
+      ...saved,
+    }
+  } catch (error) {
+    const problem = toProcessError(error)
+    log('failed', { capture_id: captureId, error: problem.message, cause: String(error) })
+    try {
+      await store.failCapture(captureId, problem.message)
+    } catch (markError) {
+      log('could not mark capture failed', { capture_id: captureId, error: String(markError) })
+    }
+    throw problem
+  }
+}
+
+async function finished(store: Store, capture: CaptureRow): Promise<ProcessResult> {
+  const items = await store.itemsForCapture(capture.id)
+  const links = items.length ? await store.linksForItems(items.map((i) => i.id)) : []
+  return {
+    capture_id: capture.id,
+    status: 'done',
+    already_done: true,
+    summary: capture.summary,
+    items,
+    links,
+    new_categories: [],
+  }
+}
+
+/** The text to sort. Text and link dumps have it already; voice dumps need a transcript. */
+export async function dumpInput(capture: CaptureRow, transcribe?: TranscribeFn): Promise<DumpInput> {
+  let text = capture.transcript ?? capture.raw_text ?? ''
+  if (!text.trim() && !capture.url && capture.audio_path) {
+    if (!transcribe) {
+      throw new ProcessError(
+        "Voice dumps can't be sorted yet. Type the dump instead, or wait for voice support.",
+        422,
+        'not_supported',
+      )
+    }
+    text = await transcribe(capture)
+  }
+  if (!text.trim() && !capture.url) throw new ProcessError('This dump is empty.', 422, 'bad_request')
+  return { source: capture.source, text, url: capture.url }
+}
+
+/** The user's categories, creating the default set the first time anyone dumps. */
+async function ensureCategories(store: Store, contract: SorterContract): Promise<CategoryRow[]> {
+  const existing = await store.listCategories()
+  if (existing.length > 0) return existing
+  await store.insertCategories(
+    contract.defaultCategories.map((c, i) => ({
+      id: crypto.randomUUID(),
+      user_id: store.userId,
+      name: c.name,
+      scope: c.scope,
+      status: 'active' as const,
+      sort: i,
+      colour: c.colour,
+      icon: c.icon,
+    })),
+  )
+  // Re-read: the app may have created them at the same moment.
+  return store.listCategories()
+}
+
+function mergeItems(...lists: ContextItem[][]): ContextItem[] {
+  const seen = new Set<string>()
+  return lists.flat().filter((item) => !seen.has(item.id) && !!seen.add(item.id))
+}
+
+async function save(store: Store, plan: SavePlan, captureId: string, summary: string) {
+  try {
+    await store.deleteUnreviewedItems(captureId)
+    const created = plan.newCategories.length ? await store.insertCategories(plan.newCategories) : []
+    const revived = plan.reviveCategoryIds.length ? await store.reviveCategories(plan.reviveCategoryIds) : []
+    const items = plan.items.length ? await store.insertItems(plan.items) : []
+    const links = plan.links.length ? await store.insertLinks(plan.links) : []
+    await store.finishCapture(captureId, summary)
+    return { items, links, new_categories: [...created, ...revived] }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new ProcessError(`The dump was sorted but saving the items failed: ${detail}`, 500, 'save_failed')
+  }
+}

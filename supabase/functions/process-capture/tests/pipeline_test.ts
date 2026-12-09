@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict'
+import { CONTRACT } from '../contract.ts'
+import { ProcessError } from '../errors.ts'
+import { type Deps, processCapture, type SortRequest, type SortResult } from '../pipeline.ts'
+import type { SorterOutput } from '../types.ts'
+import { CAPTURE_ID, CATEGORIES, capture, FakeStore, itemRow, sequentialIds, sorterOutput } from './fakes.ts'
+
+function setup(store: FakeStore, output: SorterOutput | Error = sorterOutput()) {
+  const requests: SortRequest[] = []
+  const deps: Deps = {
+    store,
+    contract: CONTRACT,
+    timeZone: 'Europe/London',
+    newId: sequentialIds('new'),
+    now: () => new Date('2026-12-09T08:16:00.000Z'),
+    sort: (request) => {
+      requests.push(request)
+      if (output instanceof Error) return Promise.reject(output)
+      return Promise.resolve<SortResult>({ output, model: 'claude-opus-5-5', usage: {} })
+    },
+  }
+  return { deps, requests }
+}
+
+const rejectsWith = async (promise: Promise<unknown>, code: string, status: number) => {
+  await assert.rejects(promise, (e: unknown) => {
+    assert.ok(e instanceof ProcessError, String(e))
+    assert.equal(e.code, code)
+    assert.equal(e.httpStatus, status)
+    return true
+  })
+}
+
+Deno.test('sorts a queued dump, saves items and links, and marks it done', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  const { deps, requests } = setup(
+    store,
+    sorterOutput({ links: [{ from: 'n1', to: 'n2', reason: 'both tonight' }] }),
+  )
+  const result = await processCapture(deps, CAPTURE_ID)
+
+  assert.equal(result.already_done, false)
+  assert.equal(result.summary, 'You need to call your mum and buy milk.')
+  assert.deepEqual(result.items.map((i) => [i.title, i.category_id, i.status, i.reviewed]), [
+    ['Call mum', 'cat-others', 'open', false],
+    ['Buy milk', 'cat-errands', 'open', false],
+  ])
+  assert.equal(result.links.length, 1)
+  const saved = store.captures.get(CAPTURE_ID)!
+  assert.equal(saved.status, 'done')
+  assert.equal(saved.summary, result.summary)
+  assert.ok(saved.processed_at)
+
+  assert.equal(requests.length, 1)
+  assert.ok(requests[0].user.includes('call mum tonight, buy milk'))
+  assert.ok(requests[0].user.includes("Today's date is 2026-12-09"))
+})
+
+Deno.test('a dump that is already done returns its items without calling the sorter', async () => {
+  const store = new FakeStore({
+    capture: capture({ status: 'done', summary: 'Done before.' }),
+    categories: CATEGORIES,
+    items: [itemRow({ id: 'old-1', title: 'Call mum', capture_id: CAPTURE_ID })],
+  })
+  const { deps, requests } = setup(store)
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.equal(result.already_done, true)
+  assert.equal(result.summary, 'Done before.')
+  assert.deepEqual(result.items.map((i) => i.id), ['old-1'])
+  assert.equal(requests.length, 0)
+  assert.ok(!store.calls.includes('claimCapture'))
+})
+
+Deno.test('a dump being sorted elsewhere is reported busy and left alone', async () => {
+  const store = new FakeStore({
+    capture: capture({ status: 'sorting', updated_at: '2026-12-09T08:15:30.000Z' }),
+    categories: CATEGORIES,
+  })
+  const { deps, requests } = setup(store)
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'busy', 409)
+  assert.equal(requests.length, 0)
+  assert.equal(store.captures.get(CAPTURE_ID)!.status, 'sorting')
+})
+
+Deno.test('a dump stuck in sorting for too long is claimed again', async () => {
+  const store = new FakeStore({
+    capture: capture({ status: 'sorting', updated_at: '2026-12-09T07:00:00.000Z' }),
+    categories: CATEGORIES,
+  })
+  const { deps } = setup(store)
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.equal(result.items.length, 2)
+})
+
+Deno.test('a missing dump (or another user\'s, hidden by RLS) is not found', async () => {
+  const { deps } = setup(new FakeStore({ categories: CATEGORIES }))
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'not_found', 404)
+})
+
+Deno.test('a sorter failure marks the dump failed with a readable error and saves nothing', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  const { deps } = setup(store, new ProcessError('The sorter is busy right now (rate limit).', 502, 'sorter_failed'))
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'sorter_failed', 502)
+  const saved = store.captures.get(CAPTURE_ID)!
+  assert.equal(saved.status, 'failed')
+  assert.equal(saved.error, 'The sorter is busy right now (rate limit).')
+  assert.deepEqual(store.items, [])
+})
+
+Deno.test('an unexpected error is wrapped in a readable message', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  const { deps } = setup(store, new Error('socket hang up'))
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'internal', 500)
+  assert.equal(
+    store.captures.get(CAPTURE_ID)!.error,
+    'Something went wrong while sorting this dump: socket hang up',
+  )
+})
+
+Deno.test('a save failure marks the dump failed, and a retry replaces the leftovers', async () => {
+  const store = new FakeStore({
+    capture: capture(),
+    categories: CATEGORIES,
+    items: [itemRow({ id: 'kept', title: 'Accepted earlier', capture_id: CAPTURE_ID, reviewed: true })],
+  })
+  store.failOn = 'insertLinks'
+  const { deps } = setup(store, sorterOutput({ links: [{ from: 'n1', to: 'n2', reason: 'r' }] }))
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'save_failed', 500)
+  assert.equal(store.captures.get(CAPTURE_ID)!.status, 'failed')
+  assert.match(store.captures.get(CAPTURE_ID)!.error!, /saving the items failed: insertLinks exploded/)
+  assert.equal(store.items.length, 3, 'items from the failed attempt are still there')
+
+  store.failOn = null
+  const retry = await processCapture(deps, CAPTURE_ID)
+  assert.equal(retry.items.length, 2)
+  assert.deepEqual(
+    store.items.map((i) => i.title).sort(),
+    ['Accepted earlier', 'Buy milk', 'Call mum'],
+    'unreviewed leftovers replaced, accepted item kept',
+  )
+})
+
+Deno.test('the first dump creates the default categories', async () => {
+  const store = new FakeStore({ capture: capture() })
+  const { deps, requests } = setup(store)
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.deepEqual(
+    store.categories.map((c) => [c.name, c.status]),
+    CONTRACT.defaultCategories.map((c) => [c.name, 'active']),
+  )
+  assert.ok(requests[0].user.includes('- "For others":'))
+  assert.ok(result.items.every((i) => i.category_id !== null))
+})
+
+Deno.test('new categories from the sorter are returned with the result', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  const output = sorterOutput({
+    items: [{ ...sorterOutput().items[0], category: 'Running' }],
+    new_categories: [{ name: 'Running', scope: 'life', reason: 'Training for a 10k' }],
+  })
+  const { deps } = setup(store, output)
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.deepEqual(result.new_categories.map((c) => [c.name, c.status]), [['Running', 'suggested']])
+  assert.equal(result.items[0].category_id, result.new_categories[0].id)
+})
+
+Deno.test('existing open items are offered for linking; done ones and this dump\'s are not', async () => {
+  const store = new FakeStore({
+    capture: capture(),
+    categories: CATEGORIES,
+    items: [
+      itemRow({ id: 'open-1', title: 'Send Q4 numbers to Hannah' }),
+      itemRow({ id: 'done-1', title: 'Pay electricity bill', status: 'done' }),
+      itemRow({ id: 'mine-1', title: 'From this dump', capture_id: CAPTURE_ID, reviewed: true }),
+    ],
+  })
+  const { deps, requests } = setup(
+    store,
+    sorterOutput({
+      links: [
+        { from: 'n1', to: 'open-1', reason: 'known' },
+        { from: 'n2', to: 'done-1', reason: 'not shown, so dropped' },
+      ],
+    }),
+  )
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.ok(requests[0].user.includes('id open-1'))
+  assert.ok(!requests[0].user.includes('done-1'))
+  assert.ok(!requests[0].user.includes('mine-1'))
+  assert.deepEqual(result.links.map((l) => l.to_item), ['open-1'])
+})
+
+Deno.test('voice dumps without a transcript fail clearly until phase 2', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'voice', raw_text: null, audio_path: 'user/clip.webm' }),
+    categories: CATEGORIES,
+  })
+  const { deps, requests } = setup(store)
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'not_supported', 422)
+  assert.equal(requests.length, 0)
+  assert.match(store.captures.get(CAPTURE_ID)!.error!, /Voice dumps can't be sorted yet/)
+})
+
+Deno.test('the transcribe hook feeds voice dumps into the sorter', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'voice', raw_text: null, audio_path: 'user/clip.webm' }),
+    categories: CATEGORIES,
+  })
+  const { deps, requests } = setup(store)
+  deps.transcribe = () => Promise.resolve('um call mum tonight and uh buy milk')
+  await processCapture(deps, CAPTURE_ID)
+  assert.ok(requests[0].user.includes('<dump source="voice">\num call mum tonight'))
+})
+
+Deno.test('a link dump with no text still sorts, with the link in the prompt', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'link', raw_text: null, url: 'https://www.instagram.com/p/abc/' }),
+    categories: CATEGORIES,
+  })
+  const { deps, requests } = setup(store)
+  await processCapture(deps, CAPTURE_ID)
+  assert.ok(requests[0].user.includes('Shared link: https://www.instagram.com/p/abc/'))
+})
