@@ -1,0 +1,330 @@
+// Pure helpers for the views: what counts as done, what shows up in "Now", how items
+// group, how dates read. No Supabase or React in here, so it is easy to test.
+import { getKind, isDoneStatus, KINDS } from '@kuteos/core'
+import type {
+  CaptureRow,
+  CategoryRow,
+  DateOnly,
+  ItemRow,
+  KindDefinition,
+  Timestamp,
+} from '@kuteos/core'
+
+/** Columns the app reads from `items` (everything except the server-only `embedding`). */
+export const ITEM_COLUMNS =
+  'id,user_id,capture_id,kind,title,body,category_id,status,due_on,person,priority,data,reviewed,pinned,created_at,updated_at,done_at'
+
+/** How many items "Now" shows at most. */
+export const NOW_LIMIT = 7
+/** "Due soon" means due within this many days. */
+export const NOW_WINDOW_DAYS = 7
+
+export function isDone(item: Pick<ItemRow, 'kind' | 'status'>): boolean {
+  return isDoneStatus(item.kind, item.status)
+}
+
+// ---------------------------------------------------------------------------
+// Dates. Due dates are calendar dates ("YYYY-MM-DD") in the user's own timezone.
+// ---------------------------------------------------------------------------
+
+/** Today's date (or `d`'s) in the local timezone, as YYYY-MM-DD. */
+export function localDate(d: Date = new Date()): DateOnly {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const dayNumber = (date: DateOnly) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
+
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+export function daysBetween(from: DateOnly, to: DateOnly): number {
+  return dayNumber(to) - dayNumber(from)
+}
+
+const asUtc = (date: DateOnly) => new Date(`${date}T00:00:00Z`)
+const weekdayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' })
+const dayMonthFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const dayMonthYearFmt = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+export type DueTone = 'today' | 'soon' | 'later' | 'past'
+
+/**
+ * A calm label for a due date: "Today", "Tomorrow", "Fri", "12 Dec". Past dates read
+ * "from Tue" rather than shouting "overdue".
+ */
+export function dueLabel(due: DateOnly, today: DateOnly): { text: string; tone: DueTone } {
+  const diff = daysBetween(today, due)
+  const sameYear = due.slice(0, 4) === today.slice(0, 4)
+  const date = asUtc(due)
+  const short = sameYear ? dayMonthFmt.format(date) : dayMonthYearFmt.format(date)
+  if (diff === 0) return { text: 'Today', tone: 'today' }
+  if (diff === 1) return { text: 'Tomorrow', tone: 'soon' }
+  if (diff > 1 && diff < 7) return { text: weekdayFmt.format(date), tone: 'soon' }
+  if (diff >= 7) return { text: short, tone: 'later' }
+  if (diff === -1) return { text: 'from yesterday', tone: 'past' }
+  if (diff > -7) return { text: `from ${weekdayFmt.format(date)}`, tone: 'past' }
+  return { text: `from ${short}`, tone: 'past' }
+}
+
+const timeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const longFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+
+/** "just now", "12 min ago", "Today 14:03", "Yesterday 09:12", "Tue 3 Dec, 14:03". */
+export function whenLabel(ts: Timestamp, now: Date = new Date()): string {
+  const then = new Date(ts)
+  const minutes = Math.round((now.getTime() - then.getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const days = daysBetween(localDate(then), localDate(now))
+  const time = timeFmt.format(then)
+  if (days === 0) return `Today ${time}`
+  if (days === 1) return `Yesterday ${time}`
+  return `${longFmt.format(then)}, ${time}`
+}
+
+/** "Tuesday 9 December" for the top of the Now view. */
+export function todayHeading(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
+}
+
+// ---------------------------------------------------------------------------
+// The "Now" view: pinned, due soon, or high priority. Open items only, a handful at
+// most, and nothing long overdue pushing today's things off the screen.
+// ---------------------------------------------------------------------------
+
+function nowGroup(item: ItemRow, today: DateOnly): number | null {
+  const daysToDue = item.due_on ? daysBetween(today, item.due_on) : null
+  if (item.pinned) return 0
+  if (daysToDue !== null && daysToDue >= -NOW_WINDOW_DAYS && daysToDue <= NOW_WINDOW_DAYS) return 1
+  if (item.priority === 'high') return 2
+  // Due long ago: still worth a gentle nudge, but after everything above.
+  if (daysToDue !== null && daysToDue < -NOW_WINDOW_DAYS) return 3
+  return null
+}
+
+/** Due today ranks first; yesterday ranks with tomorrow, and so on. */
+const dueScore = (item: ItemRow, today: DateOnly) =>
+  item.due_on ? Math.abs(daysBetween(today, item.due_on)) : Number.POSITIVE_INFINITY
+
+const priorityRank = { high: 0, normal: 1, low: 2 } as const
+
+export function nowItems(
+  items: readonly ItemRow[],
+  today: DateOnly,
+  limit = NOW_LIMIT,
+): { items: ItemRow[]; more: number } {
+  const ranked = items
+    .filter((item) => item.reviewed && !isDone(item))
+    .map((item) => ({ item, group: nowGroup(item, today) }))
+    .filter((entry): entry is { item: ItemRow; group: number } => entry.group !== null)
+    .sort(
+      (a, b) =>
+        a.group - b.group ||
+        dueScore(a.item, today) - dueScore(b.item, today) ||
+        priorityRank[a.item.priority] - priorityRank[b.item.priority] ||
+        b.item.created_at.localeCompare(a.item.created_at),
+    )
+  return { items: ranked.slice(0, limit).map((e) => e.item), more: Math.max(0, ranked.length - limit) }
+}
+
+// ---------------------------------------------------------------------------
+// Grouping for the Categories view.
+// ---------------------------------------------------------------------------
+
+export interface KindGroup {
+  kind: KindDefinition | null
+  id: string
+  label: string
+  items: ItemRow[]
+}
+
+/** Items grouped by kind, in registry order. Kinds the app doesn't know go last. */
+export function groupByKind(items: readonly ItemRow[]): KindGroup[] {
+  const groups = new Map<string, ItemRow[]>()
+  for (const item of items) {
+    const list = groups.get(item.kind) ?? []
+    list.push(item)
+    groups.set(item.kind, list)
+  }
+  const known: KindGroup[] = KINDS.filter((k) => groups.has(k.id)).map((k) => ({
+    kind: k,
+    id: k.id,
+    label: k.plural,
+    items: groups.get(k.id)!,
+  }))
+  const unknown: KindGroup[] = [...groups.keys()]
+    .filter((id) => !getKind(id))
+    .map((id) => ({ kind: null, id, label: id, items: groups.get(id)! }))
+  return [...known, ...unknown]
+}
+
+/** Sort order inside a category: pinned, then by due date, then newest. */
+export function compareItems(a: ItemRow, b: ItemRow): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+  if (a.due_on && b.due_on && a.due_on !== b.due_on) return a.due_on.localeCompare(b.due_on)
+  if (a.due_on && !b.due_on) return -1
+  if (!a.due_on && b.due_on) return 1
+  return b.created_at.localeCompare(a.created_at)
+}
+
+export const UNFILED = 'unfiled'
+
+/**
+ * Which category tab an item shows under. Items with no category, or in a category
+ * that is only suggested or was dismissed, show under "Unfiled".
+ */
+export function categoryKey(item: Pick<ItemRow, 'category_id'>, active: ReadonlySet<string>): string {
+  return item.category_id && active.has(item.category_id) ? item.category_id : UNFILED
+}
+
+export function activeCategories(categories: readonly CategoryRow[]): CategoryRow[] {
+  return categories
+    .filter((c) => c.status === 'active')
+    .sort(
+      (a, b) =>
+        (a.scope === b.scope ? 0 : a.scope === 'life' ? -1 : 1) ||
+        a.sort - b.sort ||
+        a.name.localeCompare(b.name),
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Changes to an item.
+// ---------------------------------------------------------------------------
+
+export type ItemPatch = Partial<
+  Pick<
+    ItemRow,
+    | 'title'
+    | 'body'
+    | 'category_id'
+    | 'kind'
+    | 'status'
+    | 'due_on'
+    | 'person'
+    | 'priority'
+    | 'reviewed'
+    | 'pinned'
+    | 'done_at'
+    | 'data'
+  >
+>
+
+/** Marks an item done (the kind's first finished status) or open again (its first status). */
+export function donePatch(item: ItemRow, done: boolean, now: Date = new Date()): ItemPatch {
+  const kind = getKind(item.kind)
+  if (!kind) return {}
+  if (done) return { status: kind.doneStatuses[0] ?? item.status, done_at: now.toISOString() }
+  return { status: kind.statuses[0], done_at: null }
+}
+
+/** Sets a status and keeps `done_at` in step with it. */
+export function statusPatch(item: ItemRow, status: string, now: Date = new Date()): ItemPatch {
+  const done = isDoneStatus(item.kind, status)
+  return { status, done_at: done ? (item.done_at ?? now.toISOString()) : null }
+}
+
+/** Changes the kind and moves the status onto one the new kind has. */
+export function kindPatch(item: ItemRow, kindId: string, now: Date = new Date()): ItemPatch {
+  const kind = getKind(kindId)
+  if (!kind) return {}
+  if (kind.statuses.includes(item.status)) {
+    return { kind: kindId, ...statusPatch({ ...item, kind: kindId }, item.status, now) }
+  }
+  const wasDone = isDone(item)
+  const status = wasDone ? (kind.doneStatuses[0] ?? kind.statuses[0]) : kind.statuses[0]
+  return { kind: kindId, ...statusPatch({ ...item, kind: kindId }, status, now) }
+}
+
+export interface ItemEventInsert {
+  item_id: string
+  item_title: string
+  field: string
+  old_value: unknown
+  new_value: unknown
+}
+
+/**
+ * The corrections the sorter learns from: a moved category or a changed kind.
+ * Category values are stored as `{ id, name }` so the sorter can read them without a
+ * lookup (and still makes sense after a category is renamed or deleted).
+ */
+export function correctionEvents(
+  item: ItemRow,
+  patch: ItemPatch,
+  categories: readonly CategoryRow[],
+): ItemEventInsert[] {
+  const events: ItemEventInsert[] = []
+  const title = patch.title ?? item.title
+  const category = (id: string | null) =>
+    id ? { id, name: categories.find((c) => c.id === id)?.name ?? null } : null
+  if (patch.category_id !== undefined && patch.category_id !== item.category_id) {
+    events.push({
+      item_id: item.id,
+      item_title: title,
+      field: 'category_id',
+      old_value: category(item.category_id),
+      new_value: category(patch.category_id),
+    })
+  }
+  if (patch.kind !== undefined && patch.kind !== item.kind) {
+    events.push({
+      item_id: item.id,
+      item_title: title,
+      field: 'kind',
+      old_value: item.kind,
+      new_value: patch.kind,
+    })
+  }
+  return events
+}
+
+// ---------------------------------------------------------------------------
+// Captures (brain dumps).
+// ---------------------------------------------------------------------------
+
+/** The sorter can claim a dump again once it has been "sorting" this long (it probably crashed). */
+export const STALE_SORT_MS = 10 * 60_000
+
+export interface CaptureState {
+  label: string
+  tone: 'busy' | 'waiting' | 'done' | 'failed'
+  canRetry: boolean
+}
+
+/**
+ * How a dump reads in the app. `inFlight` means this device is waiting on a
+ * `process-capture` call for it right now (the call takes 20–60 s).
+ */
+export function captureState(
+  capture: CaptureRow,
+  inFlight: boolean,
+  itemCount: number,
+  now: Date = new Date(),
+): CaptureState {
+  if (capture.status === 'done') {
+    const n = itemCount === 1 ? '1 item' : `${itemCount} items`
+    return { label: `Sorted · ${n}`, tone: 'done', canRetry: false }
+  }
+  if (inFlight) return { label: 'Sorting…', tone: 'busy', canRetry: false }
+  if (capture.status === 'failed') return { label: "Couldn't sort this one", tone: 'failed', canRetry: true }
+  if (capture.status === 'transcribing' || capture.status === 'sorting') {
+    if (now.getTime() - Date.parse(capture.updated_at) > STALE_SORT_MS) {
+      return { label: 'Taking longer than usual', tone: 'waiting', canRetry: true }
+    }
+    const label = capture.status === 'sorting' ? 'Sorting…' : 'Transcribing…'
+    return { label, tone: 'busy', canRetry: false }
+  }
+  return { label: 'Waiting to be sorted', tone: 'waiting', canRetry: true }
+}
+
+/** Newest first. */
+export function byNewest<T extends { created_at: Timestamp }>(a: T, b: T): number {
+  return b.created_at.localeCompare(a.created_at)
+}

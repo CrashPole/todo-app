@@ -1,0 +1,162 @@
+// Dumps still being sorted, and the "Just sorted" tray of items waiting for a quick
+// look: keep, rename, move to another category or kind, or delete.
+import type { CaptureRow, ItemRow } from '@kuteos/core'
+import { Check, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { byNewest, captureState } from '../lib/logic.ts'
+import { acceptItems, deleteItem, setCategoryStatus, sortCapture, updateItem, useAppState } from '../lib/store.ts'
+import { CategoryPicker, categoryById, KindPicker, ItemMeta } from './Item.tsx'
+
+/** The sorter filed this item under a category it is only suggesting: add it in one tap. */
+function SuggestedCategoryHint({ item }: { item: ItemRow }) {
+  const { categories } = useAppState()
+  const category = categoryById(categories, item.category_id)
+  if (category?.status !== 'suggested') return null
+  const what = category.scope === 'reading' ? 'reading category' : 'category'
+  return (
+    <p className="suggest-hint">
+      New {what} <strong>{category.name}</strong>
+      <button type="button" className="link" onClick={() => void setCategoryStatus(category.id, 'active')}>
+        Add it
+      </button>
+    </p>
+  )
+}
+
+export function CaptureStatus({ capture, itemCount }: { capture: CaptureRow; itemCount: number }) {
+  const { sorting } = useAppState()
+  const s = captureState(capture, Boolean(sorting[capture.id]), itemCount)
+  return (
+    <span className={`pill pill-${s.tone}`}>
+      {s.tone === 'busy' && <LoaderCircle size={13} className="spin" aria-hidden="true" />}
+      {s.label}
+    </span>
+  )
+}
+
+export function RetryButton({ capture }: { capture: CaptureRow }) {
+  const { sorting } = useAppState()
+  const s = captureState(capture, Boolean(sorting[capture.id]), 0)
+  if (!s.canRetry) return null
+  return (
+    <button type="button" className="ghost small" onClick={() => void sortCapture(capture.id)}>
+      <RotateCw size={14} />
+      {capture.status === 'failed' ? 'Try again' : 'Sort now'}
+    </button>
+  )
+}
+
+/** Why a sort failed. Often technical, so it stays folded away. */
+export function CaptureError({ capture }: { capture: CaptureRow }) {
+  if (capture.status !== 'failed' || !capture.error) return null
+  return (
+    <details className="capture-error">
+      <summary>Details</summary>
+      <p>{capture.error}</p>
+    </details>
+  )
+}
+
+/** Dumps that haven't finished sorting. */
+export function PendingCaptures() {
+  const { captures } = useAppState()
+  const pending = useMemo(
+    () => captures.filter((c) => c.status !== 'done').sort(byNewest).slice(0, 5),
+    [captures],
+  )
+  if (!pending.length) return null
+  return (
+    <section className="pending" aria-label="Dumps being sorted">
+      {pending.map((c) => (
+        <div key={c.id} className="pending-row">
+          <p className="pending-text">{c.raw_text ?? c.url ?? 'Voice dump'}</p>
+          <div className="pending-foot">
+            <CaptureStatus capture={c} itemCount={0} />
+            <RetryButton capture={c} />
+          </div>
+          <CaptureError capture={c} />
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function TrayItem({ item }: { item: ItemRow }) {
+  const [title, setTitle] = useState(item.title)
+  const [last, setLast] = useState(item.title)
+  if (item.title !== last) {
+    setLast(item.title)
+    setTitle(item.title)
+  }
+  const saveTitle = () => {
+    const next = title.trim()
+    if (!next) setTitle(item.title)
+    else if (next !== item.title) void updateItem(item.id, { title: next })
+  }
+  return (
+    <li className="tray-item">
+      <input
+        className="tray-title"
+        aria-label="Title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={saveTitle}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      {item.body && <p className="tray-body">{item.body}</p>}
+      <ItemMeta item={item} showKind={false} />
+      <SuggestedCategoryHint item={item} />
+      <div className="tray-actions">
+        <div className="chips">
+          <CategoryPicker item={item} />
+          <KindPicker item={item} />
+        </div>
+        <div className="tray-buttons">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`Delete "${item.title}"`}
+            onClick={() => void deleteItem(item.id)}
+          >
+            <Trash2 size={17} />
+          </button>
+          <button
+            type="button"
+            className="keep"
+            aria-label={`Keep "${item.title}"`}
+            onClick={() => void acceptItems([item.id])}
+          >
+            <Check size={16} strokeWidth={2.4} />
+            Keep
+          </button>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+export function Tray() {
+  const { items } = useAppState()
+  const unreviewed = useMemo(() => items.filter((i) => !i.reviewed).sort(byNewest), [items])
+  if (!unreviewed.length) return null
+  return (
+    <section className="tray" aria-labelledby="tray-heading">
+      <div className="section-head">
+        <h2 id="tray-heading">
+          Just sorted <span className="count">{unreviewed.length}</span>
+        </h2>
+        {unreviewed.length > 1 && (
+          <button type="button" className="ghost small" onClick={() => void acceptItems(unreviewed.map((i) => i.id))}>
+            <Check size={14} />
+            Keep all
+          </button>
+        )}
+      </div>
+      <ul className="tray-list">
+        {unreviewed.map((item) => (
+          <TrayItem key={item.id} item={item} />
+        ))}
+      </ul>
+    </section>
+  )
+}

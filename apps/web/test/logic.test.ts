@@ -1,0 +1,240 @@
+import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
+import { describe, expect, it } from 'vitest'
+import {
+  activeCategories,
+  captureState,
+  categoryKey,
+  correctionEvents,
+  daysBetween,
+  donePatch,
+  dueLabel,
+  groupByKind,
+  isDone,
+  kindPatch,
+  localDate,
+  nowItems,
+  statusPatch,
+  UNFILED,
+} from '../src/lib/logic.ts'
+
+const TODAY = '2026-12-09' // a Wednesday
+let n = 0
+
+function item(over: Partial<ItemRow> = {}): ItemRow {
+  n++
+  return {
+    id: `item-${n}`,
+    user_id: 'u',
+    capture_id: null,
+    kind: 'task',
+    title: `Item ${n}`,
+    body: null,
+    category_id: null,
+    status: 'open',
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: {},
+    reviewed: true,
+    pinned: false,
+    created_at: `2026-12-0${(n % 9) + 1}T10:00:00.000Z`,
+    updated_at: '2026-12-01T10:00:00.000Z',
+    done_at: null,
+    ...over,
+  }
+}
+
+function category(over: Partial<CategoryRow> = {}): CategoryRow {
+  n++
+  return {
+    id: `cat-${n}`,
+    user_id: 'u',
+    name: `Category ${n}`,
+    colour: null,
+    icon: null,
+    scope: 'life',
+    status: 'active',
+    sort: 0,
+    created_at: '2026-12-01T10:00:00.000Z',
+    updated_at: '2026-12-01T10:00:00.000Z',
+    ...over,
+  }
+}
+
+describe('dates', () => {
+  it('counts days between calendar dates', () => {
+    expect(daysBetween(TODAY, '2026-12-10')).toBe(1)
+    expect(daysBetween(TODAY, '2026-12-02')).toBe(-7)
+    expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1)
+  })
+
+  it('formats local dates', () => {
+    expect(localDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
+  })
+
+  it('labels due dates calmly', () => {
+    expect(dueLabel(TODAY, TODAY)).toEqual({ text: 'Today', tone: 'today' })
+    expect(dueLabel('2026-12-10', TODAY)).toEqual({ text: 'Tomorrow', tone: 'soon' })
+    expect(dueLabel('2026-12-11', TODAY)).toEqual({ text: 'Fri', tone: 'soon' })
+    expect(dueLabel('2026-12-20', TODAY)).toEqual({ text: '20 Dec', tone: 'later' })
+    expect(dueLabel('2027-01-20', TODAY)).toEqual({ text: '20 Jan 2027', tone: 'later' })
+    expect(dueLabel('2026-12-08', TODAY)).toEqual({ text: 'from yesterday', tone: 'past' })
+    expect(dueLabel('2026-12-07', TODAY)).toEqual({ text: 'from Mon', tone: 'past' })
+    expect(dueLabel('2026-11-20', TODAY)).toEqual({ text: 'from 20 Nov', tone: 'past' })
+  })
+})
+
+describe('Now view', () => {
+  it('shows pinned, due-soon and high-priority open items only', () => {
+    const pinned = item({ pinned: true })
+    const dueSoon = item({ due_on: '2026-12-12' })
+    const high = item({ priority: 'high' })
+    const plain = item()
+    const dueLater = item({ due_on: '2026-12-30' })
+    const doneTask = item({ due_on: TODAY, status: 'done' })
+    const archivedNote = item({ kind: 'note', status: 'archived', pinned: true })
+    const unreviewed = item({ due_on: TODAY, reviewed: false })
+    const { items, more } = nowItems(
+      [plain, dueLater, doneTask, archivedNote, unreviewed, high, dueSoon, pinned],
+      TODAY,
+    )
+    expect(items.map((i) => i.id)).toEqual([pinned.id, dueSoon.id, high.id])
+    expect(more).toBe(0)
+  })
+
+  it('puts today first, then nearby days either side, and long-overdue items last', () => {
+    const longAgo = item({ due_on: '2026-11-01' })
+    const yesterday = item({ due_on: '2026-12-08' })
+    const today = item({ due_on: TODAY })
+    const inThreeDays = item({ due_on: '2026-12-12' })
+    const high = item({ priority: 'high' })
+    const { items } = nowItems([longAgo, inThreeDays, high, yesterday, today], TODAY)
+    expect(items.map((i) => i.id)).toEqual([today.id, yesterday.id, inThreeDays.id, high.id, longAgo.id])
+  })
+
+  it('shows about seven and counts the rest', () => {
+    const many = Array.from({ length: 10 }, () => item({ priority: 'high' }))
+    const { items, more } = nowItems(many, TODAY)
+    expect(items).toHaveLength(7)
+    expect(more).toBe(3)
+  })
+})
+
+describe('done', () => {
+  it("uses the kind's first finished status and sets done_at", () => {
+    const now = new Date('2026-12-09T12:00:00Z')
+    expect(donePatch(item(), true, now)).toEqual({ status: 'done', done_at: now.toISOString() })
+    expect(donePatch(item({ kind: 'job', status: 'interview' }), true, now)).toMatchObject({ status: 'closed' })
+    expect(donePatch(item({ kind: 'article', status: 'unread' }), true, now)).toMatchObject({ status: 'read' })
+    expect(donePatch(item({ kind: 'note' }), true, now)).toMatchObject({ status: 'archived' })
+  })
+
+  it('reopens to the first status and clears done_at', () => {
+    expect(donePatch(item({ kind: 'idea', status: 'done' }), false)).toEqual({ status: 'new', done_at: null })
+  })
+
+  it('keeps done_at in step with a chosen status', () => {
+    const now = new Date('2026-12-09T12:00:00Z')
+    expect(statusPatch(item(), 'dropped', now)).toEqual({ status: 'dropped', done_at: now.toISOString() })
+    expect(statusPatch(item({ status: 'done', done_at: 'x' }), 'open', now)).toEqual({ status: 'open', done_at: null })
+    expect(isDone(item({ kind: 'job', status: 'applied' }))).toBe(false)
+  })
+})
+
+describe('changing kind', () => {
+  it('moves the status onto one the new kind has', () => {
+    expect(kindPatch(item({ status: 'open' }), 'idea')).toEqual({ kind: 'idea', status: 'new', done_at: null })
+    expect(kindPatch(item({ status: 'open' }), 'note')).toEqual({ kind: 'note', status: 'open', done_at: null })
+    const done = item({ status: 'done', done_at: '2026-12-01T00:00:00.000Z' })
+    expect(kindPatch(done, 'job')).toEqual({ kind: 'job', status: 'closed', done_at: done.done_at })
+  })
+})
+
+describe('corrections for the sorter', () => {
+  it('logs category and kind changes with readable values', () => {
+    const work = category({ name: 'Work' })
+    const errands = category({ name: 'Personal errands' })
+    const it1 = item({ title: 'Call the bank', category_id: work.id })
+    const events = correctionEvents(it1, { category_id: errands.id, kind: 'note' }, [work, errands])
+    expect(events).toEqual([
+      {
+        item_id: it1.id,
+        item_title: 'Call the bank',
+        field: 'category_id',
+        old_value: { id: work.id, name: 'Work' },
+        new_value: { id: errands.id, name: 'Personal errands' },
+      },
+      { item_id: it1.id, item_title: 'Call the bank', field: 'kind', old_value: 'task', new_value: 'note' },
+    ])
+  })
+
+  it('logs nothing for other edits or unchanged values', () => {
+    const it1 = item({ category_id: 'a' })
+    expect(correctionEvents(it1, { title: 'New', category_id: 'a', kind: 'task' }, [])).toEqual([])
+  })
+})
+
+describe('grouping', () => {
+  it('groups by kind in registry order', () => {
+    const groups = groupByKind([item({ kind: 'idea' }), item({ kind: 'task' }), item({ kind: 'mystery' })])
+    expect(groups.map((g) => g.label)).toEqual(['Tasks', 'Ideas', 'mystery'])
+  })
+
+  it('files items outside active categories under Unfiled', () => {
+    const active = new Set(['a'])
+    expect(categoryKey({ category_id: 'a' }, active)).toBe('a')
+    expect(categoryKey({ category_id: 'suggested' }, active)).toBe(UNFILED)
+    expect(categoryKey({ category_id: null }, active)).toBe(UNFILED)
+  })
+
+  it('lists active life categories before reading ones', () => {
+    const cats = activeCategories([
+      category({ name: 'Essays', scope: 'reading', sort: 0 }),
+      category({ name: 'Work', sort: 1 }),
+      category({ name: 'Hidden', status: 'archived' }),
+      category({ name: 'Academia', sort: 0 }),
+    ])
+    expect(cats.map((c) => c.name)).toEqual(['Academia', 'Work', 'Essays'])
+  })
+})
+
+describe('dump status', () => {
+  const capture = (status: CaptureRow['status'], updated_at = '2026-12-09T12:00:00.000Z'): CaptureRow => ({
+    id: 'c',
+    user_id: 'u',
+    client_id: null,
+    source: 'text',
+    raw_text: 'x',
+    url: null,
+    audio_path: null,
+    transcript: null,
+    summary: null,
+    status,
+    error: null,
+    created_at: '',
+    updated_at,
+    processed_at: null,
+  })
+  const now = new Date('2026-12-09T12:01:00.000Z')
+
+  it('shows waiting with a retry when the sorter could not be reached', () => {
+    expect(captureState(capture('queued'), false, 0, now)).toEqual({
+      label: 'Waiting to be sorted',
+      tone: 'waiting',
+      canRetry: true,
+    })
+    expect(captureState(capture('done'), false, 3, now).label).toBe('Sorted · 3 items')
+    expect(captureState(capture('failed'), false, 0, now).canRetry).toBe(true)
+  })
+
+  it('shows Sorting… for the whole call, even over an earlier failure', () => {
+    expect(captureState(capture('queued'), true, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+    expect(captureState(capture('failed'), true, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+    expect(captureState(capture('sorting'), false, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+  })
+
+  it('offers a retry when a sort has been stuck for over ten minutes', () => {
+    const stuck = capture('sorting', '2026-12-09T11:45:00.000Z')
+    expect(captureState(stuck, false, 0, now)).toMatchObject({ tone: 'waiting', canRetry: true })
+  })
+})

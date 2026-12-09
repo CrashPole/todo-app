@@ -1,0 +1,311 @@
+// An item as a row (check circle, title, quiet details) that opens into an editor, plus
+// the small pickers used by both the row editor and the "Just sorted" tray.
+import { getKind, KINDS } from '@kuteos/core'
+import type { CategoryRow, ItemRow, Priority } from '@kuteos/core'
+import { Check, Pin, PinOff, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { dueLabel, isDone, kindPatch, localDate, statusPatch } from '../lib/logic.ts'
+import { deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
+import { NamedIcon } from './icons.tsx'
+
+const NO_CATEGORY = ''
+
+export function categoryById(categories: readonly CategoryRow[], id: string | null) {
+  return id ? categories.find((c) => c.id === id) : undefined
+}
+
+/** A chip that opens the platform's own picker (a wheel on iPhone). */
+function ChipSelect({
+  label,
+  value,
+  onChange,
+  children,
+  display,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+  display: ReactNode
+}) {
+  return (
+    <label className="chip chip-select">
+      {display}
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {children}
+      </select>
+    </label>
+  )
+}
+
+export function CategoryPicker({ item }: { item: ItemRow }) {
+  const { categories } = useAppState()
+  const current = categoryById(categories, item.category_id)
+  const options = categories.filter((c) => c.status === 'active' || c.id === item.category_id)
+  const life = options.filter((c) => c.scope === 'life')
+  const reading = options.filter((c) => c.scope === 'reading')
+  const option = (c: CategoryRow) => (
+    <option key={c.id} value={c.id}>
+      {c.name}
+      {c.status === 'suggested' ? ' (suggested)' : ''}
+    </option>
+  )
+  return (
+    <ChipSelect
+      label="Category"
+      value={item.category_id ?? NO_CATEGORY}
+      onChange={(id) => void updateItem(item.id, { category_id: id || null })}
+      display={
+        <>
+          <span className="dot" style={{ background: current?.colour ?? 'var(--faint)' }} />
+          {current?.name ?? 'No category'}
+        </>
+      }
+    >
+      <option value={NO_CATEGORY}>No category</option>
+      {reading.length ? (
+        <>
+          <optgroup label="Life">{life.map(option)}</optgroup>
+          <optgroup label="Reading">{reading.map(option)}</optgroup>
+        </>
+      ) : (
+        life.map(option)
+      )}
+    </ChipSelect>
+  )
+}
+
+export function KindPicker({ item }: { item: ItemRow }) {
+  const kind = getKind(item.kind)
+  return (
+    <ChipSelect
+      label="Kind"
+      value={item.kind}
+      onChange={(id) => void updateItem(item.id, kindPatch(item, id))}
+      display={
+        <>
+          <NamedIcon name={kind?.icon} size={14} />
+          {kind?.label ?? item.kind}
+        </>
+      }
+    >
+      {!kind && <option value={item.kind}>{item.kind}</option>}
+      {KINDS.map((k) => (
+        <option key={k.id} value={k.id}>
+          {k.label}
+        </option>
+      ))}
+    </ChipSelect>
+  )
+}
+
+/** Due date, person, priority: the quiet line under a title. */
+export function ItemMeta({ item, showCategory, showKind = true }: { item: ItemRow; showCategory?: boolean; showKind?: boolean }) {
+  const { categories } = useAppState()
+  const kind = getKind(item.kind)
+  const category = categoryById(categories, item.category_id)
+  const today = localDate()
+  const due = item.due_on ? dueLabel(item.due_on, today) : null
+  const parts: ReactNode[] = []
+  if (showKind) {
+    parts.push(
+      <span key="kind" className="meta-kind">
+        <NamedIcon name={kind?.icon} size={13} />
+        {kind?.label ?? item.kind}
+      </span>,
+    )
+  }
+  if (showCategory && category) {
+    parts.push(
+      <span key="cat">
+        <span className="dot" style={{ background: category.colour ?? 'var(--faint)' }} />
+        {category.name}
+      </span>,
+    )
+  }
+  if (due) parts.push(<span key="due" className={`due due-${due.tone}`}>{due.text}</span>)
+  if (item.person) parts.push(<span key="person">{item.person}</span>)
+  if (item.priority === 'high') parts.push(<span key="prio" className="high">High</span>)
+  if (item.pinned) {
+    parts.push(
+      <span key="pin" className="pinned" aria-label="Pinned">
+        <Pin size={12} />
+      </span>,
+    )
+  }
+  if (!parts.length) return null
+  return <div className="meta">{parts}</div>
+}
+
+export function DoneButton({ item }: { item: ItemRow }) {
+  const done = isDone(item)
+  const kind = getKind(item.kind)
+  const doneWord = kind?.doneStatuses[0] ?? 'done'
+  return (
+    <button
+      type="button"
+      className={done ? 'check checked' : 'check'}
+      aria-label={done ? `Reopen "${item.title}"` : `Mark "${item.title}" ${doneWord}`}
+      aria-pressed={done}
+      onClick={() => void setDone(item, !done)}
+    >
+      {done && <Check size={14} strokeWidth={2.6} />}
+    </button>
+  )
+}
+
+export function ItemRowView({ item, showCategory = true }: { item: ItemRow; showCategory?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li className={isDone(item) ? 'item done' : 'item'}>
+      <div className="item-line">
+        <DoneButton item={item} />
+        <button type="button" className="item-main" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <span className="item-title">{item.title}</span>
+          <ItemMeta item={item} showCategory={showCategory} />
+        </button>
+      </div>
+      {open && <ItemEditor item={item} onClose={() => setOpen(false)} />}
+    </li>
+  )
+}
+
+/** Saves a text field when it loses focus (or on Enter for single-line fields). */
+function TextField({
+  label,
+  value,
+  onSave,
+  multiline,
+  placeholder,
+}: {
+  label: string
+  value: string
+  onSave: (value: string) => void
+  multiline?: boolean
+  placeholder?: string
+}) {
+  const [draft, setDraft] = useState(value)
+  const [last, setLast] = useState(value)
+  // Take in edits from another device unless the user is mid-edit here.
+  if (value !== last) {
+    setLast(value)
+    setDraft(value)
+  }
+  const commit = () => {
+    if (draft.trim() !== value.trim()) onSave(draft.trim())
+  }
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea
+          value={draft}
+          rows={3}
+          placeholder={placeholder}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+        />
+      ) : (
+        <input
+          value={draft}
+          placeholder={placeholder}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+      )}
+    </label>
+  )
+}
+
+function DataDetails({ data }: { data: Record<string, unknown> }) {
+  const entries = Object.entries(data ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== '')
+  if (!entries.length) return null
+  return (
+    <dl className="details">
+      {entries.map(([key, value]) => (
+        <div key={key}>
+          <dt>{key.replace(/_/g, ' ')}</dt>
+          <dd>
+            {key === 'url' && typeof value === 'string' && /^https?:\/\//.test(value) ? (
+              <a href={value} target="_blank" rel="noreferrer noopener">
+                {value}
+              </a>
+            ) : (
+              String(value)
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+export function ItemEditor({ item, onClose }: { item: ItemRow; onClose: () => void }) {
+  const kind = getKind(item.kind)
+  const save = (patch: Parameters<typeof updateItem>[1]) => void updateItem(item.id, patch)
+  return (
+    <div className="editor">
+      <TextField
+        label="Title"
+        value={item.title}
+        onSave={(title) => title && save({ title })}
+      />
+      <TextField
+        label="Notes"
+        value={item.body ?? ''}
+        multiline
+        placeholder="Anything else worth keeping"
+        onSave={(body) => save({ body: body || null })}
+      />
+      <div className="chips">
+        <CategoryPicker item={item} />
+        <KindPicker item={item} />
+      </div>
+      <div className="editor-grid">
+        <label className="field">
+          <span>Status</span>
+          <select value={item.status} onChange={(e) => save(statusPatch(item, e.target.value))}>
+            {!kind?.statuses.includes(item.status) && <option value={item.status}>{item.status}</option>}
+            {kind?.statuses.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Due</span>
+          <input
+            type="date"
+            value={item.due_on ?? ''}
+            onChange={(e) => save({ due_on: e.target.value || null })}
+          />
+        </label>
+        <label className="field">
+          <span>Priority</span>
+          <select value={item.priority} onChange={(e) => save({ priority: e.target.value as Priority })}>
+            <option value="low">Low</option>
+            <option value="normal">Normal</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <TextField label="Person" value={item.person ?? ''} onSave={(person) => save({ person: person || null })} />
+      </div>
+      <DataDetails data={item.data} />
+      <div className="editor-actions">
+        <button type="button" className="ghost" onClick={() => save({ pinned: !item.pinned })}>
+          {item.pinned ? <PinOff size={16} /> : <Pin size={16} />}
+          {item.pinned ? 'Unpin' : 'Pin to Now'}
+        </button>
+        <button type="button" className="ghost danger" onClick={() => void deleteItem(item.id)}>
+          <Trash2 size={16} />
+          Delete
+        </button>
+        <button type="button" className="ghost push" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  )
+}
