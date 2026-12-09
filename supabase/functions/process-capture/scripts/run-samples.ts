@@ -1,28 +1,37 @@
-// Runs the sorter on samples/*.txt against the real Claude API and prints what it would
-// save, for review. Nothing is written to the database.
+// Runs the sorter on samples/*.txt against the real Gemini or Claude API and prints what
+// it would save, for review. Nothing is written to the database.
 //
-// Costs real money: roughly 5-10 cents per dump with Claude Opus 5.5.
+//   GEMINI_API_KEY=... npm run sorter:samples                     # Gemini (default when key set)
+//   npm run sorter:samples -- --provider gemini 07 09 --yes       # some samples, no question
+//   npm run sorter:samples -- --provider claude --out /tmp/claude # compare against Claude
 //
-//   ANTHROPIC_API_KEY=... npm run sorter:samples                 # all samples (asks first)
-//   npm run sorter:samples -- 07 09 --yes                         # some samples, no question
-//   npm run sorter:samples -- --effort high --out /tmp/sorted     # compare effort, save JSON
-//
-// Options: --yes, --effort low|medium|high|xhigh|max, --parallel N (default 3),
-// --out DIR (writes one JSON file per sample), --today YYYY-MM-DD (default 2026-12-09).
+// Options: --provider gemini|claude, --model ID, --effort low|medium|high|xhigh|max,
+// --parallel N (default 3), --out DIR (writes one JSON file per sample),
+// --today YYYY-MM-DD (default 2026-12-09), --yes.
 
 import { CONTRACT } from '../contract.ts'
+import type { SortFn, SortResult } from '../pipeline.ts'
 import { planSave, type SavePlan } from '../plan.ts'
-import type { SortResult } from '../pipeline.ts'
 import { buildSystemPrompt, buildUserMessage } from '../prompt.ts'
-import { createClaudeSorter, DEFAULT_EFFORT, parseEffort, SORTER_MODEL } from '../sorter.ts'
+import {
+  createSorter,
+  DEFAULT_EFFORT,
+  parseEffort,
+  parseProvider,
+  resolveSorterConfig,
+  type SorterProvider,
+} from '../sorter.ts'
 import type { CategoryRow, ContextItem } from '../types.ts'
 import { loadSamples, type Sample, SAMPLE_NOW, sampleContext } from './sample-context.ts'
 
-// Claude Opus 5.5, dollars per million tokens.
-const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }
+// Dollars per million tokens (standard rates).
+const CLAUDE_PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }
+const GEMINI_PRICE = { input: 1.5, output: 7.5, cacheRead: 0.15 }
 
 interface Options {
   yes: boolean
+  provider?: SorterProvider
+  model?: string
   effort?: ReturnType<typeof parseEffort>
   parallel: number
   out?: string
@@ -40,6 +49,11 @@ function parseArgs(args: string[]): Options {
       return next
     }
     if (arg === '--yes' || arg === '-y') options.yes = true
+    else if (arg === '--provider') {
+      const raw = value()
+      options.provider = parseProvider(raw)
+      if (!options.provider) throw new Error(`Unknown provider "${raw}" (use "gemini" or "claude")`)
+    } else if (arg === '--model') options.model = value()
     else if (arg === '--effort') {
       const raw = value()
       options.effort = parseEffort(raw)
@@ -57,25 +71,28 @@ async function main() {
   const options = parseArgs(Deno.args)
   const samples = await loadSamples(options.names)
   if (samples.length === 0) throw new Error('No samples matched.')
-  const effort = options.effort ?? DEFAULT_EFFORT
+
+  const config = resolveSorterConfig((name) => Deno.env.get(name), {
+    provider: options.provider,
+    model: options.model,
+    effort: options.effort ?? DEFAULT_EFFORT,
+    deadlineMs: 600_000,
+    // For Claude, the SDK can also read credentials from `ant auth login`.
+    allowMissingClaudeKey: true,
+  })
+  const providerName = config.provider === 'gemini' ? 'Gemini' : 'Claude'
+  const perDump = config.provider === 'gemini' ? [0.005, 0.02] : [0.05, 0.1]
 
   console.log(
-    `${samples.length} dump(s) to sort with ${SORTER_MODEL} at effort "${effort}", ` +
-      `about $${(samples.length * 0.05).toFixed(2)}-$${(samples.length * 0.1).toFixed(2)}.`,
+    `${samples.length} dump(s) to sort with ${providerName} (${config.model}) at effort "${config.effort}", ` +
+      `about $${(samples.length * perDump[0]).toFixed(2)}-$${(samples.length * perDump[1]).toFixed(2)}.`,
   )
-  if (!options.yes && !confirm('Call the Claude API now?')) {
+  if (!options.yes && !confirm(`Call the ${providerName} API now?`)) {
     console.log('Nothing sent.')
     return
   }
 
-  // Uses ANTHROPIC_API_KEY when set; otherwise the SDK looks for other credentials
-  // (for example a profile from `ant auth login`).
-  const sort = createClaudeSorter({
-    contract: CONTRACT,
-    apiKey: Deno.env.get('ANTHROPIC_API_KEY'),
-    effort,
-    deadlineMs: 600_000,
-  })
+  const sort = createSorter({ ...config, contract: CONTRACT })
   const system = buildSystemPrompt(CONTRACT)
   if (options.out) await Deno.mkdir(options.out, { recursive: true })
 
@@ -83,7 +100,7 @@ async function main() {
   const queue = [...samples]
   const worker = async () => {
     for (let sample = queue.shift(); sample; sample = queue.shift()) {
-      total += await runOne(sample, system, sort, options)
+      total += await runOne(sample, system, sort, config.provider, options)
     }
   }
   await Promise.all(Array.from({ length: Math.min(options.parallel, samples.length) }, worker))
@@ -93,7 +110,8 @@ async function main() {
 async function runOne(
   sample: Sample,
   system: string,
-  sort: ReturnType<typeof createClaudeSorter>,
+  sort: SortFn,
+  provider: SorterProvider,
   options: Options,
 ): Promise<number> {
   const ctx = sampleContext(sample.text, options.now)
@@ -120,27 +138,51 @@ async function runOne(
     },
     CONTRACT,
   )
-  const cost = estimateCost(result.usage)
-  console.log(report(sample, result, plan, ctx.categories, ctx.existingItems, seconds, cost))
+  const cost = estimateCost(provider, result.usage)
+  console.log(report(sample, result, plan, ctx.categories, ctx.existingItems, provider, seconds, cost))
 
   if (options.out) {
     const file = `${options.out}/${sample.name.replace(/\.txt$/, '')}.json`
     await Deno.writeTextFile(
       file,
-      JSON.stringify({ sample: sample.name, model: result.model, seconds, usage: result.usage, output: result.output, plan }, null, 2),
+      JSON.stringify(
+        { sample: sample.name, provider, model: result.model, seconds, usage: result.usage, output: result.output, plan },
+        null,
+        2,
+      ),
     )
   }
   return cost
 }
 
-function estimateCost(usage: Record<string, unknown>): number {
+function estimateCost(provider: SorterProvider, usage: Record<string, unknown>): number {
   const n = (key: string) => (typeof usage[key] === 'number' ? (usage[key] as number) : 0)
+  if (provider === 'gemini') {
+    const cached = n('cachedContentTokenCount')
+    const uncached = Math.max(0, n('promptTokenCount') - cached)
+    const output = n('candidatesTokenCount') + n('thoughtsTokenCount')
+    return (uncached * GEMINI_PRICE.input + cached * GEMINI_PRICE.cacheRead + output * GEMINI_PRICE.output) / 1_000_000
+  }
   return (
-    (n('input_tokens') * PRICE.input +
-      n('cache_creation_input_tokens') * PRICE.cacheWrite +
-      n('cache_read_input_tokens') * PRICE.cacheRead +
-      n('output_tokens') * PRICE.output) /
+    (n('input_tokens') * CLAUDE_PRICE.input +
+      n('cache_creation_input_tokens') * CLAUDE_PRICE.cacheWrite +
+      n('cache_read_input_tokens') * CLAUDE_PRICE.cacheRead +
+      n('output_tokens') * CLAUDE_PRICE.output) /
     1_000_000
+  )
+}
+
+function usageLine(provider: SorterProvider, usage: Record<string, unknown>): string {
+  const u = usage as Record<string, number | undefined>
+  if (provider === 'gemini') {
+    return (
+      `in ${u.promptTokenCount ?? 0} (cached ${u.cachedContentTokenCount ?? 0})` +
+      ` · out ${u.candidatesTokenCount ?? 0} (thoughts ${u.thoughtsTokenCount ?? 0})`
+    )
+  }
+  return (
+    `in ${u.input_tokens ?? 0} (cache read ${u.cache_read_input_tokens ?? 0}, write ${u.cache_creation_input_tokens ?? 0})` +
+    ` · out ${u.output_tokens ?? 0}`
   )
 }
 
@@ -150,15 +192,13 @@ function report(
   plan: SavePlan,
   categories: CategoryRow[],
   existing: ContextItem[],
+  provider: SorterProvider,
   seconds: number,
   cost: number,
 ): string {
-  const u = result.usage as Record<string, number | undefined>
   const lines: string[] = [
     '',
-    `━━ ${sample.name} ━━ ${result.model} · ${seconds.toFixed(1)}s · in ${u.input_tokens ?? 0}` +
-      ` (cache read ${u.cache_read_input_tokens ?? 0}, write ${u.cache_creation_input_tokens ?? 0})` +
-      ` · out ${u.output_tokens ?? 0} · ≈ $${cost.toFixed(3)}`,
+    `━━ ${sample.name} ━━ ${result.model} · ${seconds.toFixed(1)}s · ${usageLine(provider, result.usage)} · ≈ $${cost.toFixed(3)}`,
     result.output.summary,
   ]
 

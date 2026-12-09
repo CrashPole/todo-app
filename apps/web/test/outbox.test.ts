@@ -122,6 +122,13 @@ describe('outbox helpers', () => {
     })
   })
 
+  it('summarises a link entry, falling back to its url when text is blank', () => {
+    expect(summarize(entry({ source: 'link', text: '', url: 'https://example.com/post' }))).toMatchObject({
+      source: 'link',
+      preview: 'https://example.com/post',
+    })
+  })
+
   it('labels the waiting count and reads error messages', () => {
     expect(waitingLabel(1)).toBe('1 dump waiting to upload')
     expect(waitingLabel(3)).toBe('3 dumps waiting to upload')

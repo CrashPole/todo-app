@@ -1,4 +1,5 @@
 import { doneStatuses } from './contract.ts'
+import type { LinkPreview } from '../_shared/link-reader/types.ts'
 import { ProcessError, toProcessError } from './errors.ts'
 import { type SavePlan, planSave } from './plan.ts'
 import { buildSystemPrompt, buildUserMessage, type DumpInput } from './prompt.ts'
@@ -18,7 +19,7 @@ import type {
 
 /**
  * One run of `process-capture`: claim the capture, gather context, ask the sorter, save the
- * result. Database access and the Claude call are passed in, so this runs in tests with fakes.
+ * result. Database access and the sorter call are passed in, so this runs in tests with fakes.
  */
 
 /** Database access for one signed-in user. Every call runs under that user's RLS. */
@@ -74,6 +75,8 @@ export interface Deps {
   sort: SortFn
   contract: SorterContract
   transcribe?: TranscribeFn
+  /** Reads the page behind a link dump. Without it, the sorter sees only the link. */
+  readLink?: (url: string) => Promise<LinkPreview>
   timeZone?: string
   newId?: () => string
   now?: () => Date
@@ -121,10 +124,11 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
   try {
     const dump = await dumpInput(claimed, deps.transcribe)
     const categories = await ensureCategories(store, contract)
-    const [corrections, recent, related] = await Promise.all([
+    const [corrections, recent, related, page] = await Promise.all([
       store.recentCorrections(CONTEXT_LIMITS.corrections),
       store.recentOpenItems(CONTEXT_LIMITS.recentItems, doneStatuses(contract), captureId),
       store.relatedItems([dump.url, dump.text].filter(Boolean).join('\n'), CONTEXT_LIMITS.relatedItems),
+      readPage(dump.url, deps.readLink),
     ])
     const existingItems = mergeItems(related, recent)
 
@@ -137,10 +141,12 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
         corrections,
         existingItems,
         dump,
+        page,
       },
       contract,
     )
     const result = await deps.sort({ system, user })
+    if (page) log('read link', { capture_id: captureId, status: page.status })
     log('sorted', { capture_id: captureId, model: result.model, usage: result.usage })
 
     const plan = planSave(
@@ -205,6 +211,12 @@ export async function dumpInput(capture: CaptureRow, transcribe?: TranscribeFn):
   }
   if (!text.trim() && !capture.url) throw new ProcessError('This dump is empty.', 422, 'bad_request')
   return { source: capture.source, text, url: capture.url }
+}
+
+/** A page that can't be read never stops the dump from being sorted. */
+async function readPage(url: string | null, readLink: Deps['readLink']): Promise<LinkPreview | null> {
+  if (!url || !readLink) return null
+  return await readLink(url).catch(() => null)
 }
 
 /** The user's categories, creating the default set the first time anyone dumps. */

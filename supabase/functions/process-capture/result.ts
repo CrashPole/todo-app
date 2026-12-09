@@ -11,11 +11,11 @@ import type {
 } from './types.ts'
 
 /**
- * Turns Claude's reply into a checked SorterOutput. Claude answers in the contract's flat
- * wire format ("" for none, data fields keyed `<kind>_<field>`); this converts it the same
- * way fromWire() in packages/core does. Structured outputs already guarantee the shape, so
- * the rest guards against refusals, truncation and small slips (a blank title, an
- * impossible date), with messages the user can read.
+ * Turns the sorter's reply into a checked SorterOutput. Both Gemini and Claude answer in
+ * the contract's flat wire format ("" for none, data fields keyed `<kind>_<field>`); this
+ * converts it the same way fromWire() in packages/core does. Structured outputs already
+ * guarantee the shape, so the rest guards against refusals, truncation and small slips (a
+ * blank title, an impossible date), with messages the user can read.
  */
 
 /** The parts of a Messages API response this needs (keeps this file free of the SDK). */

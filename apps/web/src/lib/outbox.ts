@@ -10,9 +10,11 @@ import type { CaptureRow } from '@kuteos/core'
 export interface OutboxEntry {
   client_id: string
   user_id: string
-  source: 'text' | 'voice'
+  source: 'text' | 'voice' | 'link'
   /** The typed text, or the transcript of a voice dump ('' if there is none). */
   text: string
+  /** The link of a link dump; `text` is then everything that was typed, link included. */
+  url?: string | null
   audio?: Blob | null
   audio_mime?: string | null
   created_at: string
@@ -36,7 +38,7 @@ export function summarize(entry: OutboxEntry): OutboxSummary {
   return {
     client_id: entry.client_id,
     source: entry.source,
-    preview: entry.text.trim().slice(0, 200),
+    preview: (entry.text.trim() || entry.url || '').slice(0, 200),
     created_at: entry.created_at,
     attempts: entry.attempts,
     last_error: entry.last_error ?? null,

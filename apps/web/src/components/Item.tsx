@@ -40,8 +40,9 @@ function ChipSelect({
 
 export function CategoryPicker({ item }: { item: ItemRow }) {
   const { categories } = useAppState()
-  const current = categoryById(categories, item.category_id)
-  const options = categories.filter((c) => c.status === 'active' || c.id === item.category_id)
+  const rawCurrent = categoryById(categories, item.category_id)
+  const current = rawCurrent && rawCurrent.status !== 'archived' ? rawCurrent : undefined
+  const options = categories.filter((c) => c.status === 'active' || (c.status === 'suggested' && c.id === item.category_id))
   const life = options.filter((c) => c.scope === 'life')
   const reading = options.filter((c) => c.scope === 'reading')
   const option = (c: CategoryRow) => (
@@ -53,7 +54,7 @@ export function CategoryPicker({ item }: { item: ItemRow }) {
   return (
     <ChipSelect
       label="Category"
-      value={item.category_id ?? NO_CATEGORY}
+      value={current?.id ?? NO_CATEGORY}
       onChange={(id) => void updateItem(item.id, { category_id: id || null })}
       display={
         <>
@@ -115,7 +116,7 @@ export function ItemMeta({ item, showCategory, showKind = true }: { item: ItemRo
       </span>,
     )
   }
-  if (showCategory && category) {
+  if (showCategory && category && category.status !== 'archived') {
     parts.push(
       <span key="cat">
         <span className="dot" style={{ background: category.colour ?? 'var(--faint)' }} />

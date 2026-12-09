@@ -1,16 +1,20 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { ProcessError } from './errors.ts'
+import { createGeminiSorter, DEFAULT_GEMINI_MODEL } from './gemini.ts'
 import type { SortFn } from './pipeline.ts'
 import { readSorterMessage } from './result.ts'
 import type { Effort, SorterContract } from './types.ts'
 
-/** The model that sorts dumps. */
-export const SORTER_MODEL = 'claude-opus-5-5'
+export { createGeminiSorter, DEFAULT_GEMINI_MODEL }
+
+export type SorterProvider = 'gemini' | 'claude'
+
+/** Default Claude model when SORTER_PROVIDER=claude (or when GEMINI_API_KEY is unset). */
+export const DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5'
 
 /**
- * Effort is set explicitly (Opus 5.5 defaults to "medium"). Sorting a dump is extraction with
- * some judgement; "medium" keeps a long ramble well inside the Edge Function time limit.
- * Override with the SORTER_EFFORT secret to compare.
+ * Effort is set explicitly. Sorting a dump is extraction with some judgement; "medium"
+ * keeps a long ramble well inside the Edge Function time limit. Override with SORTER_EFFORT.
  */
 export const DEFAULT_EFFORT: Effort = 'medium'
 
@@ -21,9 +25,109 @@ export const DEFAULT_EFFORT: Effort = 'medium'
  */
 export const DEFAULT_DEADLINE_MS = 140_000
 
+export interface SorterConfig {
+  provider: SorterProvider
+  apiKey?: string
+  model: string
+  effort?: Effort
+  deadlineMs?: number
+}
+
+export interface ResolveSorterOptions {
+  provider?: SorterProvider
+  model?: string
+  effort?: Effort
+  deadlineMs?: number
+  /** Local review scripts can use the Claude SDK's own credential chain (`ant auth login`). */
+  allowMissingClaudeKey?: boolean
+}
+
+/**
+ * Chooses the sorter provider, model and credentials from environment secrets.
+ *
+ * `SORTER_PROVIDER` ("gemini" or "claude") wins when set. Without it, Gemini is used when
+ * `GEMINI_API_KEY` is present, otherwise Claude. Never falls back from Gemini to Claude.
+ */
+export function resolveSorterConfig(
+  env: (name: string) => string | undefined,
+  options: ResolveSorterOptions = {},
+): SorterConfig {
+  const rawProvider = env('SORTER_PROVIDER')?.trim()
+  let provider: SorterProvider
+  if (options.provider) {
+    provider = options.provider
+  } else if (rawProvider) {
+    const parsed = parseProvider(rawProvider)
+    if (!parsed) {
+      throw new ProcessError(
+        `Unknown SORTER_PROVIDER "${rawProvider}". Use "gemini" or "claude".`,
+        500,
+        'internal',
+      )
+    }
+    provider = parsed
+  } else {
+    provider = env('GEMINI_API_KEY')?.trim() ? 'gemini' : 'claude'
+  }
+
+  let apiKey: string | undefined
+  if (provider === 'gemini') {
+    apiKey = env('GEMINI_API_KEY')?.trim()
+    if (!apiKey) {
+      throw new ProcessError("The sorter isn't set up yet (GEMINI_API_KEY is missing).", 500, 'internal')
+    }
+  } else {
+    apiKey = env('ANTHROPIC_API_KEY')?.trim()
+    if (!apiKey && !options.allowMissingClaudeKey) {
+      throw new ProcessError("The sorter isn't set up yet (ANTHROPIC_API_KEY is missing).", 500, 'internal')
+    }
+  }
+
+  const defaultModel = provider === 'gemini' ? DEFAULT_GEMINI_MODEL : DEFAULT_CLAUDE_MODEL
+  const model = options.model?.trim() || env('SORTER_MODEL')?.trim() || defaultModel
+  const effort = options.effort ?? parseEffort(env('SORTER_EFFORT')?.trim())
+  const rawDeadline = Number(env('SORTER_DEADLINE_MS'))
+  const deadlineMs =
+    options.deadlineMs ?? (Number.isFinite(rawDeadline) && rawDeadline > 0 ? rawDeadline : undefined)
+
+  return { provider, apiKey, model, effort, deadlineMs }
+}
+
+export interface CreateSorterOptions extends SorterConfig {
+  contract: SorterContract
+  fetchImpl?: typeof fetch
+  anthropicClient?: Anthropic
+}
+
+/** Creates the configured provider's sorter. Never falls back from Gemini to Claude. */
+export function createSorter(options: CreateSorterOptions): SortFn {
+  if (options.provider === 'gemini') {
+    if (!options.apiKey) {
+      throw new ProcessError("The sorter isn't set up yet (GEMINI_API_KEY is missing).", 500, 'internal')
+    }
+    return createGeminiSorter({
+      contract: options.contract,
+      apiKey: options.apiKey,
+      model: options.model,
+      effort: options.effort,
+      deadlineMs: options.deadlineMs,
+      fetchImpl: options.fetchImpl,
+    })
+  }
+  return createClaudeSorter({
+    contract: options.contract,
+    apiKey: options.apiKey,
+    model: options.model,
+    effort: options.effort,
+    deadlineMs: options.deadlineMs,
+    client: options.anthropicClient,
+  })
+}
+
 export interface ClaudeSorterOptions {
   contract: SorterContract
   apiKey?: string
+  model?: string
   effort?: Effort
   deadlineMs?: number
   client?: Anthropic
@@ -31,6 +135,7 @@ export interface ClaudeSorterOptions {
 
 export function createClaudeSorter(options: ClaudeSorterOptions): SortFn {
   const client = options.client ?? new Anthropic(options.apiKey ? { apiKey: options.apiKey } : {})
+  const model = options.model?.trim() || DEFAULT_CLAUDE_MODEL
   const effort = options.effort ?? DEFAULT_EFFORT
   const deadlineMs = options.deadlineMs ?? DEFAULT_DEADLINE_MS
 
@@ -40,7 +145,7 @@ export function createClaudeSorter(options: ClaudeSorterOptions): SortFn {
       // Streamed so a long answer never hits an HTTP idle timeout; finalMessage() collects it.
       const stream = client.beta.messages.stream(
         {
-          model: SORTER_MODEL,
+          model,
           max_tokens: 32_000,
           thinking: { type: 'adaptive' },
           output_config: {
@@ -96,6 +201,11 @@ function describeApiError(error: unknown): ProcessError {
     return fail('Sorting took too long. Try again, or split the dump into smaller parts.')
   }
   return fail(`The sorter failed: ${error instanceof Error ? error.message : String(error)}`)
+}
+
+export function parseProvider(value: string | undefined): SorterProvider | undefined {
+  const norm = value?.trim().toLowerCase()
+  return norm === 'gemini' || norm === 'claude' ? norm : undefined
 }
 
 export function parseEffort(value: string | undefined): Effort | undefined {

@@ -114,14 +114,31 @@ Transcription uses the browser's own speech recognition, which is free. It needs
   - Show the transcript and summary.
   - Delete a dump together with its audio, and optionally its unreviewed items.
 
+### Free sorting (replaces the paid Claude sorter)
+The owner wants no recurring AI bill, including when family and friends use the app. Sorting moves to the Gemini API, paid from the cloud credit in the owner's Google plan, with a spending cap set on Google's side.
+
+- **G1 · `done` · after L2 · Gemini sorter.**
+  - `process-capture` can sort with Gemini or Claude behind one interface. A `SORTER_PROVIDER` secret (`gemini` or `claude`) picks one. Without it: Gemini when `GEMINI_API_KEY` is set, otherwise Claude.
+  - **Never fall back from Gemini to Claude by itself:** that would bring the bill back. When Gemini fails or its allowance is used up, the dump stays saved, says so in plain words, and can be sorted later.
+  - Model: Gemini 3.8 Flash, changeable with a `SORTER_MODEL` secret. Check the exact model id and the JSON-schema limits in Google's own documentation first.
+  - Same prompt, same contract and the same `fromWire()` checks as now. Log ids, models and token counts only, never the dump.
+  - `sorter:samples` gets a provider option, so the owner can compare the two. Don't run it.
+  - Tests with the network mocked. Update the function's README, PLAN.md and this file where they say Claude sorts.
+  - Needs a function deploy and the `GEMINI_API_KEY` secret.
+- **G2 · `todo` · after G1 · Daily limit per person.**
+  - Anyone with an account can sort up to 20 dumps a day (`SORTER_DAILY_LIMIT`). Past that, dumps are still saved and can be sorted the next day, and the app says so.
+  - Counted on the server, so deleting a dump doesn't reset the count and nobody can edit their own.
+  - Tests for the limit and for the database rules.
+  - Needs a migration and a function deploy.
+
 ### Phase 3: saved links
-- **L1 · `todo` · Link reader.** A shared Edge Function module that fetches a URL server-side.
+- **L1 · `done` · Link reader.** A shared Edge Function module that fetches a URL server-side.
   - **Safety:** time and size limits, http(s) only, private and loopback addresses refused, few redirects.
   - **What it reads:** title, description, image, site and author (Open Graph, meta tags, JSON-LD), plus readable text for articles such as Substack and blogs.
   - **Job pages:** company, role, location and salary where present.
   - **Instagram and Facebook** often block readers. Keep the URL and whatever preview there is.
   - **Tests:** saved HTML fixtures, no network.
-- **L2 · `todo` · after L1 · Link capture.**
+- **L2 · `done` · after L1 · Link capture.**
   - A pasted URL, alone or with a note, becomes a `link` dump.
   - `process-capture` reads the page, then the sorter files it as an article or a job.
   - Suggested reading categories can be approved in the app.

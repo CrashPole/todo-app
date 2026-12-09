@@ -1,7 +1,9 @@
 {
   "imports": {
     "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1.14.0",
-    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.2"
+    "@mozilla/readability": "npm:@mozilla/readability@0.6.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.2",
+    "linkedom": "npm:linkedom@0.18.12"
   },
   "nodeModulesDir": "none",
   "lock": false,

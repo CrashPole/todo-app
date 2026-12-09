@@ -89,6 +89,23 @@ function DeleteDump({ capture, unreviewed }: { capture: CaptureRow; unreviewed: 
   )
 }
 
+function DumpRaw({ capture }: { capture: CaptureRow }) {
+  const href = capture.url && /^https?:\/\//.test(capture.url) ? capture.url : null
+  const note = capture.raw_text ?? capture.transcript ?? ''
+  if (href) {
+    return (
+      <div className="raw">
+        <a href={href} target="_blank" rel="noreferrer noopener">
+          {href}
+        </a>
+        {note && note.trim() !== href ? <p className="raw-note">{note}</p> : null}
+      </div>
+    )
+  }
+  const text = note || capture.url || ''
+  return text ? <p className="raw">{text}</p> : null
+}
+
 function DumpCard({
   capture,
   itemCount,
@@ -99,7 +116,8 @@ function DumpCard({
   unreviewed: number
 }) {
   const spoken = capture.source === 'voice'
-  const raw = capture.raw_text ?? capture.transcript ?? capture.url ?? ''
+  const isLink = capture.source === 'link' || capture.source === 'share'
+  const hasRaw = Boolean(capture.raw_text || capture.transcript || capture.url)
   return (
     <article className="dump-card">
       <header>
@@ -109,15 +127,15 @@ function DumpCard({
       {capture.summary ? (
         <>
           <p className="summary">{capture.summary}</p>
-          {raw && (
+          {hasRaw && (
             <details>
-              <summary>{spoken ? 'What you said' : 'What you wrote'}</summary>
-              <p className="raw">{raw}</p>
+              <summary>{spoken ? 'What you said' : isLink ? 'Saved link' : 'What you wrote'}</summary>
+              <DumpRaw capture={capture} />
             </details>
           )}
         </>
-      ) : raw ? (
-        <p className="raw">{raw}</p>
+      ) : hasRaw ? (
+        <DumpRaw capture={capture} />
       ) : spoken ? (
         <p className="muted small">No words, just the recording.</p>
       ) : null}
