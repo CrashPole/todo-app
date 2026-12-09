@@ -599,6 +599,55 @@ async function refreshCapture(captureId: string): Promise<void> {
 // Items
 // ---------------------------------------------------------------------------
 
+/** A signed link to a voice dump's recording, valid for an hour. */
+export async function recordingUrl(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('voice').createSignedUrl(path, 60 * 60)
+  if (error || !data?.signedUrl) throw error ?? new Error('No link for the recording')
+  return data.signedUrl
+}
+
+/**
+ * Deletes a dump and its recording, and, if asked, the items from it still waiting in
+ * "Just sorted". Items already reviewed are kept (the server unlinks them). The
+ * recording goes first, so a deleted dump never leaves its audio behind.
+ */
+export async function deleteCapture(captureId: string, withUnreviewed: boolean): Promise<boolean> {
+  const capture = state.captures.find((c) => c.id === captureId)
+  if (!capture) return false
+  const itemIds = withUnreviewed
+    ? state.items.filter((i) => i.capture_id === captureId && !i.reviewed).map((i) => i.id)
+    : []
+  if (capture.audio_path) {
+    const { error } = await supabase.storage.from('voice').remove([capture.audio_path])
+    if (error) {
+      console.warn("Kuteos: couldn't delete the recording", error)
+      showToast("Couldn't delete the recording. Check your connection and try again.")
+      return false
+    }
+  }
+  const dropped = new Set(itemIds)
+  setState({
+    captures: state.captures.filter((c) => c.id !== captureId),
+    items: state.items
+      .filter((i) => !dropped.has(i.id))
+      .map((i) => (i.capture_id === captureId ? { ...i, capture_id: null } : i)),
+  })
+  if (itemIds.length) {
+    const { error } = await supabase.from('items').delete().in('id', itemIds)
+    if (error) {
+      await rollback("Couldn't delete that dump", error)
+      return false
+    }
+  }
+  const { error } = await supabase.from('captures').delete().eq('id', captureId)
+  if (error) {
+    await rollback("Couldn't delete that dump", error)
+    return false
+  }
+  showToast('Dump deleted')
+  return true
+}
+
 async function rollback(message: string, error: unknown) {
   console.warn(`Kuteos: ${message}`, error)
   showToast(`${message}. Check your connection and try again.`)

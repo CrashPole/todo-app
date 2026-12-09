@@ -109,7 +109,7 @@ Transcription uses the browser's own speech recognition, which is free. It needs
   - The audio goes to the `voice` bucket at `<user id>/<capture id>.<ext>`.
   - The capture row gets `source = 'voice'`, `audio_path` and `transcript`.
   - `process-capture` already sorts a voice dump that has a transcript, and answers 422 for audio without one. Show that case as "saved as audio only" rather than as a failure.
-- **V4 · `todo` · after V3 · Dumps history.**
+- **V4 · `done` · after V3 · Dumps history.**
   - Play recordings from signed URLs.
   - Show the transcript and summary.
   - Delete a dump together with its audio, and optionally its unreviewed items.
