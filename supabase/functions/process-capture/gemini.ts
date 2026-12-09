@@ -10,6 +10,11 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models
 const MAX_OUTPUT_TOKENS = 32_000
 const DEFAULT_DEADLINE_MS = 140_000
 
+/** Waits before each retry when Gemini is briefly busy or unreachable. */
+const RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000]
+/** Gemini's passing troubles. A 429 is left out: it usually means the allowance is used up. */
+const RETRY_STATUSES = new Set([500, 502, 503, 504])
+
 export type GeminiThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH'
 
 export interface GeminiSorterOptions {
@@ -17,7 +22,9 @@ export interface GeminiSorterOptions {
   apiKey: string
   model?: string
   effort?: Effort
+  /** The time limit for the whole sort, retries included. */
   deadlineMs?: number
+  retryDelaysMs?: readonly number[]
   fetchImpl?: typeof fetch
 }
 
@@ -70,24 +77,32 @@ export function buildGeminiRequest(
 export function createGeminiSorter(options: GeminiSorterOptions): SortFn {
   const model = options.model?.trim() || DEFAULT_GEMINI_MODEL
   const deadlineMs = options.deadlineMs ?? DEFAULT_DEADLINE_MS
+  const retryDelays = options.retryDelaysMs ?? RETRY_DELAYS_MS
   const fetchImpl = options.fetchImpl ?? fetch
 
   return async (request) => {
     const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`
-    const body = buildGeminiRequest(request, options.contract, model, options.effort)
+    const body = JSON.stringify(buildGeminiRequest(request, options.contract, model, options.effort))
+    const signal = AbortSignal.timeout(deadlineMs)
     let response: Response
-    try {
-      response = await fetchImpl(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': options.apiKey,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(deadlineMs),
-      })
-    } catch (error) {
-      throw describeNetworkError(error)
+    for (let attempt = 0; ; attempt++) {
+      const lastTry = attempt >= retryDelays.length
+      try {
+        response = await fetchImpl(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': options.apiKey,
+          },
+          body,
+          signal,
+        })
+        if (lastTry || !RETRY_STATUSES.has(response.status)) break
+        await response.body?.cancel()
+      } catch (error) {
+        if (lastTry || signal.aborted || isTimeout(error)) throw describeNetworkError(error)
+      }
+      await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]))
     }
 
     let payload: unknown
@@ -179,9 +194,13 @@ function pickUsage(meta: Record<string, unknown> | undefined): Record<string, nu
   return usage
 }
 
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+}
+
 function describeNetworkError(error: unknown): ProcessError {
   const fail = (message: string) => new ProcessError(message, 502, 'sorter_failed')
-  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+  if (isTimeout(error)) {
     return fail('Sorting took too long. Your dump is saved — try again, or split it into smaller parts.')
   }
   return fail("Couldn't reach Gemini. Your dump is saved and can be sorted later.")

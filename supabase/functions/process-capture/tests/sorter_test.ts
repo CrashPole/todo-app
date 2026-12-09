@@ -187,7 +187,7 @@ Deno.test('readGeminiResponse turns safety blocks and MAX_TOKENS into readable e
 
 Deno.test('Gemini HTTP and network failures become plain-English sorter errors', async () => {
   const callWith = (impl: typeof fetch) =>
-    createGeminiSorter({ contract: CONTRACT, apiKey: 'k', fetchImpl: impl })({ system: 's', user: 'u' })
+    createGeminiSorter({ contract: CONTRACT, apiKey: 'k', retryDelaysMs: [], fetchImpl: impl })({ system: 's', user: 'u' })
 
   await assert.rejects(
     callWith(() =>
@@ -276,4 +276,53 @@ Deno.test('pipeline with Gemini logs ids/model/usage only and leaves dump saved 
   const failed = store2.captures.get(CAPTURE_ID)!
   assert.equal(failed.status, 'failed')
   assert.match(failed.error!, /Your dump is saved and can be sorted later/)
+})
+
+/** Answers each call with the next response (or error); the last one repeats. */
+function scripted(...answers: Array<Response | Error | (() => Response)>) {
+  let calls = 0
+  const fetchImpl: typeof fetch = () => {
+    const answer = answers[Math.min(calls, answers.length - 1)]
+    calls++
+    if (answer instanceof Error) return Promise.reject(answer)
+    return Promise.resolve(typeof answer === 'function' ? answer() : answer)
+  }
+  const sort = createGeminiSorter({ contract: CONTRACT, apiKey: 'k', retryDelaysMs: [0, 0], fetchImpl })
+  return { run: () => sort({ system: 's', user: 'u' }), calls: () => calls }
+}
+
+const busy = () => jsonResponse({ error: { status: 'UNAVAILABLE', message: 'Overloaded' } }, 503)
+const sorted = () =>
+  jsonResponse({
+    candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(toWire(sorterOutput())) }] } }],
+  })
+
+Deno.test('Gemini is tried again when it is briefly busy or unreachable', async () => {
+  const afterBusy = scripted(busy, sorted)
+  assert.deepEqual((await afterBusy.run()).output, sorterOutput())
+  assert.equal(afterBusy.calls(), 2)
+
+  const afterDrop = scripted(new TypeError('connection reset'), busy, sorted)
+  assert.deepEqual((await afterDrop.run()).output, sorterOutput())
+  assert.equal(afterDrop.calls(), 3)
+})
+
+Deno.test('Gemini retries stop after two, and never repeat a limit, a bad request or a timeout', async () => {
+  const stillBusy = scripted(busy)
+  await assert.rejects(stillBusy.run(), /Gemini is overloaded or having trouble/)
+  assert.equal(stillBusy.calls(), 3)
+
+  const stillDown = scripted(new TypeError('connection reset'))
+  await assert.rejects(stillDown.run(), /Couldn't reach Gemini/)
+  assert.equal(stillDown.calls(), 3)
+
+  for (const status of [400, 403, 404, 429]) {
+    const refused = scripted(() => jsonResponse({ error: { message: 'no' } }, status))
+    await assert.rejects(refused.run(), ProcessError)
+    assert.equal(refused.calls(), 1, `status ${status}`)
+  }
+
+  const slow = scripted(new DOMException('Signal timed out.', 'TimeoutError'))
+  await assert.rejects(slow.run(), /took too long/)
+  assert.equal(slow.calls(), 1)
 })
