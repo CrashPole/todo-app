@@ -38,7 +38,7 @@ export function summarize(entry: OutboxEntry): OutboxSummary {
   return {
     client_id: entry.client_id,
     source: entry.source,
-    preview: entry.text.trim().slice(0, 200),
+    preview: (entry.text.trim() || entry.url || '').slice(0, 200),
     created_at: entry.created_at,
     attempts: entry.attempts,
     last_error: entry.last_error ?? null,

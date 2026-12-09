@@ -359,3 +359,12 @@ export function dumpLink(text: string): string | null {
     return null
   }
 }
+
+/** A short host label for a link, e.g. "example.substack.com". */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '') || url
+  } catch {
+    return url
+  }
+}

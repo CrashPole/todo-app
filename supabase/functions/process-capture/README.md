@@ -18,6 +18,7 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the last 20 corrections from `item_events`
    - today's date
    - the 30 newest open items, which the sorter can link to instead of duplicating
+   - for a `link` dump, the title, metadata and readable text fetched by `../_shared/link-reader`
    On the first dump it creates the default categories.
 4. Calls `claude-opus-5-5` with structured outputs, adaptive thinking, effort `medium`, a cached system prompt and server-side refusal fallback (`fallbacks: "default"`).
    - The schema is the contract's `outputSchema`, a flat "wire" format with no unions, because structured outputs allow at most 16 union-typed parameters.

@@ -11,7 +11,7 @@ import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
-import { correctionEvents, donePatch, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
+import { correctionEvents, donePatch, dumpLink, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
 import {
   deleteEntry,
   errorMessage,
@@ -364,18 +364,21 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined
 let flushing: Promise<void> | null = null
 
 /**
- * Saves a typed dump: first on this device, then on the server, then asks the sorter
- * to process it. If the upload fails the dump waits in the outbox (`queued`).
- * Throws only if the dump couldn't be kept anywhere.
+ * Saves a typed dump (or a pasted link, alone or with a short note): first on this
+ * device, then on the server, then asks the sorter to process it. If the upload fails
+ * the dump waits in the outbox (`queued`). Throws only if the dump couldn't be kept
+ * anywhere.
  */
 export async function addCapture(text: string): Promise<AddResult> {
   const userId = state.userId
   if (!userId) throw new Error('Not signed in')
+  const url = dumpLink(text)
   return saveDump({
     client_id: uuid(),
     user_id: userId,
-    source: 'text',
+    source: url ? 'link' : 'text',
     text,
+    url,
     created_at: new Date().toISOString(),
     attempts: 0,
   })
@@ -595,6 +598,11 @@ async function refreshCapture(captureId: string): Promise<void> {
     setState({ items: state.items.filter((i) => i.capture_id !== captureId || keep.has(i.id)) })
   }
   for (const row of rows) upsertRow('items', row)
+  const known = new Set(state.categories.map((c) => c.id))
+  if (rows.some((r) => typeof r.category_id === 'string' && !known.has(r.category_id))) {
+    const categories = await fetchCategories().catch(() => null)
+    if (gen === generation && categories) setState({ categories })
+  }
 }
 
 // ---------------------------------------------------------------------------

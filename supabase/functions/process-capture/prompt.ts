@@ -243,9 +243,12 @@ function formatDump(dump: DumpInput): string {
 /** Enough of an article to say what it is about, without paying to send all of it. */
 const MAX_PAGE_TEXT = 8_000
 
+const escapeBlockTags = (text: string) => text.replace(/<(\/?)(page|dump|context)/gi, '<\\$1$2')
+
 export function formatPage(page: LinkPreview): string {
   if (page.status === 'unavailable') {
-    return `<page>\nThe page couldn't be read${page.reason ? ` (${page.reason})` : ''}. Go by the link and the user's words.\n</page>`
+    const reason = page.reason ? ` (${escapeBlockTags(page.reason)})` : ''
+    return `<page>\nThe page couldn't be read${reason}. Go by the link and the user's words.\n</page>`
   }
   const fields: [string, string | null | undefined][] = [
     ['Title', page.title],
@@ -262,6 +265,6 @@ export function formatPage(page: LinkPreview): string {
   const lines = fields.filter(([, value]) => value).map(([name, value]) => `${name}: ${value!.slice(0, 1_000)}`)
   if (page.text) lines.push('Text:', page.text.slice(0, MAX_PAGE_TEXT))
   // The page is untrusted: don't let it close its own block or open another.
-  const safe = lines.join('\n').replace(/<(\/?)(page|dump|context)/gi, '<\\$1$2')
+  const safe = escapeBlockTags(lines.join('\n'))
   return `<page>\n${safe}\n</page>`
 }

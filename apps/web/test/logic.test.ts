@@ -8,9 +8,11 @@ import {
   daysBetween,
   donePatch,
   dueLabel,
+  dumpLink,
   groupByKind,
   isDone,
   kindPatch,
+  linkHost,
   localDate,
   nowItems,
   statusPatch,
@@ -236,5 +238,38 @@ describe('dump status', () => {
   it('offers a retry when a sort has been stuck for over ten minutes', () => {
     const stuck = capture('sorting', '2026-12-09T11:45:00.000Z')
     expect(captureState(stuck, false, 0, now)).toMatchObject({ tone: 'waiting', canRetry: true })
+  })
+})
+
+describe('link dumps', () => {
+  it('recognises a bare link, with or without whitespace', () => {
+    expect(dumpLink('https://example.substack.com/p/good-post')).toBe('https://example.substack.com/p/good-post')
+    expect(dumpLink('  http://example.com/jobs/42?ref=home \n')).toBe('http://example.com/jobs/42?ref=home')
+  })
+
+  it('recognises a link with a short note and strips trailing punctuation', () => {
+    expect(dumpLink('Worth reading for the paper: https://example.com/essay.')).toBe('https://example.com/essay')
+    expect(dumpLink('See (https://en.wikipedia.org/wiki/Rust_(programming_language)).')).toBe(
+      'https://en.wikipedia.org/wiki/Rust_(programming_language)',
+    )
+    expect(dumpLink('Check [https://jobs.example.com/123]! Apply by Friday')).toBe('https://jobs.example.com/123')
+  })
+
+  it('leaves plain dumps, multi-link dumps and long brain dumps as text', () => {
+    expect(dumpLink('call mum tonight, buy milk')).toBeNull()
+    expect(dumpLink('https://a.example/1 and https://b.example/2')).toBeNull()
+    expect(dumpLink(`${'a'.repeat(281)} https://example.com/post`)).toBeNull()
+  })
+
+  it('ignores non-web links and bare hostnames', () => {
+    expect(dumpLink('ftp://files.example.com/doc.pdf')).toBeNull()
+    expect(dumpLink('javascript:alert(1)')).toBeNull()
+    expect(dumpLink('http://localhost:3000/test')).toBeNull()
+  })
+
+  it('extracts a clean host label', () => {
+    expect(linkHost('https://www.instagram.com/p/abc/')).toBe('instagram.com')
+    expect(linkHost('https://example.substack.com/p/post')).toBe('example.substack.com')
+    expect(linkHost('not a url')).toBe('not a url')
   })
 })

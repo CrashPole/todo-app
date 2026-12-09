@@ -204,6 +204,10 @@ h2 {
   font-size: 0.85rem;
 }
 
+.link.muted {
+  color: var(--muted);
+}
+
 .link.center {
   display: block;
   margin: 14px auto 0;
@@ -527,6 +531,25 @@ h2 {
   font-size: 0.8rem;
 }
 
+.link-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--accent-text);
+  font-size: 0.82rem;
+}
+
+.link-hint span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-hint svg {
+  flex: none;
+}
+
 @media (hover: none) {
   .hint {
     visibility: hidden;
@@ -783,6 +806,33 @@ h2 {
   color: var(--muted);
   font-size: 0.9rem;
   white-space: pre-wrap;
+}
+
+.tray-link {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+}
+
+.tray-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  text-decoration: none;
+}
+
+.tray-link a:hover {
+  text-decoration: underline;
+}
+
+.tray-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tray-link svg {
+  flex: none;
 }
 
 .suggest-hint {
@@ -1186,6 +1236,10 @@ h2 {
   font-size: 0.92rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.raw-note {
+  margin: 6px 0 0;
 }
 
 .dump-card details summary {

@@ -1,9 +1,9 @@
 // Dumps still being sorted, and the "Just sorted" tray of items waiting for a quick
 // look: keep, rename, move to another category or kind, or delete.
 import type { CaptureRow, ItemRow } from '@kuteos/core'
-import { Check, CloudOff, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
+import { Check, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { byNewest, captureState, isAudioOnly } from '../lib/logic.ts'
+import { byNewest, captureState, isAudioOnly, linkHost } from '../lib/logic.ts'
 import {
   acceptItems,
   deleteItem,
@@ -15,7 +15,7 @@ import {
 } from '../lib/store.ts'
 import { CategoryPicker, categoryById, KindPicker, ItemMeta } from './Item.tsx'
 
-/** The sorter filed this item under a category it is only suggesting: add it in one tap. */
+/** The sorter filed this item under a category it is only suggesting: add or dismiss it in one tap. */
 function SuggestedCategoryHint({ item }: { item: ItemRow }) {
   const { categories } = useAppState()
   const category = categoryById(categories, item.category_id)
@@ -27,6 +27,29 @@ function SuggestedCategoryHint({ item }: { item: ItemRow }) {
       <button type="button" className="link" onClick={() => void setCategoryStatus(category.id, 'active')}>
         Add it
       </button>
+      <button type="button" className="link muted" onClick={() => void setCategoryStatus(category.id, 'archived')}>
+        Dismiss
+      </button>
+    </p>
+  )
+}
+
+/** A quiet link line for articles and jobs in the tray. */
+function ItemLinkLine({ item }: { item: ItemRow }) {
+  const data = item.data ?? {}
+  const url = typeof data.url === 'string' && /^https?:\/\//.test(data.url) ? data.url : null
+  if (!url) return null
+  const label =
+    [data.company, data.site, data.author, data.location]
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .slice(0, 2)
+      .join(' · ') || linkHost(url)
+  return (
+    <p className="tray-link">
+      <a href={url} target="_blank" rel="noreferrer noopener">
+        <ExternalLink size={12} aria-hidden="true" />
+        <span>{label}</span>
+      </a>
     </p>
   )
 }
@@ -77,7 +100,9 @@ export function PendingCaptures() {
     <section className="pending" aria-label="Dumps being sorted">
       {outbox.map((o) => (
         <div key={o.client_id} className="pending-row">
-          <p className="pending-text">{o.preview || (o.source === 'voice' ? 'Voice dump' : 'Dump')}</p>
+          <p className="pending-text">
+            {o.preview || (o.source === 'voice' ? 'Voice dump' : o.source === 'link' ? 'Link dump' : 'Dump')}
+          </p>
           <div className="pending-foot">
             <span className="pill pill-waiting" title={o.last_error ?? undefined}>
               <CloudOff size={13} aria-hidden="true" />
@@ -127,6 +152,7 @@ function TrayItem({ item }: { item: ItemRow }) {
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
       {item.body && <p className="tray-body">{item.body}</p>}
+      <ItemLinkLine item={item} />
       <ItemMeta item={item} showKind={false} />
       <SuggestedCategoryHint item={item} />
       <div className="tray-actions">

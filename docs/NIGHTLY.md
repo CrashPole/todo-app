@@ -138,7 +138,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - **Job pages:** company, role, location and salary where present.
   - **Instagram and Facebook** often block readers. Keep the URL and whatever preview there is.
   - **Tests:** saved HTML fixtures, no network.
-- **L2 · `todo` · after L1 · Link capture.**
+- **L2 · `done` · after L1 · Link capture.**
   - A pasted URL, alone or with a note, becomes a `link` dump.
   - `process-capture` reads the page, then the sorter files it as an article or a job.
   - Suggested reading categories can be approved in the app.

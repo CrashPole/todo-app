@@ -3,7 +3,8 @@
 // The mic writes what you say into the box live (where the browser can) and keeps
 // the audio; the text can be edited before it is saved.
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Mic, Square, X } from 'lucide-react'
+import { Link2, Mic, Square, X } from 'lucide-react'
+import { dumpLink, linkHost } from '../lib/logic.ts'
 import { addCapture, addVoiceCapture } from '../lib/store.ts'
 import {
   composeText,
@@ -145,6 +146,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
 
   const shown = live ? composeText(voice) : text
   const elapsed = voice.startedAt ? formatDuration(now - voice.startedAt) : '0:00'
+  const link = useMemo(() => (recording || live ? null : dumpLink(text)), [text, recording, live])
 
   return (
     <form className={live ? 'dump recording' : 'dump'} onSubmit={submit}>
@@ -217,6 +219,11 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           <p className="form-msg ok" role="status">
             {info}
           </p>
+        ) : link ? (
+          <span className="link-hint" role="status">
+            <Link2 size={14} aria-hidden="true" />
+            <span>Will read {linkHost(link)}</span>
+          </span>
         ) : (
           <span className="hint">{isMac ? '⌘' : 'Ctrl'} + Enter to save</span>
         )}
@@ -247,7 +254,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
             )
           ) : null}
           <button type="submit" className="primary" disabled={busy || live || (!text.trim() && !recording)}>
-            {busy ? 'Saving…' : 'Dump it'}
+            {busy ? 'Saving…' : link ? 'Save link' : 'Dump it'}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import type { LinkPreview } from '../../_shared/link-reader/types.ts'
 import { CONTRACT } from '../contract.ts'
 import { ProcessError } from '../errors.ts'
 import { type Deps, processCapture, type SortRequest, type SortResult } from '../pipeline.ts'
@@ -220,4 +221,87 @@ Deno.test('a link dump with no text still sorts, with the link in the prompt', a
   const { deps, requests } = setup(store)
   await processCapture(deps, CAPTURE_ID)
   assert.ok(requests[0].user.includes('Shared link: https://www.instagram.com/p/abc/'))
+})
+
+Deno.test('a link dump reads the page into the prompt and returns suggested reading categories', async () => {
+  const url = 'https://example.substack.com/p/small-tools'
+  const store = new FakeStore({
+    capture: capture({ source: 'link', raw_text: null, url }),
+    categories: CATEGORIES,
+  })
+  const output = sorterOutput({
+    summary: 'You saved an article on durable personal software.',
+    items: [
+      {
+        ref: 'n1',
+        kind: 'article',
+        title: 'Why small tools last',
+        body: 'An essay on durable personal software.',
+        category: 'Tech & AI',
+        due_on: null,
+        person: null,
+        priority: 'normal',
+        data: { url, site: 'Substack', author: 'Jane Doe' },
+      },
+    ],
+    new_categories: [{ name: 'Tech & AI', scope: 'reading', reason: 'First article on technology' }],
+  })
+  const { deps, requests } = setup(store, output)
+  const readUrls: string[] = []
+  const page: LinkPreview = {
+    url,
+    finalUrl: url,
+    status: 'read',
+    reason: null,
+    title: 'Why small tools last',
+    description: 'Notes on durable personal software.',
+    image: null,
+    site: 'Substack',
+    author: 'Jane Doe',
+    publishedAt: null,
+    text: 'Longer article text here.',
+    job: null,
+  }
+  deps.readLink = (u) => {
+    readUrls.push(u)
+    return Promise.resolve(page)
+  }
+
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.deepEqual(readUrls, [url])
+  assert.ok(requests[0].user.includes('<page>\nTitle: Why small tools last'))
+  assert.ok(requests[0].user.includes('Longer article text here.'))
+  assert.deepEqual(
+    result.new_categories.map((c) => [c.name, c.scope, c.status]),
+    [['Tech & AI', 'reading', 'suggested']],
+  )
+  assert.equal(result.items[0].kind, 'article')
+  assert.equal(result.items[0].category_id, result.new_categories[0].id)
+})
+
+Deno.test('a link dump still sorts when reading the page throws or is unavailable', async () => {
+  const url = 'https://www.instagram.com/p/blocked/'
+  const store = new FakeStore({
+    capture: capture({ source: 'link', raw_text: 'cool design idea', url }),
+    categories: CATEGORIES,
+  })
+  const { deps, requests } = setup(store)
+  deps.readLink = () => Promise.reject(new Error('network exploded'))
+
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.equal(result.status, 'done')
+  assert.ok(requests[0].user.includes(`Shared link: ${url}`))
+  assert.ok(!requests[0].user.includes('<page>'))
+})
+
+Deno.test('a plain text dump does not call readLink', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  const { deps } = setup(store)
+  let called = false
+  deps.readLink = () => {
+    called = true
+    return Promise.reject(new Error('should not be called'))
+  }
+  await processCapture(deps, CAPTURE_ID)
+  assert.equal(called, false)
 })
