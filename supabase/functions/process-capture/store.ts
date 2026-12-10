@@ -165,6 +165,17 @@ export class SupabaseStore implements Store {
     const { error } = await this.db.from('captures').update({ status: 'failed', error: message }).eq('id', id)
     check(error, 'marking the dump as failed')
   }
+
+  async requeueCapture(id: string, note: string): Promise<void> {
+    const { error } = await this.db.from('captures').update({ status: 'queued', error: note }).eq('id', id)
+    check(error, 'putting the dump back in the queue')
+  }
+
+  async takeSortSlot(dailyLimit: number): Promise<boolean> {
+    const { data, error } = await this.db.rpc('take_sort_slot', { daily_limit: dailyLimit })
+    check(error, 'checking the daily limit')
+    return data === true
+  }
 }
 
 function check(error: { message: string } | null, doing: string): void {

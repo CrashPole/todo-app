@@ -58,7 +58,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
   1. For voice, send the audio to a speech-to-text service to get the transcript. Claude doesn't transcribe audio; the default pick is OpenAI's transcription API, with the final choice and price checked in phase 2.
   2. Gather the user's categories, recent corrections, and existing items related to the dump (found by embedding search).
   3. Call the configured sorter — Gemini 3.8 Flash by default (via `SORTER_PROVIDER` / `GEMINI_API_KEY`), or Claude Opus 5.5 when selected — with structured outputs and effort set explicitly. It returns the summary, the items, suggested links and suggested categories. Never falls back from Gemini to Claude automatically.
-  4. Write the rows and embed the new items.
+  4. Write the rows. The app then calls `embed` for the new items.
 - `fetch-link`: reads a page's preview data (title, description, image, site) and its text where readable (Substack and blogs). Instagram and Facebook often block this, so the app keeps the link, any preview it can get, and the user's note. The result then goes through the sorter, which decides between article and job and extracts the fields.
 - `embed`: Supabase's built-in `gte-small` model (free, runs inside Edge Functions) stored with pgvector. It powers "related items".
 

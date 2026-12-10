@@ -26,6 +26,9 @@ const SUPABASE_STANDINS = `
   create function storage.foldername(name text) returns text[] language sql immutable as $$
     select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
   create publication supabase_realtime;
+  -- Supabase grants new tables and functions to both roles; migrations must take that back.
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
   grant usage on schema public, auth, extensions, storage to anon, authenticated;
   grant select, insert, update, delete on storage.objects to authenticated;
 `
@@ -137,6 +140,21 @@ describe('Kuteos 2 migration', () => {
     expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
   })
 
+  it('clears an embedding when the words change, and only then', async () => {
+    const [{ id }] = await as<{ id: string }>(A,
+      `insert into items (kind, title, status, embedding) values ('note', 'Before', 'open', $1) returning id`, [vec(3)])
+    const embedded = async () =>
+      (await as<{ yes: boolean }>(A, 'select embedding is not null as yes from items where id = $1', [id]))[0].yes
+    await as(A, `update items set status = 'done', title = 'Before' where id = $1`, [id])
+    expect(await embedded()).toBe(true)
+    await as(A, `update items set body = 'More' where id = $1`, [id])
+    expect(await embedded()).toBe(false)
+    await as(A, `update items set embedding = $2 where id = $1`, [id, vec(3)])
+    expect(await embedded()).toBe(true)
+    await as(A, `update items set title = 'After' where id = $1`, [id])
+    expect(await embedded()).toBe(false)
+  })
+
   it('creates the private voice bucket with per-user folders', async () => {
     const [bucket] = (await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'voice'`)).rows
     expect(bucket.public).toBe(false)
@@ -151,5 +169,45 @@ describe('Kuteos 2 migration', () => {
     const rows = (await db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows
     expect(rows.map((r) => r.tablename)).toEqual(['captures', 'categories', 'item_links', 'items'])
+  })
+})
+
+describe('daily sorting limit', () => {
+  const take = async (user: string | null, limit: number) =>
+    (await as<{ ok: boolean }>(user, 'select take_sort_slot($1) as ok', [limit]))[0].ok
+
+  it('allows sorts up to the limit, then refuses', async () => {
+    expect(await take(A, 2)).toBe(true)
+    expect(await take(A, 2)).toBe(true)
+    expect(await take(A, 2)).toBe(false)
+    expect(await take(A, 0)).toBe(false)
+  })
+
+  it('counts each person separately, and not for signed-out visitors', async () => {
+    expect(await take(B, 2)).toBe(true)
+    await expect(take(null, 2)).rejects.toThrow(/permission denied/)
+  })
+
+  it('does not give sorts back when dumps are deleted', async () => {
+    await as(A, 'delete from captures')
+    expect(await take(A, 2)).toBe(false)
+  })
+
+  it("can't be read or changed by users", async () => {
+    for (const sql of [
+      'select * from sorter_usage',
+      'update sorter_usage set sorts = 1',
+      'delete from sorter_usage',
+      'truncate sorter_usage',
+      `insert into sorter_usage values ('${A}', current_date + 1, 1)`,
+    ]) {
+      await expect(as(A, sql), sql).rejects.toThrow(/permission denied/)
+      await expect(as(null, sql), sql).rejects.toThrow(/permission denied/)
+    }
+  })
+
+  it('starts again the next day', async () => {
+    await db.exec('update sorter_usage set day = day - 1')
+    expect(await take(A, 2)).toBe(true)
   })
 })

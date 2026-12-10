@@ -11,6 +11,7 @@ function setup(store: FakeStore, output: SorterOutput | Error = sorterOutput()) 
   const deps: Deps = {
     store,
     contract: CONTRACT,
+    dailyLimit: 20,
     timeZone: 'Europe/London',
     newId: sequentialIds('new'),
     now: () => new Date('2026-12-09T08:16:00.000Z'),
@@ -304,4 +305,47 @@ Deno.test('a plain text dump does not call readLink', async () => {
   }
   await processCapture(deps, CAPTURE_ID)
   assert.equal(called, false)
+})
+
+Deno.test('past the daily limit a dump stays queued with a plain note, and the sorter is not called', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  store.sortsToday = 20
+  const { deps, requests } = setup(store)
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'daily_limit', 429)
+  assert.equal(requests.length, 0)
+  const saved = store.captures.get(CAPTURE_ID)!
+  assert.equal(saved.status, 'queued')
+  assert.match(saved.error!, /today's limit of 20 sorts.*saved.*tomorrow/)
+
+  store.sortsToday = 0 // the next day
+  assert.equal((await processCapture(deps, CAPTURE_ID)).status, 'done')
+  assert.equal(store.captures.get(CAPTURE_ID)!.error, null)
+})
+
+Deno.test('failed attempts use up the daily limit; a dump already sorted does not', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  await assert.rejects(processCapture(setup(store, new Error('down')).deps, CAPTURE_ID))
+  assert.equal(store.sortsToday, 1)
+  const { deps } = setup(store)
+  await processCapture(deps, CAPTURE_ID)
+  await processCapture(deps, CAPTURE_ID)
+  assert.equal(store.sortsToday, 2)
+})
+
+Deno.test('a recording with no words does not use up the daily limit', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'voice', raw_text: null, audio_path: 'user/clip.webm' }),
+    categories: CATEGORIES,
+  })
+  await rejectsWith(processCapture(setup(store).deps, CAPTURE_ID), 'not_supported', 422)
+  assert.equal(store.sortsToday, 0)
+})
+
+Deno.test('if the limit cannot be checked, the sorter is not called', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  store.failOn = 'takeSortSlot'
+  const { deps, requests } = setup(store)
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'internal', 500)
+  assert.equal(requests.length, 0)
+  assert.equal(store.captures.get(CAPTURE_ID)!.status, 'failed')
 })

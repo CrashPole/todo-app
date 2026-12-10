@@ -1,4 +1,5 @@
 import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
+import { getKind } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
 import {
   activeCategories,
@@ -11,12 +12,19 @@ import {
   dumpLink,
   groupByKind,
   isDone,
+  itemUrl,
+  jobColumns,
+  jobStage,
   kindPatch,
   linkHost,
   localDate,
+  nextJobStage,
   nowItems,
+  readingGroups,
+  readingStatus,
   statusPatch,
   UNFILED,
+  waitingNote,
 } from '../src/lib/logic.ts'
 
 const TODAY = '2026-12-09' // a Wednesday
@@ -235,6 +243,14 @@ describe('dump status', () => {
     expect(captureState(capture('sorting'), false, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
   })
 
+  it('says why a dump is waiting, but only while it waits', () => {
+    const note = "You've reached today's limit of 20 sorts."
+    expect(waitingNote({ ...capture('queued'), error: note })).toBe(note)
+    expect(captureState({ ...capture('queued'), error: note }, false, 0, now)).toMatchObject({ canRetry: true })
+    expect(waitingNote({ ...capture('failed'), error: 'boom' })).toBeNull()
+    expect(waitingNote(capture('queued'))).toBeNull()
+  })
+
   it('offers a retry when a sort has been stuck for over ten minutes', () => {
     const stuck = capture('sorting', '2026-12-09T11:45:00.000Z')
     expect(captureState(stuck, false, 0, now)).toMatchObject({ tone: 'waiting', canRetry: true })
@@ -271,5 +287,84 @@ describe('link dumps', () => {
     expect(linkHost('https://www.instagram.com/p/abc/')).toBe('instagram.com')
     expect(linkHost('https://example.substack.com/p/post')).toBe('example.substack.com')
     expect(linkHost('not a url')).toBe('not a url')
+  })
+})
+
+describe('reading view', () => {
+  const reading = category({ name: 'Essays', scope: 'reading' })
+  const work = category({ name: 'Work' })
+  const suggested = category({ name: 'New theme', scope: 'reading', status: 'suggested' })
+  const article = (over: Partial<ItemRow>) => item({ kind: 'article', status: 'unread', ...over })
+
+  it('groups articles with reading categories first and unfiled ones last', () => {
+    const groups = readingGroups(
+      [
+        article({ title: 'loose' }),
+        article({ title: 'not approved yet', category_id: suggested.id }),
+        article({ title: 'at work', category_id: work.id }),
+        article({ title: 'essay', category_id: reading.id }),
+        article({ title: 'finished essay', category_id: reading.id, status: 'read' }),
+        item({ title: 'a task', category_id: reading.id }),
+      ],
+      [work, reading, suggested],
+      'unread',
+    )
+    expect(groups.map((g) => [g.label, g.items.length])).toEqual([
+      ['Essays', 1],
+      ['Work', 1],
+      ['Unfiled', 2],
+    ])
+  })
+
+  it('shows read and archived articles on their own', () => {
+    const list = [article({}), article({ status: 'read' }), article({ status: 'archived' })]
+    expect(readingGroups(list, [], 'read').flatMap((g) => g.items)).toEqual([list[1]])
+    expect(readingGroups(list, [], 'archived').flatMap((g) => g.items)).toEqual([list[2]])
+  })
+
+  it('keeps an article with an unknown status visible', () => {
+    expect(readingStatus({ status: 'open' })).toBe('unread')
+  })
+
+  it('opens web links only', () => {
+    expect(itemUrl({ data: { url: 'https://example.com/a' } })).toBe('https://example.com/a')
+    expect(itemUrl({ data: { url: 'javascript:alert(1)' } })).toBeNull()
+    expect(itemUrl({ data: {} })).toBeNull()
+  })
+})
+
+describe('jobs board', () => {
+  const job = (over: Partial<ItemRow>) => item({ kind: 'job', status: 'saved', ...over })
+
+  it('puts jobs in a column per stage, offers above closed ones', () => {
+    const columns = jobColumns([
+      job({ title: 'closed', status: 'closed' }),
+      job({ title: 'offer', status: 'offer' }),
+      job({ title: 'applied', status: 'applied' }),
+      job({ title: 'later', due_on: '2026-12-20' }),
+      job({ title: 'sooner', due_on: '2026-12-12' }),
+      item({ title: 'a task' }),
+    ])
+    expect(columns.map((c) => [c.label, c.items.map((i) => i.title)])).toEqual([
+      ['Saved', ['sooner', 'later']],
+      ['Applying', []],
+      ['Applied', ['applied']],
+      ['Interview', []],
+      ['Offer / closed', ['offer', 'closed']],
+    ])
+  })
+
+  it('has a column for every stage a job can be in', () => {
+    for (const status of getKind('job')!.statuses) {
+      expect(jobStage({ status })).toBe(status)
+      expect(jobColumns([job({ status })]).flatMap((c) => c.items)).toHaveLength(1)
+    }
+  })
+
+  it('moves one stage at a time until closed, and keeps unknown stages visible', () => {
+    expect(nextJobStage('saved')).toBe('applying')
+    expect(nextJobStage('offer')).toBe('closed')
+    expect(nextJobStage('closed')).toBeNull()
+    expect(jobStage({ status: 'open' })).toBe('saved')
   })
 })

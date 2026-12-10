@@ -195,6 +195,93 @@ export function activeCategories(categories: readonly CategoryRow[]): CategoryRo
 }
 
 // ---------------------------------------------------------------------------
+// Reading view.
+// ---------------------------------------------------------------------------
+
+export const READING_STATUSES = ['unread', 'read', 'archived'] as const
+export type ReadingStatus = (typeof READING_STATUSES)[number]
+
+/** An article's status; anything unexpected counts as unread, so it can't disappear. */
+export function readingStatus(item: Pick<ItemRow, 'status'>): ReadingStatus {
+  return READING_STATUSES.find((s) => s === item.status) ?? 'unread'
+}
+
+/** The item's link, if it is one a browser can safely open. */
+export function itemUrl(item: Pick<ItemRow, 'data'>): string | null {
+  const url = item.data?.url
+  return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null
+}
+
+export interface ReadingGroup {
+  key: string
+  label: string
+  colour: string | null
+  items: ItemRow[]
+}
+
+/** Articles with one status, by category: reading categories first, "Unfiled" last. */
+export function readingGroups(
+  items: readonly ItemRow[],
+  categories: readonly CategoryRow[],
+  status: ReadingStatus,
+): ReadingGroup[] {
+  const active = activeCategories(categories)
+  const ids = new Set(active.map((c) => c.id))
+  const byKey = new Map<string, ItemRow[]>()
+  for (const item of items) {
+    if (item.kind !== 'article' || readingStatus(item) !== status) continue
+    const key = categoryKey(item, ids)
+    byKey.set(key, [...(byKey.get(key) ?? []), item])
+  }
+  const ordered = [...active.filter((c) => c.scope === 'reading'), ...active.filter((c) => c.scope !== 'reading')]
+  const groups = ordered.map((c) => ({ key: c.id, label: c.name, colour: c.colour }))
+  return [...groups, { key: UNFILED, label: 'Unfiled', colour: null }].flatMap((g) => {
+    const list = byKey.get(g.key)
+    return list ? [{ ...g, items: list.sort(compareItems) }] : []
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Jobs board.
+// ---------------------------------------------------------------------------
+
+/** Columns from left to right, and the stages each one holds. */
+const JOB_COLUMNS: { id: string; label: string; stages: string[] }[] = [
+  { id: 'saved', label: 'Saved', stages: ['saved'] },
+  { id: 'applying', label: 'Applying', stages: ['applying'] },
+  { id: 'applied', label: 'Applied', stages: ['applied'] },
+  { id: 'interview', label: 'Interview', stages: ['interview'] },
+  { id: 'offer', label: 'Offer / closed', stages: ['offer', 'closed'] },
+]
+const JOB_STAGES = JOB_COLUMNS.flatMap((c) => c.stages)
+
+/** A job's stage; anything unexpected counts as saved, so it can't disappear. */
+export function jobStage(item: Pick<ItemRow, 'status'>): string {
+  return JOB_STAGES.includes(item.status) ? item.status : 'saved'
+}
+
+/** The stage after this one; null once closed. */
+export function nextJobStage(stage: string): string | null {
+  return JOB_STAGES[JOB_STAGES.indexOf(stage) + 1] ?? null
+}
+
+export interface JobColumn {
+  id: string
+  label: string
+  items: ItemRow[]
+}
+
+/** Jobs by stage: pinned, then nearest deadline, then newest. Closed ones sink to the bottom. */
+export function jobColumns(items: readonly ItemRow[]): JobColumn[] {
+  const jobs = items.filter((i) => i.kind === 'job').sort(compareItems)
+  return JOB_COLUMNS.map(({ id, label, stages }) => ({
+    id,
+    label,
+    items: stages.flatMap((stage) => jobs.filter((i) => jobStage(i) === stage)),
+  }))
+}
+
+// ---------------------------------------------------------------------------
 // Changes to an item.
 // ---------------------------------------------------------------------------
 
@@ -333,6 +420,11 @@ export function captureState(
     return { label, tone: 'busy', canRetry: false }
   }
   return { label: 'Waiting to be sorted', tone: 'waiting', canRetry: true }
+}
+
+/** Why a saved dump is still waiting (the daily limit), in words meant for the user. */
+export function waitingNote(capture: CaptureRow): string | null {
+  return capture.status === 'queued' ? capture.error : null
 }
 
 /** Newest first. */

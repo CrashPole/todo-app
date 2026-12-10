@@ -13,6 +13,7 @@ export class ProcessError extends Error {
       | 'unauthorized'
       | 'not_found'
       | 'busy'
+      | 'daily_limit'
       | 'not_supported'
       | 'sorter_failed'
       | 'save_failed'

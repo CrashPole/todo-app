@@ -20,21 +20,24 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the 30 newest open items, which the sorter can link to instead of duplicating
    - for a `link` dump, the title, metadata and readable text fetched by `../_shared/link-reader`
    On the first dump it creates the default categories.
-4. Calls the configured sorter provider (`SORTER_PROVIDER`: `gemini` or `claude`; without it, Gemini when `GEMINI_API_KEY` is set, otherwise Claude) with structured outputs and effort `medium`:
+4. Uses up one of the user's sorts for the day (`take_sort_slot` in the database; 20 a day, UTC). Every attempt counts, retries included. Past the limit the sorter isn't called: the capture goes back to `queued` with a note, and the answer is 429 `daily_limit`.
+5. Calls the configured sorter provider (`SORTER_PROVIDER`: `gemini` or `claude`; without it, Gemini when `GEMINI_API_KEY` is set, otherwise Claude) with structured outputs and effort `medium`:
    - **Gemini** (`gemini-3.8-flash` by default, `gemini.ts`): `generateContent` with `responseMimeType: "application/json"`, `responseJsonSchema`, and `thinkingConfig.thinkingLevel` (`LOW` / `MEDIUM` / `HIGH`). Never falls back to Claude if Gemini fails or hits its allowance.
    - **Claude** (`claude-opus-5-5` by default, `sorter.ts`): Messages API with structured outputs, adaptive thinking, a cached system prompt, and server-side refusal fallback (`fallbacks: "default"`).
    - Both use the contract's `outputSchema`, a flat "wire" format with no unions, where "" means none and kind fields are keyed `<kind>_<field>`.
    - `result.ts` converts the answer back to `SorterOutput`, as `fromWire()` does in `packages/core`.
-5. Saves the result:
+6. Saves the result:
    - suggested categories for `new_categories`
    - items with the kind's first status and `reviewed = false`
    - links, which must touch at least one new item and may only point at items the sorter was shown
    - the capture's summary, status `done` and `processed_at`
    On any error the capture gets status `failed` and a readable `error`. Calling again retries it and replaces the unreviewed items a failed attempt left behind.
 
+It doesn't embed the new items: the app calls the separate `embed` function once a dump is sorted. Embedding is heavy on computing time, and running out of it here could stop another dump halfway through sorting.
+
 **Response:**
 - 200: `{ capture_id, status: "done", already_done, summary, items, links, new_categories }`
-- otherwise: `{ error, code, capture_id }`. `code` is one of `bad_request`, `unauthorized`, `not_found`, `busy`, `not_supported`, `sorter_failed`, `save_failed`, `internal`.
+- otherwise: `{ error, code, capture_id }`. `code` is one of `bad_request`, `unauthorized`, `not_found`, `busy`, `daily_limit`, `not_supported`, `sorter_failed`, `save_failed`, `internal`.
 
 **Hooks for later phases:**
 - Voice (phase 2): `TranscribeFn` in `pipeline.ts`. Until then, a voice dump without a transcript fails with `not_supported`.
@@ -46,6 +49,7 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
 | `index.ts` | HTTP handler: CORS, auth, request parsing |
 | `pipeline.ts` | claim → context → sort → save, behind a `Store` interface |
 | `prompt.ts` | system prompt (cached) and per-dump user message |
+| `limit.ts` | reads the daily limit |
 | `sorter.ts` | provider selection, the Claude call and API error messages |
 | `gemini.ts` | the Gemini REST call, response checks and error messages |
 | `result.ts` | reads and checks the sorter's wire-format answer |
@@ -70,16 +74,17 @@ npm run sorter:samples -- --effort high --out /tmp/sorted
 ```
 
 ## Deploy
-The Kuteos 2 migration must be applied first (`npx supabase db push`).
+The migrations must be applied first (`npx supabase db push`).
 
 ```bash
 npx supabase secrets set GEMINI_API_KEY=... --project-ref yvlkkgaywihcjndfibca
-npx supabase functions deploy process-capture --project-ref yvlkkgaywihcjndfibca
+npx supabase functions deploy process-capture embed --project-ref yvlkkgaywihcjndfibca
 ```
 
 **Optional secrets:**
 - `SORTER_PROVIDER`: `gemini` or `claude`. Without it: `gemini` when `GEMINI_API_KEY` is set, otherwise `claude`. Never falls back from Gemini to Claude.
 - `SORTER_MODEL`: overrides the default model (`gemini-3.8-flash` for Gemini, `claude-opus-5-5` for Claude).
 - `SORTER_EFFORT`: `low` to `max`; the default is `medium` (mapped to `LOW` / `MEDIUM` / `HIGH` on Gemini).
+- `SORTER_DAILY_LIMIT`: sorts per person per day; the default is 20, and 0 stops all sorting.
 - `SORTER_DEADLINE_MS`: the default is 140000. That fits the 150-second limit of the free plan; on a paid plan you can raise it toward 400 s.
 - `ANTHROPIC_API_KEY`: only needed when using `SORTER_PROVIDER=claude` (or without `GEMINI_API_KEY`).

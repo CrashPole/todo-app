@@ -125,7 +125,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - `sorter:samples` gets a provider option, so the owner can compare the two. Don't run it.
   - Tests with the network mocked. Update the function's README, PLAN.md and this file where they say Claude sorts.
   - Needs a function deploy and the `GEMINI_API_KEY` secret.
-- **G2 · `todo` · after G1 · Daily limit per person.**
+- **G2 · `done` · after G1 · Daily limit per person.**
   - Anyone with an account can sort up to 20 dumps a day (`SORTER_DAILY_LIMIT`). Past that, dumps are still saved and can be sorted the next day, and the app says so.
   - Counted on the server, so deleting a dump doesn't reset the count and nobody can edit their own.
   - Tests for the limit and for the database rules.
@@ -143,14 +143,14 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - `process-capture` reads the page, then the sorter files it as an article or a job.
   - Suggested reading categories can be approved in the app.
   - Needs a function deploy.
-- **L3 · `todo` · after L2 · Reading view.** Articles grouped by reading category, marked unread, read or archived, each opening the original.
-- **L4 · `todo` · after L2 · Jobs board.**
+- **L3 · `done` · after L2 · Reading view.** Articles grouped by reading category, marked unread, read or archived, each opening the original.
+- **L4 · `done` · after L2 · Jobs board.**
   - Columns: saved → applying → applied → interview → offer/closed.
   - Each card shows the deadline and company.
   - A quick way to change a job's stage.
 
 ### Phase 4: connections
-- **C1 · `todo` · Embeddings.**
+- **C1 · `done` · Embeddings.**
   - Embed items with Supabase's built-in `gte-small` model (`Supabase.ai` in an Edge Function), after sorting and as a backfill for existing items.
   - Store them in `items.embedding`.
   - Tests with the model mocked.

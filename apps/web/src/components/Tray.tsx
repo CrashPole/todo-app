@@ -3,7 +3,7 @@
 import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { byNewest, captureState, isAudioOnly, linkHost } from '../lib/logic.ts'
+import { byNewest, captureState, isAudioOnly, linkHost, waitingNote } from '../lib/logic.ts'
 import {
   acceptItems,
   deleteItem,
@@ -77,8 +77,10 @@ export function RetryButton({ capture }: { capture: CaptureRow }) {
   )
 }
 
-/** Why a sort failed. Often technical, so it stays folded away. */
+/** Why a dump isn't sorted. A failure is often technical, so it stays folded away. */
 export function CaptureError({ capture }: { capture: CaptureRow }) {
+  const note = waitingNote(capture)
+  if (note) return <p className="muted small">{note}</p>
   if (capture.status !== 'failed' || !capture.error) return null
   return (
     <details className="capture-error">

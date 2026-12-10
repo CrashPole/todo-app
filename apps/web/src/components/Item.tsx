@@ -15,7 +15,7 @@ export function categoryById(categories: readonly CategoryRow[], id: string | nu
 }
 
 /** A chip that opens the platform's own picker (a wheel on iPhone). */
-function ChipSelect({
+export function ChipSelect({
   label,
   value,
   onChange,

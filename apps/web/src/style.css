@@ -331,10 +331,10 @@ h2 {
   .tab {
     flex: none;
     flex-direction: row;
-    gap: 8px;
-    padding: 8px 14px;
+    gap: 6px;
+    padding: 8px 10px;
     border-radius: 999px;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
   }
 
   .tab .tab-icon svg {
@@ -1014,6 +1014,145 @@ h2 {
 
 .pinned {
   color: var(--accent-text);
+}
+
+/* ---------- Reading ---------- */
+
+.article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.article:last-child {
+  border-bottom: 0;
+}
+
+.article p {
+  margin: 3px 0 0;
+}
+
+.article-title {
+  color: var(--text);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+a.article-title:hover {
+  text-decoration: underline;
+}
+
+.article-body {
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.article-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 6px 0 0 -10px;
+}
+
+.article .editor {
+  margin-left: 0;
+}
+
+/* ---------- Jobs board ---------- */
+
+.app.wide {
+  max-width: 1240px;
+}
+
+.board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 2px 16px 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding: 16px;
+}
+
+.column {
+  flex: 1 0 min(260px, 76vw);
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  scroll-snap-align: start;
+}
+
+@media (min-width: 1100px) {
+  .column {
+    flex-basis: 0;
+  }
+}
+
+.column h3 {
+  margin: 2px 4px 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.column .count {
+  background: var(--surface);
+}
+
+.column ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.job.closed {
+  opacity: 0.7;
+}
+
+.job p {
+  margin: 0 0 3px;
+  overflow-wrap: anywhere;
+}
+
+.job-title {
+  font-weight: 550;
+}
+
+.job-company {
+  font-size: 0.9rem;
+}
+
+.job-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.job-actions .push {
+  margin-left: auto;
+}
+
+.job .editor {
+  margin: 10px 0 0;
+}
+
+.job .editor-grid {
+  grid-template-columns: 1fr;
 }
 
 /* ---------- Item editor ---------- */

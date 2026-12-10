@@ -48,6 +48,10 @@ export interface Store {
   linksForItems(itemIds: string[]): Promise<ItemLinkRow[]>
   finishCapture(id: string, summary: string): Promise<void>
   failCapture(id: string, error: string): Promise<void>
+  /** Puts a claimed capture back in the queue, with a note saying why it wasn't sorted. */
+  requeueCapture(id: string, note: string): Promise<void>
+  /** Uses one of the user's sorts for today; false when they have none left. */
+  takeSortSlot(dailyLimit: number): Promise<boolean>
 }
 
 export interface SortRequest {
@@ -74,6 +78,8 @@ export interface Deps {
   store: Store
   sort: SortFn
   contract: SorterContract
+  /** How many times one person can call the sorter per day (UTC). */
+  dailyLimit: number
   transcribe?: TranscribeFn
   /** Reads the page behind a link dump. Without it, the sorter sees only the link. */
   readLink?: (url: string) => Promise<LinkPreview>
@@ -123,6 +129,8 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
 
   try {
     const dump = await dumpInput(claimed, deps.transcribe)
+    // Every attempt counts, retries included: each one can cost money.
+    if (!(await store.takeSortSlot(deps.dailyLimit))) throw dailyLimitError(deps.dailyLimit)
     const categories = await ensureCategories(store, contract)
     const [corrections, recent, related, page] = await Promise.all([
       store.recentCorrections(CONTEXT_LIMITS.corrections),
@@ -174,7 +182,8 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     const problem = toProcessError(error)
     log('failed', { capture_id: captureId, error: problem.message, cause: String(error) })
     try {
-      await store.failCapture(captureId, problem.message)
+      if (problem.code === 'daily_limit') await store.requeueCapture(captureId, problem.message)
+      else await store.failCapture(captureId, problem.message)
     } catch (markError) {
       log('could not mark capture failed', { capture_id: captureId, error: String(markError) })
     }
@@ -211,6 +220,14 @@ export async function dumpInput(capture: CaptureRow, transcribe?: TranscribeFn):
   }
   if (!text.trim() && !capture.url) throw new ProcessError('This dump is empty.', 422, 'bad_request')
   return { source: capture.source, text, url: capture.url }
+}
+
+function dailyLimitError(limit: number): ProcessError {
+  return new ProcessError(
+    `You've reached today's limit of ${limit} ${limit === 1 ? 'sort' : 'sorts'}. This dump is saved, and you can sort it tomorrow.`,
+    429,
+    'daily_limit',
+  )
 }
 
 /** A page that can't be read never stops the dump from being sorted. */
