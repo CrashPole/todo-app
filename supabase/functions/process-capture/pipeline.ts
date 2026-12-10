@@ -38,8 +38,13 @@ export interface Store {
   recentCorrections(limit: number): Promise<ItemEventRow[]>
   /** Newest open items, leaving out the ones made from `exceptCaptureId`. */
   recentOpenItems(limit: number, doneStatuses: string[], exceptCaptureId: string): Promise<ContextItem[]>
-  /** Items related to the dump. Phase 4 hook: embedding search through `match_items`. */
-  relatedItems(dumpText: string, limit: number): Promise<ContextItem[]>
+  /** Open items closest in meaning to the dump, leaving out the ones made from `exceptCaptureId`. */
+  relatedItems(
+    dumpText: string,
+    limit: number,
+    doneStatuses: string[],
+    exceptCaptureId: string,
+  ): Promise<ContextItem[]>
   /** Removes what an earlier failed run left behind (items the user hasn't accepted yet). */
   deleteUnreviewedItems(captureId: string): Promise<void>
   insertItems(rows: ItemInsert[]): Promise<ItemRow[]>
@@ -132,11 +137,21 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     // Every attempt counts, retries included: each one can cost money.
     if (!(await store.takeSortSlot(deps.dailyLimit))) throw dailyLimitError(deps.dailyLimit)
     const categories = await ensureCategories(store, contract)
+    const done = doneStatuses(contract)
+    const reading = readPage(dump.url, deps.readLink)
     const [corrections, recent, related, page] = await Promise.all([
       store.recentCorrections(CONTEXT_LIMITS.corrections),
-      store.recentOpenItems(CONTEXT_LIMITS.recentItems, doneStatuses(contract), captureId),
-      store.relatedItems([dump.url, dump.text].filter(Boolean).join('\n'), CONTEXT_LIMITS.relatedItems),
-      readPage(dump.url, deps.readLink),
+      store.recentOpenItems(CONTEXT_LIMITS.recentItems, done, captureId),
+      reading.then(async (page) => {
+        const text = relatedText(dump, page)
+        if (!text) return []
+        // Related items are a bonus: without them, the dump is still sorted.
+        return await store.relatedItems(text, CONTEXT_LIMITS.relatedItems, done, captureId).catch((error) => {
+          log('no related items', { capture_id: captureId, cause: String(error) })
+          return [] as ContextItem[]
+        })
+      }),
+      reading,
     ])
     const existingItems = mergeItems(related, recent)
 
@@ -234,6 +249,12 @@ function dailyLimitError(limit: number): ProcessError {
 async function readPage(url: string | null, readLink: Deps['readLink']): Promise<LinkPreview | null> {
   if (!url || !readLink) return null
   return await readLink(url).catch(() => null)
+}
+
+/** What to look for related items with: the user's words, and what a shared link is about. */
+function relatedText(dump: DumpInput, page: LinkPreview | null): string {
+  const about = page && page.status !== 'unavailable' ? [page.title, page.description] : []
+  return [dump.text, ...about].map((part) => part?.trim()).filter(Boolean).join('\n')
 }
 
 /** The user's categories, creating the default set the first time anyone dumps. */

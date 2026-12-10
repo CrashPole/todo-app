@@ -123,6 +123,9 @@ export class FakeStore implements Store {
   links: ItemLinkRow[] = []
   calls: string[] = []
   sortsToday = 0
+  /** What relatedItems answers, and the texts it was asked about. */
+  related: ContextItem[] = []
+  relatedTexts: string[] = []
   /** Make a method throw, e.g. failOn = 'insertItems'. */
   failOn: string | null = null
 
@@ -190,9 +193,14 @@ export class FakeStore implements Store {
     )
   }
 
-  relatedItems() {
-    this.step('relatedItems')
-    return Promise.resolve([])
+  relatedItems(dumpText: string): Promise<ContextItem[]> {
+    this.relatedTexts.push(dumpText)
+    try {
+      this.step('relatedItems')
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    return Promise.resolve(this.related)
   }
 
   deleteUnreviewedItems(captureId: string) {

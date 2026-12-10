@@ -156,14 +156,14 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - Store them in `items.embedding`.
   - Tests with the model mocked.
   - Needs a function deploy.
-- **C2 · `todo` · after C1 · Related items.**
+- **C2 · `done` · after C1 · Related items.**
   - A "Related" panel on each item, using `match_items`.
   - The sorter gets related items as context.
   - Its suggested links show in the app, where the owner can add or remove links.
-- **C3 · `todo` · after C2 · Idea map.** A simple SVG map of ideas and their links by category, without heavy dependencies.
+- **C3 · `done` · after C2 · Idea map.** A simple SVG map of ideas and their links by category, without heavy dependencies.
 
 ### Phase 5: app wrappers
-- **N1 · `todo` · Desktop wrapper (`apps/desktop`, Tauri).**
+- **N1 · `done` · Desktop wrapper (`apps/desktop`, Tauri).**
   - A window, a tray icon, and a global shortcut that opens quick capture.
   - A manually triggered GitHub Actions workflow that builds the Windows and macOS installers.
   - Rust isn't installed on the build PC, so write it without building it locally. The first CI run and install test are `needs-you`.

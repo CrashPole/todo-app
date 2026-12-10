@@ -1,0 +1,54 @@
+# Builds the Windows and Mac installers (apps/desktop). Only runs when started by hand.
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            targets: ''
+            args: --bundles nsis
+            installer: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          - name: mac
+            os: macos-latest
+            targets: x86_64-apple-darwin aarch64-apple-darwin
+            args: --bundles dmg --target universal-apple-darwin
+            installer: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the web app
+        run: npm run build
+        env:
+          KUTEOS_WEB_BASE: /
+      # Rust itself comes with GitHub's machines.
+      - name: Add the Mac's two processor types
+        if: matrix.targets != ''
+        run: rustup target add ${{ matrix.targets }}
+      - name: Build the installer
+        working-directory: apps/desktop
+        run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kuteos-${{ matrix.name }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error
+          retention-days: 14

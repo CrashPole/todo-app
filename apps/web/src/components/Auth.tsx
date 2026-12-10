@@ -3,11 +3,14 @@
 // onAuthStateChange listener in App.tsx.
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { isDesktop } from '../lib/desktop.ts'
 import { supabase } from '../lib/supabase.ts'
 
 type Mode = 'signin' | 'signup' | 'reset'
 
-const appUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).toString()
+/** Where links in emails lead. They open in a browser, so from the desktop app that is the website. */
+const appUrl = () =>
+  isDesktop ? 'https://kuteos.com/next/' : new URL(import.meta.env.BASE_URL, window.location.origin).toString()
 
 export function Auth() {
   const [mode, setMode] = useState<Mode>('signin')

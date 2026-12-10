@@ -14,6 +14,7 @@ import {
   useAppState,
 } from '../lib/store.ts'
 import { CategoryPicker, categoryById, KindPicker, ItemMeta } from './Item.tsx'
+import { LinkList } from './Related.tsx'
 
 /** The sorter filed this item under a category it is only suggesting: add or dismiss it in one tap. */
 function SuggestedCategoryHint({ item }: { item: ItemRow }) {
@@ -157,6 +158,7 @@ function TrayItem({ item }: { item: ItemRow }) {
       <ItemLinkLine item={item} />
       <ItemMeta item={item} showKind={false} />
       <SuggestedCategoryHint item={item} />
+      <LinkList item={item} />
       <div className="tray-actions">
         <div className="chips">
           <CategoryPicker item={item} />

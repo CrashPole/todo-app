@@ -4,10 +4,15 @@
 // of items that have none (new, edited, or from before this existed), newest first.
 //
 // 200 { embedded, remaining }: call again while `remaining` is above 0 and `embedded` too.
+//
+// With a body of { text }, embeds that text instead and stores nothing: process-capture
+// uses it to find items related to a dump.
+//
+// 200 { embedding }
 // 4xx/5xx { error }
 
 import { createClient } from '@supabase/supabase-js'
-import { embedPending, gteSmall, SupabaseEmbeddingStore } from '../_shared/embedding/embed.ts'
+import { embedPending, embedText, gteSmall, SupabaseEmbeddingStore } from '../_shared/embedding/embed.ts'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -28,6 +33,11 @@ Deno.serve(async (req) => {
     })
     const { data, error } = await db.auth.getUser(token)
     if (error || !data.user) return json({ error: 'Your session has expired. Sign in again.' }, 401)
+    const text = await requestText(req)
+    if (text) {
+      console.log(JSON.stringify({ fn: 'embed', text: true }))
+      return json({ embedding: await embedText(gteSmall, text) }, 200)
+    }
     const result = await embedPending(new SupabaseEmbeddingStore(db), gteSmall)
     // Counts only, never what the items say.
     console.log(JSON.stringify({ fn: 'embed', ...result }))
@@ -37,6 +47,12 @@ Deno.serve(async (req) => {
     return json({ error: "Couldn't prepare related items." }, 500)
   }
 })
+
+/** The text to embed, if the body asks for that. An empty or other body means "embed my items". */
+async function requestText(req: Request): Promise<string | null> {
+  const body = (await req.json().catch(() => null)) as { text?: unknown } | null
+  return typeof body?.text === 'string' && body.text.trim() ? body.text : null
+}
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

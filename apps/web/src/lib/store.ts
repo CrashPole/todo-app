@@ -7,7 +7,7 @@
 // - Changes show at once (optimistic) and are rolled back to the server's copy if the
 //   write fails.
 import { DEFAULT_CATEGORIES } from '@kuteos/core'
-import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
+import type { CaptureRow, CategoryRow, ItemLinkRow, ItemRow, MatchedItem } from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
@@ -25,6 +25,7 @@ import {
   type OutboxEntry,
   type OutboxSummary,
 } from './outbox.ts'
+import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related.ts'
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
 import { showToast } from './toast.ts'
@@ -36,6 +37,8 @@ export interface State {
   categories: CategoryRow[]
   items: ItemRow[]
   captures: CaptureRow[]
+  /** Connections between items. */
+  links: ItemLinkRow[]
   /** Data (cached or fresh) is in. */
   ready: boolean
   /** The server has answered at least once since sign-in. */
@@ -54,6 +57,7 @@ const EMPTY: State = {
   categories: [],
   items: [],
   captures: [],
+  links: [],
   ready: false,
   fresh: false,
   sync: 'idle',
@@ -98,9 +102,9 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    const { userId, ready, categories, items, captures } = state
+    const { userId, ready, categories, items, captures, links } = state
     if (!userId || !ready) return
-    void writeSnapshot(userId, { categories, items, captures, savedAt: new Date().toISOString() })
+    void writeSnapshot(userId, { categories, items, captures, links, savedAt: new Date().toISOString() })
   }, 500)
 }
 
@@ -122,6 +126,7 @@ export function openUser(userId: string): void {
       categories: snapshot.categories,
       items: snapshot.items,
       captures: snapshot.captures,
+      links: snapshot.links ?? [],
       ready: true,
     })
   })
@@ -212,6 +217,22 @@ async function fetchCaptures(): Promise<CaptureRow[]> {
   return data as CaptureRow[]
 }
 
+async function fetchLinks(): Promise<ItemLinkRow[]> {
+  const page = 1000
+  const all: ItemLinkRow[] = []
+  for (let from = 0; ; from += page) {
+    const { data, error } = await supabase
+      .from('item_links')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, from + page - 1)
+    if (error) throw error
+    all.push(...(data as ItemLinkRow[]))
+    if (data.length < page) return all
+  }
+}
+
 /** First visit: give the user the default categories. */
 async function seedCategories(): Promise<CategoryRow[]> {
   const rows = DEFAULT_CATEGORIES.map((c, i) => ({
@@ -267,7 +288,12 @@ async function doRefresh(): Promise<void> {
   const gen = generation
   if (!state.userId) return
   try {
-    let [categories, items, captures] = await Promise.all([fetchCategories(), fetchItems(), fetchCaptures()])
+    let [categories, items, captures, links] = await Promise.all([
+      fetchCategories(),
+      fetchItems(),
+      fetchCaptures(),
+      fetchLinks(),
+    ])
     if (gen !== generation) return
     if (categories.length === 0) categories = await seedCategories()
     if (gen !== generation) return
@@ -276,6 +302,7 @@ async function doRefresh(): Promise<void> {
       categories,
       items,
       captures,
+      links,
       ready: true,
       fresh: true,
       setupError: null,
@@ -300,21 +327,29 @@ async function doRefresh(): Promise<void> {
 // Realtime
 // ---------------------------------------------------------------------------
 
-type Table = 'items' | 'captures' | 'categories'
+type Table = 'items' | 'captures' | 'categories' | 'links'
+/** The database's names, where they differ. */
+const TABLES: Record<Table, string> = {
+  items: 'items',
+  captures: 'captures',
+  categories: 'categories',
+  links: 'item_links',
+}
 type Row = { id: string; updated_at?: string }
 
 function subscribe(userId: string): RealtimeChannel {
   const ch = supabase.channel(`kuteos:${userId}`)
-  for (const table of ['items', 'captures', 'categories'] as const) {
+  for (const table of Object.keys(TABLES) as Table[]) {
+    const name = TABLES[table]
     const filter = `user_id=eq.${userId}`
-    ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, (p) =>
+    ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: name, filter }, (p) =>
       upsertRow(table, p.new),
     )
-    ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter }, (p) =>
+    ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: name, filter }, (p) =>
       upsertRow(table, p.new),
     )
     // Deletes can't be filtered; RLS still only sends ids, so unknown ids are ignored.
-    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, (p) => {
+    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: name }, (p) => {
       const id = (p.old as Partial<Row>).id
       if (id) removeRow(table, id)
     })
@@ -569,6 +604,7 @@ async function readFailure(error: unknown): Promise<SorterFailure> {
 
 interface SorterResult {
   items?: Record<string, unknown>[]
+  links?: Record<string, unknown>[]
   new_categories?: Record<string, unknown>[]
 }
 
@@ -591,6 +627,7 @@ export async function sortCapture(captureId: string): Promise<void> {
   if (data) {
     for (const category of data.new_categories ?? []) upsertRow('categories', category)
     for (const item of data.items ?? []) upsertRow('items', item)
+    for (const link of data.links ?? []) upsertRow('links', link)
     if (data.items?.length) queueEmbedding()
   }
   if (failure && failure.code !== 'busy') console.warn('Kuteos: process-capture failed', failure, error)
@@ -728,16 +765,77 @@ export async function setDone(item: ItemRow, done: boolean): Promise<void> {
 export async function deleteItem(itemId: string): Promise<void> {
   const before = state.items.find((i) => i.id === itemId)
   if (!before) return
-  setState({ items: state.items.filter((i) => i.id !== itemId) })
+  // The server deletes the item's links with it.
+  const links = state.links.filter((l) => otherEnd(l, itemId))
+  setState({
+    items: state.items.filter((i) => i.id !== itemId),
+    links: state.links.filter((l) => !otherEnd(l, itemId)),
+  })
   const { error } = await supabase.from('items').delete().eq('id', itemId)
   if (error) return rollback("Couldn't delete that", error)
-  showToast(`Deleted: ${before.title}`, { label: 'Undo', run: () => void restoreItem(before) })
+  showToast(`Deleted: ${before.title}`, { label: 'Undo', run: () => void restoreItem(before, links) })
 }
 
-async function restoreItem(item: ItemRow): Promise<void> {
+async function restoreItem(item: ItemRow, links: ItemLinkRow[]): Promise<void> {
   upsertRow('items', item as unknown as Record<string, unknown>)
   const { error } = await supabase.from('items').insert(item)
-  if (error) await rollback("Couldn't bring it back", error)
+  if (error) return rollback("Couldn't bring it back", error)
+  // Links to anything deleted in the meantime stay gone.
+  const kept = links.filter((l) => state.items.some((i) => i.id === otherEnd(l, item.id)))
+  for (const link of kept) await saveLink(link)
+}
+
+// ---------------------------------------------------------------------------
+// Links between items
+// ---------------------------------------------------------------------------
+
+/** Ids of the items closest in meaning to this one, closest first. Empty if that can't be told. */
+export async function fetchRelated(itemId: string): Promise<string[]> {
+  const item = await supabase.from('items').select('embedding').eq('id', itemId).maybeSingle()
+  const embedding = (item.data as { embedding: string | null } | null)?.embedding
+  if (!embedding) return []
+  const { data, error } = await supabase.rpc('match_items', {
+    query_embedding: embedding,
+    // The item itself and anything already linked are among them.
+    match_count: RELATED_LIMIT + 12,
+    min_similarity: RELATED_SIMILARITY,
+  })
+  if (error) console.warn('Kuteos: could not find related items', error)
+  return ((data ?? []) as MatchedItem[]).map((m) => m.id)
+}
+
+async function saveLink(link: ItemLinkRow): Promise<void> {
+  // Items can be linked once, whichever way round.
+  if (state.links.some((l) => samePair(l, link))) return
+  upsertRow('links', link as unknown as Record<string, unknown>)
+  const { error } = await supabase.from('item_links').insert(link)
+  if (!error) return
+  // Another device linked them a moment ago: show that one.
+  if (isDuplicate(error)) return refresh()
+  await rollback("Couldn't link those", error)
+}
+
+/** Links two items by hand. */
+export async function addLink(fromItem: string, toItem: string): Promise<void> {
+  if (!state.userId || fromItem === toItem) return
+  await saveLink({
+    id: uuid(),
+    user_id: state.userId,
+    from_item: fromItem,
+    to_item: toItem,
+    reason: null,
+    source: 'user',
+    created_at: new Date().toISOString(),
+  })
+}
+
+export async function removeLink(linkId: string): Promise<void> {
+  const before = state.links.find((l) => l.id === linkId)
+  if (!before) return
+  removeRow('links', linkId)
+  const { error } = await supabase.from('item_links').delete().eq('id', linkId)
+  if (error) return rollback("Couldn't remove that link", error)
+  showToast('Link removed', { label: 'Undo', run: () => void saveLink(before) })
 }
 
 // ---------------------------------------------------------------------------

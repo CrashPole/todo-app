@@ -4,7 +4,7 @@ import { SupabaseStore } from '../store.ts'
 import { CAPTURE_ID, USER_ID } from './fakes.ts'
 
 /** A SupabaseStore whose HTTP calls are recorded and answered with `reply`. */
-function recordingStore(reply: unknown = []) {
+function recordingStore(reply: unknown | ((url: URL) => unknown) = []) {
   const requests: { method: string; url: URL; body: unknown; headers: Headers }[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init)
@@ -14,7 +14,8 @@ function recordingStore(reply: unknown = []) {
       body: request.body ? await request.json() : null,
       headers: request.headers,
     })
-    return new Response(JSON.stringify(reply), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const answer = typeof reply === 'function' ? reply(new URL(request.url)) : reply
+    return new Response(JSON.stringify(answer), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
   const db = createClient('https://example.supabase.co', 'anon-key', {
     global: { fetch, headers: { Authorization: 'Bearer user-token' } },
@@ -70,4 +71,27 @@ Deno.test('a sort slot is taken in the database, as the user', async () => {
   assert.deepEqual(requests[0].body, { daily_limit: 20 })
   assert.equal(requests[0].headers.get('Authorization'), 'Bearer user-token')
   assert.equal(await recordingStore(false).store.takeSortSlot(20), false)
+})
+
+Deno.test('related items: embeds the dump, searches, and keeps open items closest first', async () => {
+  const { store, requests } = recordingStore((url: URL) => {
+    if (url.pathname === '/functions/v1/embed') return { embedding: [0.5, 0.25] }
+    if (url.pathname.endsWith('/match_items')) return [{ id: 'near' }, { id: 'done' }, { id: 'far' }]
+    return [{ id: 'far' }, { id: 'near' }]
+  })
+  const found = await store.relatedItems('a dump', 1, ['done', 'archived'], CAPTURE_ID)
+  assert.deepEqual(found.map((i) => i.id), ['near'])
+  const [embed, match, items] = requests
+  assert.deepEqual(embed.body, { text: 'a dump' })
+  assert.equal(embed.headers.get('Authorization'), 'Bearer user-token')
+  assert.deepEqual(match.body, { query_embedding: '[0.5,0.25]', match_count: 3, min_similarity: 0.75 })
+  assert.equal(items.url.searchParams.get('id'), 'in.(near,done,far)')
+  assert.equal(items.url.searchParams.get('status'), 'not.in.(done,archived)')
+  assert.equal(items.url.searchParams.get('or'), `(capture_id.is.null,capture_id.neq.${CAPTURE_ID})`)
+})
+
+Deno.test('related items: none when the embed function gives no embedding', async () => {
+  const { store, requests } = recordingStore({ embedded: 0, remaining: 0 })
+  assert.deepEqual(await store.relatedItems('a dump', 12, [], CAPTURE_ID), [])
+  assert.equal(requests.length, 1)
 })

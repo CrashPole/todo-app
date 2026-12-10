@@ -270,6 +270,7 @@ Deno.test('a link dump reads the page into the prompt and returns suggested read
 
   const result = await processCapture(deps, CAPTURE_ID)
   assert.deepEqual(readUrls, [url])
+  assert.deepEqual(store.relatedTexts, ['Why small tools last\nNotes on durable personal software.'])
   assert.ok(requests[0].user.includes('<page>\nTitle: Why small tools last'))
   assert.ok(requests[0].user.includes('Longer article text here.'))
   assert.deepEqual(
@@ -348,4 +349,39 @@ Deno.test('if the limit cannot be checked, the sorter is not called', async () =
   await rejectsWith(processCapture(deps, CAPTURE_ID), 'internal', 500)
   assert.equal(requests.length, 0)
   assert.equal(store.captures.get(CAPTURE_ID)!.status, 'failed')
+})
+
+Deno.test('related items come first in the prompt, once each, and can be linked to', async () => {
+  const store = new FakeStore({
+    capture: capture(),
+    categories: CATEGORIES,
+    items: [itemRow({ id: 'recent-1', title: 'Recent' }), itemRow({ id: 'both-1', title: 'Recent and related' })],
+  })
+  store.related = [
+    { id: 'old-1', kind: 'idea', title: 'Old but related', category_id: null },
+    { id: 'both-1', kind: 'task', title: 'Recent and related', category_id: null },
+  ]
+  const { deps, requests } = setup(store, sorterOutput({ links: [{ from: 'n1', to: 'old-1', reason: 'same idea' }] }))
+  const result = await processCapture(deps, CAPTURE_ID)
+  const ids = [...requests[0].user.matchAll(/- id (\S+):/g)].map((m) => m[1])
+  assert.deepEqual(ids, ['old-1', 'both-1', 'recent-1'])
+  assert.deepEqual(result.links.map((l) => l.to_item), ['old-1'])
+  assert.deepEqual(store.relatedTexts, ['call mum tonight, buy milk'])
+})
+
+Deno.test('a dump still sorts when related items cannot be found', async () => {
+  const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
+  store.failOn = 'relatedItems'
+  const result = await processCapture(setup(store).deps, CAPTURE_ID)
+  assert.equal(result.status, 'done')
+  assert.equal(result.items.length, 2)
+})
+
+Deno.test('a bare link with no page behind it is not searched for related items', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'link', raw_text: null, url: 'https://example.com/a' }),
+    categories: CATEGORIES,
+  })
+  await processCapture(setup(store).deps, CAPTURE_ID)
+  assert.deepEqual(store.relatedTexts, [])
 })

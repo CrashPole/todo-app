@@ -40,15 +40,21 @@ export function itemText(item: Pick<PendingItem, 'title' | 'body'>): string {
     .slice(0, MAX_CHARS)
 }
 
+/** Embeds a piece of text, checking that the answer has the shape the database expects. */
+export async function embedText(embed: Embedder, text: string): Promise<number[]> {
+  const embedding = await embed(text.trim().slice(0, MAX_CHARS))
+  if (embedding.length !== DIMENSIONS || !embedding.every(Number.isFinite)) {
+    throw new Error('The embedding model gave an answer of the wrong shape.')
+  }
+  return embedding
+}
+
 /** Embeds one batch of the user's items that have no embedding yet. */
 export async function embedPending(store: EmbeddingStore, embed: Embedder, limit = BATCH_SIZE): Promise<EmbedResult> {
   const { items, total } = await store.pending(limit)
   let embedded = 0
   for (const item of items) {
-    const embedding = await embed(itemText(item))
-    if (embedding.length !== DIMENSIONS || !embedding.every(Number.isFinite)) {
-      throw new Error('The embedding model gave an answer of the wrong shape.')
-    }
+    const embedding = await embedText(embed, itemText(item))
     if (await store.save(item, embedding)) embedded++
   }
   return { embedded, remaining: Math.max(0, total - embedded) }

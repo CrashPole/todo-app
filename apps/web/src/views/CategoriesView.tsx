@@ -1,5 +1,5 @@
 import type { CategoryRow } from '@kuteos/core'
-import { Check, X } from 'lucide-react'
+import { Check, Waypoints, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { NamedIcon } from '../components/icons.tsx'
 import { ItemRowView } from '../components/Item.tsx'
@@ -119,6 +119,10 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
               <NamedIcon name={current.category?.icon} size={20} />
             </span>
             {current.label}
+            <a className="ghost small push" href="#ideas">
+              <Waypoints size={14} />
+              Idea map
+            </a>
           </h2>
           {groups.length === 0 && ready && <p className="empty">Nothing open here.</p>}
           {groups.map((g) => (

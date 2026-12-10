@@ -22,6 +22,12 @@ const LINK_COLUMNS = 'id,from_item,to_item,reason,source'
 
 const UNIQUE_VIOLATION = '23505'
 
+/** Related items only help the sorter, so it doesn't wait long for them. */
+const EMBED_TIMEOUT_MS = 8_000
+const MAX_EMBED_CHARS = 2_000
+/** gte-small scores even unrelated texts around 0.7, so this only leaves out the clearly unrelated. */
+const MIN_SIMILARITY = 0.75
+
 /**
  * The Store backed by Supabase. The client carries the caller's JWT, so Row Level Security
  * limits every query to that user's rows.
@@ -104,14 +110,43 @@ export class SupabaseStore implements Store {
     return (data ?? []) as ContextItem[]
   }
 
-  relatedItems(_dumpText: string, _limit: number): Promise<ContextItem[]> {
-    // Phase 4: embed the dump with the built-in gte-small model and search with match_items:
-    //   const session = new Supabase.ai.Session('gte-small')
-    //   const embedding = await session.run(dumpText, { mean_pool: true, normalize: true })
-    //   const { data } = await this.db.rpc('match_items',
-    //     { query_embedding: embedding, match_count: limit })
-    // Until items have embeddings, the sorter sees the most recent open items instead.
-    return Promise.resolve([])
+  async relatedItems(
+    dumpText: string,
+    limit: number,
+    doneStatuses: string[],
+    exceptCaptureId: string,
+  ): Promise<ContextItem[]> {
+    // The `embed` function does the embedding: it runs on its own computing allowance, so
+    // it can't cut this sort short.
+    const embedded = await this.db.functions.invoke<{ embedding?: number[] }>('embed', {
+      body: { text: dumpText.slice(0, MAX_EMBED_CHARS) },
+      timeout: EMBED_TIMEOUT_MS,
+    })
+    if (embedded.error) throw new Error(`Couldn't embed the dump: ${embedded.error.message}`)
+    const embedding = embedded.data?.embedding
+    if (!Array.isArray(embedding)) return []
+    const found = await this.db.rpc('match_items', {
+      query_embedding: JSON.stringify(embedding),
+      // Finished items and this dump's own are dropped below, so ask for more than needed.
+      match_count: Math.min(limit * 3, 50),
+      min_similarity: MIN_SIMILARITY,
+    })
+    check(found.error, 'looking for related items')
+    const ids = ((found.data ?? []) as { id: string }[]).map((m) => m.id)
+    if (!ids.length) return []
+    let query = this.db
+      .from('items')
+      .select('id,kind,title,category_id')
+      .in('id', ids)
+      .or(`capture_id.is.null,capture_id.neq.${exceptCaptureId}`)
+    if (doneStatuses.length) query = query.not('status', 'in', `(${doneStatuses.join(',')})`)
+    const { data, error } = await query
+    check(error, 'reading related items')
+    // Closest first, as match_items ordered them.
+    const rank = new Map(ids.map((id, i) => [id, i]))
+    return ((data ?? []) as ContextItem[])
+      .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+      .slice(0, limit)
   }
 
   async deleteUnreviewedItems(captureId: string): Promise<void> {
