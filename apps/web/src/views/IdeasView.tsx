@@ -1,26 +1,45 @@
 // The idea map: open ideas in a box per category, with lines for the links between them.
 // Picking one highlights what it connects to and opens it below.
 import { ArrowLeft } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ItemEditor } from '../components/Item.tsx'
-import { layoutMap, mapContent, type IdeaMap, type MapNode } from '../lib/map.ts'
+import { layoutMap, mapContent, NODE_FONT_SIZE, type IdeaMap, type MapNode, type MeasureText } from '../lib/map.ts'
 import { otherEnd } from '../lib/related.ts'
 import { useAppState } from '../lib/store.ts'
 
-/** The width of an element, kept up to date. */
-function useWidth() {
+/** The width of an element and a text measurer using its computed font, kept up to date. */
+function useMapMetrics() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
+  const [measure, setMeasure] = useState<MeasureText | undefined>(undefined)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => setWidth(Math.floor(el.clientWidth))
-    measure()
-    const observer = new ResizeObserver(measure)
+    const update = () => setWidth(Math.floor(el.clientWidth))
+    update()
+
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      const fontFamily = getComputedStyle(el).fontFamily || 'sans-serif'
+      ctx.font = `${NODE_FONT_SIZE}px ${fontFamily}`
+      if (ctx.measureText('M').width > 0) {
+        setMeasure(() => (text: string) => {
+          const metrics = ctx.measureText(text)
+          const ink =
+            Number.isFinite(metrics.actualBoundingBoxLeft) && Number.isFinite(metrics.actualBoundingBoxRight)
+              ? metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight
+              : 0
+          return Math.max(metrics.width, ink)
+        })
+      }
+    }
+
+    const observer = new ResizeObserver(update)
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  return { ref, width }
+  return { ref, width, measure }
 }
 
 function Node({
@@ -35,6 +54,7 @@ function Node({
   onSelect: () => void
 }) {
   const { item, x, y, w, h, lines } = node
+  const clipId = `map-node-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const className = ['map-node', selected && 'selected', faded && 'faded', item.kind !== 'idea' && 'other']
     .filter(Boolean)
     .join(' ')
@@ -53,8 +73,13 @@ function Node({
       }}
     >
       <title>{item.title}</title>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={x + 4} y={y + 2} width={Math.max(0, w - 8)} height={Math.max(0, h - 4)} rx={8} />
+        </clipPath>
+      </defs>
       <rect x={x} y={y} width={w} height={h} rx={12} style={{ stroke: node.colour ?? undefined }} />
-      <text x={x + w / 2} textAnchor="middle" aria-hidden="true">
+      <text x={x + w / 2} textAnchor="middle" aria-hidden="true" clipPath={`url(#${clipId})`}>
         {lines.map((line, i) => (
           <tspan key={i} x={x + w / 2} y={y + h / 2 + 4.5 + (i - (lines.length - 1) / 2) * 16}>
             {line}
@@ -106,9 +131,9 @@ export function MapSvg({ map, selectedId, onSelect }: { map: IdeaMap; selectedId
 export function IdeasView() {
   const { items, links, categories, ready } = useAppState()
   const [picked, setPicked] = useState<string | null>(null)
-  const { ref, width } = useWidth()
+  const { ref, width, measure } = useMapMetrics()
   const content = useMemo(() => mapContent(items, links), [items, links])
-  const map = useMemo(() => (width > 0 ? layoutMap(content, categories, width) : null), [content, categories, width])
+  const map = useMemo(() => (width > 0 ? layoutMap(content, categories, width, measure) : null), [content, categories, width, measure])
   // Finished or deleted while it was open: nothing is picked any more.
   const selected = content.items.find((i) => i.id === picked) ?? null
 

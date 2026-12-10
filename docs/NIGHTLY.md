@@ -172,7 +172,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
 - **N2 · `needs-you` · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime.
 
 ### Fixes from the review
-- **F1 · `todo` · Idea map polish.**
+- **F1 · `done` · Idea map polish.**
   - Titles with wide letters can spill out of their box. Make every title fit, with non-Latin letters too.
   - When an idea is picked, lines show through the faded ideas. Keep faded titles readable.
   - Tests for the title fitting.

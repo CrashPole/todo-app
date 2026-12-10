@@ -1,6 +1,6 @@
 import type { CategoryRow, ItemLinkRow, ItemRow } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
-import { layoutMap, mapContent, wrapTitle } from '../src/lib/map.ts'
+import { estimateTextWidth, layoutMap, mapContent, wrapTitle } from '../src/lib/map.ts'
 
 const at = '2026-12-01T10:00:00.000Z'
 
@@ -96,10 +96,94 @@ describe('the layout', () => {
 })
 
 describe('wrapping a title', () => {
+  const fixed10 = (text: string) => Array.from(text).length * 10
+
   it('breaks between words and marks what was cut', () => {
-    expect(wrapTitle('Plant app', 12)).toEqual(['Plant app'])
-    expect(wrapTitle('An app for plants', 10)).toEqual(['An app for', 'plants'])
-    expect(wrapTitle('An app that waters plants on time', 10)).toEqual(['An app', 'that…'])
-    expect(wrapTitle('Supercalifragilistic', 10)).toEqual(['Supercali…'])
+    expect(wrapTitle('Plant app', 120, 2, fixed10)).toEqual(['Plant app'])
+    expect(wrapTitle('An app for plants', 100, 2, fixed10)).toEqual(['An app for', 'plants'])
+    expect(wrapTitle('An app that waters plants on time', 100, 2, fixed10)).toEqual(['An app', 'that…'])
+    expect(wrapTitle('Supercalifragilistic', 100, 1, fixed10)).toEqual(['Supercali…'])
+    expect(wrapTitle('Supercalifragilistic', 100, 2, fixed10)).toEqual(['Supercalif', 'ragilistic'])
+    expect(wrapTitle('   ', 100, 2, fixed10)).toEqual([''])
+  })
+
+  it('gives wide letters more room than narrow ones so every line fits', () => {
+    const maxWidth = 115
+    const narrow = wrapTitle('iiiiiiiiiiiiiiiiiiii', maxWidth)
+    const wide = wrapTitle('WWWWWWWWWWWWWWWWWWWW', maxWidth)
+    expect(narrow).toEqual(['iiiiiiiiiiiiiiiiiiii'])
+    expect(wide.length).toBe(2)
+    expect(wide[1].endsWith('…')).toBe(true)
+    for (const line of wide) expect(estimateTextWidth(line)).toBeLessThanOrEqual(maxWidth)
+    expect(wide[0].length).toBeLessThan(narrow[0].length)
+  })
+
+  it('fits non-Latin scripts, CJK without spaces, combining marks, and emoji', () => {
+    const maxWidth = 115
+    const titles = [
+      'Железничка станица у Београду и Новом Саду',
+      'ЖШЩЮЫФМДЉЊЏЖШЩЮЫФМДЉЊЏ',
+      'Šta ćeš đe ćeš čuvati žuti kišobran',
+      `C\u030Cu\u0301v\u030Ca\u0301t\u030Ci\u0301 `.repeat(6),
+      '植物に自動で水をやるアプリのアイデア。',
+      '한국어 아이디어 지도 테스트 제목입니다',
+      'Μαθηματικά και Φιλοσοφία Ωμέγα Ψυχή',
+      'تطبيق لتنظيم الأفكار والملاحظات اليومية',
+      '🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱',
+      '👨‍👩‍👧‍👦🇷🇸👨‍👩‍👧‍👦🇷🇸👨‍👩‍👧‍👦🇷🇸👨‍👩‍👧‍👦🇷🇸👨‍👩‍👧‍👦🇷🇸',
+    ]
+
+    for (const title of titles) {
+      const lines = wrapTitle(title, maxWidth)
+      expect(lines.length).toBeGreaterThanOrEqual(1)
+      expect(lines.length).toBeLessThanOrEqual(2)
+      for (const line of lines) {
+        expect(estimateTextWidth(line)).toBeLessThanOrEqual(maxWidth)
+        // No broken UTF-16 surrogate halves.
+        expect(line).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+      }
+    }
+
+    // CJK without spaces wraps onto two lines instead of leaving the second line empty.
+    const cjk = wrapTitle('植物に自動で水をやるアプリのアイデア。', maxWidth)
+    expect(cjk).toHaveLength(2)
+    expect(cjk[1].endsWith('…')).toBe(true)
+
+    // Hangul syllables count as one wide glyph each, not three decomposed Jamo.
+    expect(estimateTextWidth('한국어')).toBe(42)
+  })
+
+  it('trims the last line when adding an ellipsis would overflow', () => {
+    // 10 chars at 10px each fills maxWidth exactly; adding "…" requires trimming one char.
+    expect(wrapTitle('firstline secondline third', 100, 2, fixed10)).toEqual(['firstline', 'secondlin…'])
+    // Trailing spaces before the ellipsis are stripped (5 chars 'd e f' -> pop 'f' -> 'd e ' -> 'd e…').
+    expect(wrapTitle('a b c d e f g', 50, 2, fixed10)).toEqual(['a b c', 'd e…'])
+    // Combining marks stay attached to their base letter when truncating.
+    const nfd = wrapTitle('a\u0301b\u0301c\u0301d\u0301e\u0301', 40, 1, (s) => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)].length * 10)
+    expect(nfd).toEqual(['a\u0301b\u0301c\u0301…'])
+  })
+
+  it('keeps every node title inside its box in layoutMap with default and custom measurers', () => {
+    const tricky = [
+      item('caps', { title: 'WWWWWW MMMMMM ALL CAPS TITLE' }),
+      item('cyr', { title: 'ЖШЩЮЫФ ЉЊЏ Широка ћирилица' }),
+      item('cjk', { title: '植物に自動で水をやるアプリのアイデア' }),
+      item('emoji', { title: '🌱🪴🌿🌻🌼🌷🌸🌺🍄🌵🌴🌳🌲' }),
+    ]
+    const heavy = (text: string) => Array.from(text).length * 14
+    for (const width of [300, 360, 700]) {
+      const mapDefault = layoutMap({ items: tricky, links: [] }, categories, width)
+      for (const node of mapDefault.nodes) {
+        for (const line of node.lines) {
+          expect(estimateTextWidth(line)).toBeLessThanOrEqual(node.w - 20)
+        }
+      }
+      const mapCustom = layoutMap({ items: tricky, links: [] }, categories, width, heavy)
+      for (const node of mapCustom.nodes) {
+        for (const line of node.lines) {
+          expect(heavy(line)).toBeLessThanOrEqual(node.w - 20)
+        }
+      }
+    }
   })
 })

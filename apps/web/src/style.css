@@ -1367,9 +1367,26 @@ a.article-title:hover {
   stroke-width: 3;
 }
 
-.map-node.faded,
 .map-link.faded {
   opacity: 0.25;
+}
+
+/* Faded nodes keep an opaque fill so link lines behind them never show through their titles. */
+.map-node.faded rect {
+  fill: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  stroke-opacity: 0.35;
+}
+
+.map-node.other.faded rect {
+  fill: var(--surface);
+}
+
+.map-node.faded:focus-visible rect {
+  stroke-opacity: 1;
+}
+
+.map-node.faded text {
+  fill: var(--muted);
 }
 
 /* The picked idea stays in reach however long the map is. */
