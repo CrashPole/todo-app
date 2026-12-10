@@ -125,7 +125,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - `sorter:samples` gets a provider option, so the owner can compare the two. Don't run it.
   - Tests with the network mocked. Update the function's README, PLAN.md and this file where they say Claude sorts.
   - Needs a function deploy and the `GEMINI_API_KEY` secret.
-- **G2 · `todo` · after G1 · Daily limit per person.**
+- **G2 · `done` · after G1 · Daily limit per person.**
   - Anyone with an account can sort up to 20 dumps a day (`SORTER_DAILY_LIMIT`). Past that, dumps are still saved and can be sorted the next day, and the app says so.
   - Counted on the server, so deleting a dump doesn't reset the count and nobody can edit their own.
   - Tests for the limit and for the database rules.

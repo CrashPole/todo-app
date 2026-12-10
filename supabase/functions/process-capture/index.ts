@@ -7,15 +7,18 @@
 //
 // 200 { capture_id, status: "done", already_done, summary, items, links, new_categories }
 // 4xx/5xx { error, code, capture_id? }. When sorting fails the capture is also left with
-// status "failed" and the same `error`, and calling again retries it.
+// status "failed" and the same `error`, and calling again retries it. Past the daily limit
+// (429 daily_limit) it goes back to "queued" instead, to be sorted another day.
 //
 // Secrets: GEMINI_API_KEY (or ANTHROPIC_API_KEY).
-// Optional: SORTER_PROVIDER ("gemini" | "claude"), SORTER_MODEL, SORTER_EFFORT, SORTER_DEADLINE_MS.
+// Optional: SORTER_PROVIDER ("gemini" | "claude"), SORTER_MODEL, SORTER_EFFORT, SORTER_DEADLINE_MS,
+// SORTER_DAILY_LIMIT (sorts per person per day, 20 by default).
 
 import { createClient } from '@supabase/supabase-js'
 import { readLink } from '../_shared/link-reader/read-link.ts'
 import { CONTRACT } from './contract.ts'
 import { ProcessError, toProcessError } from './errors.ts'
+import { dailyLimit } from './limit.ts'
 import { processCapture } from './pipeline.ts'
 import { createSorter, resolveSorterConfig } from './sorter.ts'
 import { SupabaseStore } from './store.ts'
@@ -55,6 +58,7 @@ Deno.serve(async (req) => {
         sort: createSorter({ ...sorterConfig, contract: CONTRACT }),
         readLink: (url) => readLink(url),
         contract: CONTRACT,
+        dailyLimit: dailyLimit(Deno.env.get('SORTER_DAILY_LIMIT')),
         timeZone: body.timeZone,
         // Logs ids, models and token counts only, never the dump itself.
         log: (message, extra) => console.log(JSON.stringify({ fn: 'process-capture', message, ...extra })),

@@ -335,6 +335,11 @@ export function captureState(
   return { label: 'Waiting to be sorted', tone: 'waiting', canRetry: true }
 }
 
+/** Why a saved dump is still waiting (the daily limit), in words meant for the user. */
+export function waitingNote(capture: CaptureRow): string | null {
+  return capture.status === 'queued' ? capture.error : null
+}
+
 /** Newest first. */
 export function byNewest<T extends { created_at: Timestamp }>(a: T, b: T): number {
   return b.created_at.localeCompare(a.created_at)

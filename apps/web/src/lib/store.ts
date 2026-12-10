@@ -578,7 +578,8 @@ export async function sortCapture(captureId: string): Promise<void> {
   if (gen !== generation || !failure || failure.code === 'busy') return
   const capture = state.captures.find((c) => c.id === captureId)
   // A failed sort is shown on the dump itself; anything else gets a short note.
-  if (failure.message && capture?.status !== 'failed' && failure.code !== 'not_supported') showToast(`Couldn't sort that dump: ${failure.message}`)
+  if (failure.code === 'daily_limit' && failure.message) showToast(failure.message)
+  else if (failure.message && capture?.status !== 'failed' && failure.code !== 'not_supported') showToast(`Couldn't sort that dump: ${failure.message}`)
 }
 
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */

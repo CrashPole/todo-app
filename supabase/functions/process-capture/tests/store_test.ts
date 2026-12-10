@@ -61,3 +61,13 @@ Deno.test('items are inserted without the embedding and come back in the sorter 
   assert.equal(requests[0].method, 'POST')
   assert.ok(!requests[0].url.searchParams.get('select')!.includes('embedding'))
 })
+
+Deno.test('a sort slot is taken in the database, as the user', async () => {
+  const { store, requests } = recordingStore(true)
+  assert.equal(await store.takeSortSlot(20), true)
+  assert.equal(requests[0].method, 'POST')
+  assert.equal(requests[0].url.pathname, '/rest/v1/rpc/take_sort_slot')
+  assert.deepEqual(requests[0].body, { daily_limit: 20 })
+  assert.equal(requests[0].headers.get('Authorization'), 'Bearer user-token')
+  assert.equal(await recordingStore(false).store.takeSortSlot(20), false)
+})

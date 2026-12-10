@@ -246,6 +246,7 @@ Deno.test('pipeline with Gemini logs ids/model/usage only and leaves dump saved 
       store,
       sort: okSort,
       contract: CONTRACT,
+      dailyLimit: 20,
       newId: sequentialIds('g'),
       log: (message, extra) => logs.push({ message, extra }),
     },
@@ -270,7 +271,7 @@ Deno.test('pipeline with Gemini logs ids/model/usage only and leaves dump saved 
       Promise.resolve(jsonResponse({ error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota' } }, 429)),
   })
   await assert.rejects(
-    processCapture({ store: store2, sort: exhaustedSort, contract: CONTRACT }, CAPTURE_ID),
+    processCapture({ store: store2, sort: exhaustedSort, contract: CONTRACT, dailyLimit: 20 }, CAPTURE_ID),
     /allowance has been reached/,
   )
   const failed = store2.captures.get(CAPTURE_ID)!

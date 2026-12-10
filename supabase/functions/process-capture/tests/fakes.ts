@@ -122,6 +122,7 @@ export class FakeStore implements Store {
   items: ItemRow[] = []
   links: ItemLinkRow[] = []
   calls: string[] = []
+  sortsToday = 0
   /** Make a method throw, e.g. failOn = 'insertItems'. */
   failOn: string | null = null
 
@@ -251,6 +252,19 @@ export class FakeStore implements Store {
     this.step('failCapture')
     Object.assign(this.captures.get(id)!, { status: 'failed', error })
     return Promise.resolve()
+  }
+
+  requeueCapture(id: string, note: string) {
+    this.step('requeueCapture')
+    Object.assign(this.captures.get(id)!, { status: 'queued', error: note })
+    return Promise.resolve()
+  }
+
+  takeSortSlot(dailyLimit: number) {
+    this.step('takeSortSlot')
+    if (this.sortsToday >= dailyLimit) return Promise.resolve(false)
+    this.sortsToday++
+    return Promise.resolve(true)
   }
 }
 

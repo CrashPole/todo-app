@@ -17,6 +17,7 @@ import {
   nowItems,
   statusPatch,
   UNFILED,
+  waitingNote,
 } from '../src/lib/logic.ts'
 
 const TODAY = '2026-12-09' // a Wednesday
@@ -233,6 +234,14 @@ describe('dump status', () => {
     expect(captureState(capture('queued'), true, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
     expect(captureState(capture('failed'), true, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
     expect(captureState(capture('sorting'), false, 0, now)).toMatchObject({ label: 'Sorting…', canRetry: false })
+  })
+
+  it('says why a dump is waiting, but only while it waits', () => {
+    const note = "You've reached today's limit of 20 sorts."
+    expect(waitingNote({ ...capture('queued'), error: note })).toBe(note)
+    expect(captureState({ ...capture('queued'), error: note }, false, 0, now)).toMatchObject({ canRetry: true })
+    expect(waitingNote({ ...capture('failed'), error: 'boom' })).toBeNull()
+    expect(waitingNote(capture('queued'))).toBeNull()
   })
 
   it('offers a retry when a sort has been stuck for over ten minutes', () => {
