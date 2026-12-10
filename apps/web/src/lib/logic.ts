@@ -195,6 +195,53 @@ export function activeCategories(categories: readonly CategoryRow[]): CategoryRo
 }
 
 // ---------------------------------------------------------------------------
+// Reading view.
+// ---------------------------------------------------------------------------
+
+export const READING_STATUSES = ['unread', 'read', 'archived'] as const
+export type ReadingStatus = (typeof READING_STATUSES)[number]
+
+/** An article's status; anything unexpected counts as unread, so it can't disappear. */
+export function readingStatus(item: Pick<ItemRow, 'status'>): ReadingStatus {
+  return READING_STATUSES.find((s) => s === item.status) ?? 'unread'
+}
+
+/** The item's link, if it is one a browser can safely open. */
+export function itemUrl(item: Pick<ItemRow, 'data'>): string | null {
+  const url = item.data?.url
+  return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null
+}
+
+export interface ReadingGroup {
+  key: string
+  label: string
+  colour: string | null
+  items: ItemRow[]
+}
+
+/** Articles with one status, by category: reading categories first, "Unfiled" last. */
+export function readingGroups(
+  items: readonly ItemRow[],
+  categories: readonly CategoryRow[],
+  status: ReadingStatus,
+): ReadingGroup[] {
+  const active = activeCategories(categories)
+  const ids = new Set(active.map((c) => c.id))
+  const byKey = new Map<string, ItemRow[]>()
+  for (const item of items) {
+    if (item.kind !== 'article' || readingStatus(item) !== status) continue
+    const key = categoryKey(item, ids)
+    byKey.set(key, [...(byKey.get(key) ?? []), item])
+  }
+  const ordered = [...active.filter((c) => c.scope === 'reading'), ...active.filter((c) => c.scope !== 'reading')]
+  const groups = ordered.map((c) => ({ key: c.id, label: c.name, colour: c.colour }))
+  return [...groups, { key: UNFILED, label: 'Unfiled', colour: null }].flatMap((g) => {
+    const list = byKey.get(g.key)
+    return list ? [{ ...g, items: list.sort(compareItems) }] : []
+  })
+}
+
+// ---------------------------------------------------------------------------
 // Changes to an item.
 // ---------------------------------------------------------------------------
 

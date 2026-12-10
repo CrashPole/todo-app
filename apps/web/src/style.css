@@ -331,10 +331,10 @@ h2 {
   .tab {
     flex: none;
     flex-direction: row;
-    gap: 8px;
-    padding: 8px 14px;
+    gap: 6px;
+    padding: 8px 10px;
     border-radius: 999px;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
   }
 
   .tab .tab-icon svg {
@@ -1014,6 +1014,49 @@ h2 {
 
 .pinned {
   color: var(--accent-text);
+}
+
+/* ---------- Reading ---------- */
+
+.article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.article:last-child {
+  border-bottom: 0;
+}
+
+.article p {
+  margin: 3px 0 0;
+}
+
+.article-title {
+  color: var(--text);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+a.article-title:hover {
+  text-decoration: underline;
+}
+
+.article-body {
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.article-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 6px 0 0 -10px;
+}
+
+.article .editor {
+  margin-left: 0;
 }
 
 /* ---------- Item editor ---------- */

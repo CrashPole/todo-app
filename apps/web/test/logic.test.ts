@@ -11,10 +11,13 @@ import {
   dumpLink,
   groupByKind,
   isDone,
+  itemUrl,
   kindPatch,
   linkHost,
   localDate,
   nowItems,
+  readingGroups,
+  readingStatus,
   statusPatch,
   UNFILED,
   waitingNote,
@@ -280,5 +283,48 @@ describe('link dumps', () => {
     expect(linkHost('https://www.instagram.com/p/abc/')).toBe('instagram.com')
     expect(linkHost('https://example.substack.com/p/post')).toBe('example.substack.com')
     expect(linkHost('not a url')).toBe('not a url')
+  })
+})
+
+describe('reading view', () => {
+  const reading = category({ name: 'Essays', scope: 'reading' })
+  const work = category({ name: 'Work' })
+  const suggested = category({ name: 'New theme', scope: 'reading', status: 'suggested' })
+  const article = (over: Partial<ItemRow>) => item({ kind: 'article', status: 'unread', ...over })
+
+  it('groups articles with reading categories first and unfiled ones last', () => {
+    const groups = readingGroups(
+      [
+        article({ title: 'loose' }),
+        article({ title: 'not approved yet', category_id: suggested.id }),
+        article({ title: 'at work', category_id: work.id }),
+        article({ title: 'essay', category_id: reading.id }),
+        article({ title: 'finished essay', category_id: reading.id, status: 'read' }),
+        item({ title: 'a task', category_id: reading.id }),
+      ],
+      [work, reading, suggested],
+      'unread',
+    )
+    expect(groups.map((g) => [g.label, g.items.length])).toEqual([
+      ['Essays', 1],
+      ['Work', 1],
+      ['Unfiled', 2],
+    ])
+  })
+
+  it('shows read and archived articles on their own', () => {
+    const list = [article({}), article({ status: 'read' }), article({ status: 'archived' })]
+    expect(readingGroups(list, [], 'read').flatMap((g) => g.items)).toEqual([list[1]])
+    expect(readingGroups(list, [], 'archived').flatMap((g) => g.items)).toEqual([list[2]])
+  })
+
+  it('keeps an article with an unknown status visible', () => {
+    expect(readingStatus({ status: 'open' })).toBe('unread')
+  })
+
+  it('opens web links only', () => {
+    expect(itemUrl({ data: { url: 'https://example.com/a' } })).toBe('https://example.com/a')
+    expect(itemUrl({ data: { url: 'javascript:alert(1)' } })).toBeNull()
+    expect(itemUrl({ data: {} })).toBeNull()
   })
 })

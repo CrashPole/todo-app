@@ -143,7 +143,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - `process-capture` reads the page, then the sorter files it as an article or a job.
   - Suggested reading categories can be approved in the app.
   - Needs a function deploy.
-- **L3 · `todo` · after L2 · Reading view.** Articles grouped by reading category, marked unread, read or archived, each opening the original.
+- **L3 · `done` · after L2 · Reading view.** Articles grouped by reading category, marked unread, read or archived, each opening the original.
 - **L4 · `todo` · after L2 · Jobs board.**
   - Columns: saved → applying → applied → interview → offer/closed.
   - Each card shows the deadline and company.
