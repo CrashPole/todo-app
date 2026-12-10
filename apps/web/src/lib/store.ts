@@ -132,7 +132,7 @@ export function connect(): void {
   const userId = state.userId
   if (!userId || channel) return
   setState({ sync: 'connecting' })
-  void refresh().then(embedItems)
+  void refresh().then(queueEmbedding)
   void flushOutbox()
   channel = subscribe(userId)
   window.addEventListener('online', onWake)
@@ -239,6 +239,13 @@ async function embedItems(): Promise<void> {
     if (error) console.warn('Kuteos: could not prepare related items', error)
     return error ? null : data
   })
+}
+
+let embedding: Promise<void> = Promise.resolve()
+
+/** Runs `embedItems` after any run already going, so two never embed the same items at once. */
+function queueEmbedding(): void {
+  embedding = embedding.then(embedItems).catch((e) => console.warn('Kuteos: could not prepare related items', e))
 }
 
 let refreshing: { gen: number; promise: Promise<void> } | null = null
@@ -584,6 +591,7 @@ export async function sortCapture(captureId: string): Promise<void> {
   if (data) {
     for (const category of data.new_categories ?? []) upsertRow('categories', category)
     for (const item of data.items ?? []) upsertRow('items', item)
+    if (data.items?.length) queueEmbedding()
   }
   if (failure && failure.code !== 'busy') console.warn('Kuteos: process-capture failed', failure, error)
   // 409 busy: another tab or device is sorting it; its progress arrives over Realtime.

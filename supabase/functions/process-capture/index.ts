@@ -15,7 +15,6 @@
 // SORTER_DAILY_LIMIT (sorts per person per day, 20 by default).
 
 import { createClient } from '@supabase/supabase-js'
-import { embedPending, gteSmall, SupabaseEmbeddingStore } from '../_shared/embedding/embed.ts'
 import { readLink } from '../_shared/link-reader/read-link.ts'
 import { CONTRACT } from './contract.ts'
 import { ProcessError, toProcessError } from './errors.ts'
@@ -66,7 +65,6 @@ Deno.serve(async (req) => {
       },
       body.captureId,
     )
-    if (!result.already_done && result.items.length) inBackground(embedItems(new SupabaseEmbeddingStore(db)))
     return json(result, 200)
   } catch (error) {
     const problem = toProcessError(error)
@@ -74,21 +72,6 @@ Deno.serve(async (req) => {
     return json({ error: problem.message, code: problem.code, capture_id: captureId }, problem.httpStatus)
   }
 })
-
-/** Best effort: items this misses are embedded the next time the app opens. */
-async function embedItems(store: SupabaseEmbeddingStore): Promise<void> {
-  try {
-    await embedPending(store, gteSmall)
-  } catch (error) {
-    console.error(JSON.stringify({ fn: 'process-capture', message: 'embedding failed', error: String(error) }))
-  }
-}
-
-/** Keeps the worker alive until `work` is done, without making the app wait for it. */
-function inBackground(work: Promise<void>): void {
-  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<void>): void } }).EdgeRuntime
-  runtime?.waitUntil(work)
-}
 
 async function readBody(req: Request): Promise<{ captureId: string; timeZone: string }> {
   let body: unknown

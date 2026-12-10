@@ -33,7 +33,7 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the capture's summary, status `done` and `processed_at`
    On any error the capture gets status `failed` and a readable `error`. Calling again retries it and replaces the unreviewed items a failed attempt left behind.
 
-After answering, it embeds the new items in the background (`../_shared/embedding`). If that fails, the `embed` function picks them up the next time the app opens.
+It doesn't embed the new items: the app calls the separate `embed` function once a dump is sorted. Embedding is heavy on computing time, and running out of it here could stop another dump halfway through sorting.
 
 **Response:**
 - 200: `{ capture_id, status: "done", already_done, summary, items, links, new_categories }`
