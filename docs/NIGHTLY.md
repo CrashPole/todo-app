@@ -1,6 +1,6 @@
 # Nightly build runs
 
-Kuteos 2 is built in small chunks on the Windows PC, in `$HOMEkuteos-nightly`:
+Kuteos 2 is built in small chunks on the Windows PC, in `$HOME\kuteos-nightly`:
 
 | Who | When | What |
 | --- | --- | --- |
