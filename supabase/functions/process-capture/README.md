@@ -17,7 +17,7 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the user's active and suggested categories, with the default-category hints
    - the last 20 corrections from `item_events`
    - today's date
-   - the 30 newest open items, which the sorter can link to instead of duplicating
+   - up to 12 open items closest in meaning to the dump (the `embed` function embeds it, `match_items` searches), then the 30 newest open items; the sorter can link to these instead of duplicating them. If the search fails, the dump is sorted without it
    - for a `link` dump, the title, metadata and readable text fetched by `../_shared/link-reader`
    On the first dump it creates the default categories.
 4. Uses up one of the user's sorts for the day (`take_sort_slot` in the database; 20 a day, UTC). Every attempt counts, retries included. Past the limit the sorter isn't called: the capture goes back to `queued` with a note, and the answer is 429 `daily_limit`.
@@ -33,7 +33,7 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the capture's summary, status `done` and `processed_at`
    On any error the capture gets status `failed` and a readable `error`. Calling again retries it and replaces the unreviewed items a failed attempt left behind.
 
-It doesn't embed the new items: the app calls the separate `embed` function once a dump is sorted. Embedding is heavy on computing time, and running out of it here could stop another dump halfway through sorting.
+It doesn't embed anything itself: it asks the separate `embed` function for the dump's embedding, and the app calls `embed` for the new items once a dump is sorted. Embedding is heavy on computing time, and running out of it here could stop another dump halfway through sorting.
 
 **Response:**
 - 200: `{ capture_id, status: "done", already_done, summary, items, links, new_categories }`
@@ -41,7 +41,6 @@ It doesn't embed the new items: the app calls the separate `embed` function once
 
 **Hooks for later phases:**
 - Voice (phase 2): `TranscribeFn` in `pipeline.ts`. Until then, a voice dump without a transcript fails with `not_supported`.
-- Embedding search (phase 4): `SupabaseStore.relatedItems` in `store.ts` should call `match_items`. Until then it returns nothing and the newest open items are used.
 
 ## Files
 | File | |

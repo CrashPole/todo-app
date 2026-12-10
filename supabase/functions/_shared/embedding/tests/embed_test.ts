@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import {
   DIMENSIONS,
   embedPending,
+  embedText,
   type EmbeddingStore,
   gteSmall,
   itemText,
@@ -129,4 +130,15 @@ Deno.test('the built-in model is loaded once and asked for one normalised vector
   }
   assert.equal(loaded, 1)
   assert.deepEqual(calls[0], ['one', { mean_pool: true, normalize: true }])
+})
+
+Deno.test('a piece of text is cut to what the model reads, and a wrong-shaped answer is refused', async () => {
+  let seen = ''
+  const embed = (text: string) => {
+    seen = text
+    return Promise.resolve(vector())
+  }
+  assert.equal((await embedText(embed, ` ${'x'.repeat(5000)}`)).length, DIMENSIONS)
+  assert.equal(seen.length, 2000)
+  await assert.rejects(embedText(() => Promise.resolve([1]), 'a'), /wrong shape/)
 })

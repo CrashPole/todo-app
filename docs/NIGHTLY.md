@@ -155,7 +155,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - Store them in `items.embedding`.
   - Tests with the model mocked.
   - Needs a function deploy.
-- **C2 · `todo` · after C1 · Related items.**
+- **C2 · `done` · after C1 · Related items.**
   - A "Related" panel on each item, using `match_items`.
   - The sorter gets related items as context.
   - Its suggested links show in the app, where the owner can add or remove links.

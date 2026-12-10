@@ -1,12 +1,14 @@
 // A small IndexedDB cache of the signed-in user's data, so the app opens instantly
 // (and can be read offline) before Supabase answers. Supabase stays the source of truth:
 // whatever the server returns replaces the cached copy.
-import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
+import type { CaptureRow, CategoryRow, ItemLinkRow, ItemRow } from '@kuteos/core'
 
 export interface Snapshot {
   categories: CategoryRow[]
   items: ItemRow[]
   captures: CaptureRow[]
+  /** Missing in copies saved by older versions. */
+  links?: ItemLinkRow[]
   savedAt: string
 }
 

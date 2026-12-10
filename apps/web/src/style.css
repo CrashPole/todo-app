@@ -1239,6 +1239,65 @@ a.article-title:hover {
   margin: -4px -8px -6px;
 }
 
+/* ---------- Related items ---------- */
+
+.related-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.related-panel h4,
+.related-panel p {
+  margin: 0;
+}
+
+.related-panel h4 {
+  font-size: 0.9rem;
+}
+
+.related {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.related-item {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 0;
+  font-size: 0.9rem;
+}
+
+.related-item > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.related-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.related-item p {
+  margin: 0;
+}
+
+.related-item.done .related-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 /* ---------- Categories ---------- */
 
 .suggested {

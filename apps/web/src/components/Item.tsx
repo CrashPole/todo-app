@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { dueLabel, isDone, kindPatch, localDate, statusPatch } from '../lib/logic.ts'
 import { deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
 import { NamedIcon } from './icons.tsx'
+import { RelatedPanel } from './Related.tsx'
 
 const NO_CATEGORY = ''
 
@@ -294,6 +295,7 @@ export function ItemEditor({ item, onClose }: { item: ItemRow; onClose: () => vo
         <TextField label="Person" value={item.person ?? ''} onSave={(person) => save({ person: person || null })} />
       </div>
       <DataDetails data={item.data} />
+      <RelatedPanel item={item} />
       <div className="editor-actions">
         <button type="button" className="ghost" onClick={() => save({ pinned: !item.pinned })}>
           {item.pinned ? <PinOff size={16} /> : <Pin size={16} />}
