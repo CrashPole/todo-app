@@ -242,6 +242,46 @@ export function readingGroups(
 }
 
 // ---------------------------------------------------------------------------
+// Jobs board.
+// ---------------------------------------------------------------------------
+
+/** Columns from left to right, and the stages each one holds. */
+const JOB_COLUMNS: { id: string; label: string; stages: string[] }[] = [
+  { id: 'saved', label: 'Saved', stages: ['saved'] },
+  { id: 'applying', label: 'Applying', stages: ['applying'] },
+  { id: 'applied', label: 'Applied', stages: ['applied'] },
+  { id: 'interview', label: 'Interview', stages: ['interview'] },
+  { id: 'offer', label: 'Offer / closed', stages: ['offer', 'closed'] },
+]
+const JOB_STAGES = JOB_COLUMNS.flatMap((c) => c.stages)
+
+/** A job's stage; anything unexpected counts as saved, so it can't disappear. */
+export function jobStage(item: Pick<ItemRow, 'status'>): string {
+  return JOB_STAGES.includes(item.status) ? item.status : 'saved'
+}
+
+/** The stage after this one; null once closed. */
+export function nextJobStage(stage: string): string | null {
+  return JOB_STAGES[JOB_STAGES.indexOf(stage) + 1] ?? null
+}
+
+export interface JobColumn {
+  id: string
+  label: string
+  items: ItemRow[]
+}
+
+/** Jobs by stage: pinned, then nearest deadline, then newest. Closed ones sink to the bottom. */
+export function jobColumns(items: readonly ItemRow[]): JobColumn[] {
+  const jobs = items.filter((i) => i.kind === 'job').sort(compareItems)
+  return JOB_COLUMNS.map(({ id, label, stages }) => ({
+    id,
+    label,
+    items: stages.flatMap((stage) => jobs.filter((i) => jobStage(i) === stage)),
+  }))
+}
+
+// ---------------------------------------------------------------------------
 // Changes to an item.
 // ---------------------------------------------------------------------------
 

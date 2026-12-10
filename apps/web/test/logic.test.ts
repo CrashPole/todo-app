@@ -1,4 +1,5 @@
 import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
+import { getKind } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
 import {
   activeCategories,
@@ -12,9 +13,12 @@ import {
   groupByKind,
   isDone,
   itemUrl,
+  jobColumns,
+  jobStage,
   kindPatch,
   linkHost,
   localDate,
+  nextJobStage,
   nowItems,
   readingGroups,
   readingStatus,
@@ -326,5 +330,41 @@ describe('reading view', () => {
     expect(itemUrl({ data: { url: 'https://example.com/a' } })).toBe('https://example.com/a')
     expect(itemUrl({ data: { url: 'javascript:alert(1)' } })).toBeNull()
     expect(itemUrl({ data: {} })).toBeNull()
+  })
+})
+
+describe('jobs board', () => {
+  const job = (over: Partial<ItemRow>) => item({ kind: 'job', status: 'saved', ...over })
+
+  it('puts jobs in a column per stage, offers above closed ones', () => {
+    const columns = jobColumns([
+      job({ title: 'closed', status: 'closed' }),
+      job({ title: 'offer', status: 'offer' }),
+      job({ title: 'applied', status: 'applied' }),
+      job({ title: 'later', due_on: '2026-12-20' }),
+      job({ title: 'sooner', due_on: '2026-12-12' }),
+      item({ title: 'a task' }),
+    ])
+    expect(columns.map((c) => [c.label, c.items.map((i) => i.title)])).toEqual([
+      ['Saved', ['sooner', 'later']],
+      ['Applying', []],
+      ['Applied', ['applied']],
+      ['Interview', []],
+      ['Offer / closed', ['offer', 'closed']],
+    ])
+  })
+
+  it('has a column for every stage a job can be in', () => {
+    for (const status of getKind('job')!.statuses) {
+      expect(jobStage({ status })).toBe(status)
+      expect(jobColumns([job({ status })]).flatMap((c) => c.items)).toHaveLength(1)
+    }
+  })
+
+  it('moves one stage at a time until closed, and keeps unknown stages visible', () => {
+    expect(nextJobStage('saved')).toBe('applying')
+    expect(nextJobStage('offer')).toBe('closed')
+    expect(nextJobStage('closed')).toBeNull()
+    expect(jobStage({ status: 'open' })).toBe('saved')
   })
 })

@@ -1,4 +1,4 @@
-import { BookOpen, CircleUser, Inbox, Layers, LogOut, Sun } from 'lucide-react'
+import { BookOpen, Briefcase, CircleUser, Inbox, Layers, LogOut, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
@@ -7,6 +7,7 @@ import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
 import { CategoriesView } from './views/CategoriesView.tsx'
 import { DumpsView } from './views/DumpsView.tsx'
+import { JobsView } from './views/JobsView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
 
@@ -61,12 +62,12 @@ export function App() {
 
 // ---------------------------------------------------------------------------
 
-type View = 'now' | 'categories' | 'reading' | 'dumps'
+type View = 'now' | 'categories' | 'reading' | 'jobs' | 'dumps'
 
 function parseHash(hash: string): { view: View; sub: string | null } {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/')
   if (view === 'categories' || view === 'reading') return { view, sub: sub ? decodeURIComponent(sub) : null }
-  if (view === 'dumps') return { view, sub: null }
+  if (view === 'jobs' || view === 'dumps') return { view, sub: null }
   return { view: 'now', sub: null }
 }
 
@@ -93,7 +94,7 @@ function Shell({ email }: { email: string }) {
   const suggested = categories.filter((c) => c.status === 'suggested').length
 
   return (
-    <div className="app">
+    <div className={view === 'jobs' ? 'app wide' : 'app'}>
       <header className="top">
         <a className="brand" href="#now">
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={28} height={28} />
@@ -109,6 +110,7 @@ function Shell({ email }: { email: string }) {
             badge={suggested}
           />
           <Tab href="#reading" active={view === 'reading'} icon={<BookOpen size={20} />} label="Reading" />
+          <Tab href="#jobs" active={view === 'jobs'} icon={<Briefcase size={20} />} label="Jobs" />
           <Tab href="#dumps" active={view === 'dumps'} icon={<Inbox size={20} />} label="Dumps" />
         </nav>
         <Account email={email} sync={sync} />
@@ -127,6 +129,8 @@ function Shell({ email }: { email: string }) {
           />
         ) : view === 'reading' ? (
           <ReadingView selected={sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+        ) : view === 'jobs' ? (
+          <JobsView />
         ) : view === 'dumps' ? (
           <DumpsView />
         ) : (
