@@ -53,13 +53,14 @@ How to apply it:
 
 ## Each run
 1. **Night only.** If the local time is between 07:30 and 21:50, stop at once. A run that was due while the machine slept or the app was closed must not start in the daytime. For the same reason, start no new chunk after 07:30.
-2. **Start clean.**
+2. **Lock.** Before changing anything in the folder, run `node scripts/nightly-lock.mjs acquire <machine>` with this machine's name (`mac` or `windows`). It prints a run id; keep it.
+   - **If it exits with anything but 0,** another run is working, perhaps in this same folder, or GitHub can't be reached. Stop at once: change nothing in the folder and don't run `release`.
+   - **From now on:** run `node scripts/nightly-lock.mjs refresh <run id>` before each chunk and before every push. If it fails, the lock was lost (a run stalled for over two hours, for example while a laptop slept). Stop at once without pushing. Keep the work on a `leftover-…` branch, unless the lock was lost to this same machine: then leave the folder alone, as the newer run is using it and has already saved the work.
+   - **At every stop after taking the lock:** whatever the reason, the last command is `node scripts/nightly-lock.mjs release <run id>`.
+3. **Start clean.** Only once this run holds the lock: until then, another run may be working in this same folder.
    1. Run `git fetch origin --prune`.
    2. If the folder has uncommitted changes, or local `nightly` has commits that `origin/nightly` lacks, an earlier run was cut off. Commit the changes and keep everything on a local branch `leftover-<date>-<time>`, and mention it in the report. Never push it.
    3. Then run `git checkout -B nightly origin/nightly`, or from `origin/kuteos-2` if there is no remote `nightly` yet.
-3. **Lock.** Run `node scripts/nightly-lock.mjs acquire <machine>` with this machine's name (`mac` or `windows`). If it exits with anything but 0, another machine is working, or GitHub can't be reached: stop.
-   - **From now on:** run `node scripts/nightly-lock.mjs refresh` before each chunk and before every push. If it fails, the lock was lost (a run stalled for over two hours, for example while a laptop slept). Stop at once without pushing, and keep the work on a `leftover-…` branch.
-   - **At every stop:** whatever the reason, the last command is `node scripts/nightly-lock.mjs release`.
 4. **Merge the daytime work.** Run `git merge --no-edit origin/kuteos-2`. On a conflict, run `git merge --abort`, report it and stop.
 5. **Install and check.** Run `npm ci`, then the checks from step 9. If they fail before you've changed anything, report it and stop.
 6. **Check the budget**, and the review backlog: if `git log origin/kuteos-2..nightly --oneline --grep "^Nightly "` lists 4 or more chunks, stop. Wait for the review rather than piling up work.

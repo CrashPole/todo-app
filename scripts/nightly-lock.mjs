@@ -5,9 +5,13 @@
 // there first, so two machines can never both hold it.
 //
 //   node scripts/nightly-lock.mjs acquire <machine>   take the lock (exit 1 if another run holds it)
-//   node scripts/nightly-lock.mjs refresh             show the run is still alive (exit 1 if the lock was lost)
-//   node scripts/nightly-lock.mjs release             give it back (only if this run holds it)
+//   node scripts/nightly-lock.mjs refresh [<run id>]  show the run is still alive (exit 1 if the lock was lost)
+//   node scripts/nightly-lock.mjs release [<run id>]  give it back (only if this run holds it)
 //   node scripts/nightly-lock.mjs status              print who holds it
+//
+// `acquire` prints the run id. Pass it to refresh and release: two runs on one machine share a clone,
+// and so the remembered id, and only the argument tells them apart. Without it, the id remembered
+// from this clone's last acquire is used.
 //
 // Exit codes: 0 done, 1 held by another run or lost, 2 an error such as no network.
 // A lock not refreshed for 120 minutes is stale: the run behind it stopped (say, its laptop
@@ -76,8 +80,10 @@ function push(sha) {
   return tryGit(['push', '--quiet', REMOTE, `${sha}:${REF}`]).ok
 }
 
-function ownRun() {
-  return existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : null
+/** The run this command speaks for: the one named, or else this clone's last to take the lock. */
+function ownRunId(runId) {
+  if (runId) return runId
+  return existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')).runId : null
 }
 
 function describe(lock) {
@@ -99,17 +105,18 @@ function acquire(machine) {
   }
   writeFileSync(runFile, JSON.stringify({ runId, machine }))
   console.log(lock ? `Took over a stale lock from ${describe(lock)}.` : `Lock acquired by ${machine}.`)
+  console.log(`Run id: ${runId}`)
   return 0
 }
 
-function refresh() {
-  const run = ownRun()
+function refresh(id) {
+  const runId = ownRunId(id)
   const lock = currentLock()
-  if (!run || !lock || lock.runId !== run.runId) {
+  if (!runId || !lock || lock.runId !== runId) {
     console.log(lock ? `Lock lost to ${describe(lock)}. Stop without pushing.` : 'Lock lost. Stop without pushing.')
     return 1
   }
-  if (!push(lockCommit(lock.sha, run.runId, run.machine))) {
+  if (!push(lockCommit(lock.sha, lock.runId, lock.machine))) {
     console.log('Lock lost while refreshing. Stop without pushing.')
     return 1
   }
@@ -117,15 +124,15 @@ function refresh() {
   return 0
 }
 
-function release() {
-  const run = ownRun()
-  rmSync(runFile, { force: true })
+function release(id) {
+  const runId = ownRunId(id)
   const lock = currentLock()
-  if (!run || !lock || lock.runId !== run.runId) {
+  if (!runId || !lock || lock.runId !== runId) {
     console.log('This run holds no lock; nothing to release.')
     return 0
   }
   const deleted = tryGit(['push', '--quiet', `--force-with-lease=${REF}:${lock.sha}`, REMOTE, `:${REF}`])
+  if (deleted.ok) rmSync(runFile, { force: true })
   console.log(deleted.ok ? 'Lock released.' : `Couldn't release the lock: ${deleted.out}`)
   return deleted.ok ? 0 : 2
 }
@@ -136,11 +143,11 @@ function status() {
   return 0
 }
 
-const [command, machine] = process.argv.slice(2)
-const commands = { acquire: () => acquire(machine), refresh, release, status }
+const [command, arg] = process.argv.slice(2)
+const commands = { acquire, refresh, release, status }
 try {
-  if (!commands[command]) throw new Error('Usage: nightly-lock.mjs acquire <machine> | refresh | release | status')
-  process.exitCode = commands[command]()
+  if (!commands[command]) throw new Error('Usage: nightly-lock.mjs acquire <machine> | refresh [<run id>] | release [<run id>] | status')
+  process.exitCode = commands[command](arg)
 } catch (error) {
   console.error(error.message)
   process.exitCode = 2
