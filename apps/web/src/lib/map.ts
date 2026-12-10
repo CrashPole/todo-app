@@ -66,24 +66,192 @@ const NODE_GAP_X = 18
 const NODE_GAP_Y = 26
 /** Every other node sits a little lower, so links have room to show. */
 const STAGGER = 18
-/** Rough width of one letter of a node's title, for wrapping. */
-const CHAR_W = 7
+export const NODE_FONT_SIZE = 13
 const TEXT_PAD = 10
 
-/** Cuts a title into at most `maxLines` lines of `maxChars`, ending in "…" if it doesn't fit. */
-export function wrapTitle(title: string, maxChars: number, maxLines = 2): string[] {
-  const lines: string[] = ['']
-  for (const word of title.trim().split(/\s+/)) {
-    const current = lines[lines.length - 1]
-    const joined = current ? `${current} ${word}` : word
-    if (joined.length <= maxChars || !current) lines[lines.length - 1] = joined
-    else lines.push(word)
+export type MeasureText = (text: string) => number
+
+const graphemeSegmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('en', { granularity: 'grapheme' })
+    : null
+
+function graphemes(text: string): string[] {
+  if (graphemeSegmenter) return Array.from(graphemeSegmenter.segment(text), (s) => s.segment)
+  return Array.from(text)
+}
+
+const EMOJI = /\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]|\u20E3/u
+const EAST_ASIAN_WIDE =
+  /[\u1100-\u115F\u2329\u232A\u2E80-\u303E\u3040-\u33FF\u3400-\u4DBF\u4E00-\uA4CF\uA960-\uA97C\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE6F\uFF01-\uFF60\uFFE0-\uFFE6\u{1B000}-\u{1B16F}\u{1F200}-\u{1F2FF}\u{20000}-\u{3FFFD}]/u
+const BREAKABLE_CHAR =
+  /[\u2E80-\u303E\u3040-\u33FF\u3400-\u4DBF\u4E00-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\u{1B000}-\u{1B16F}\u{20000}-\u{3FFFD}]/u
+const CLOSING_PUNCT = /^[。、，．！？：；」』】）》〉\]\)\}.,!?;:…]+$/
+
+function baseCharWidth(ch: string): number {
+  if (ch === ' ') return 4
+  if (ch === '…') return 11.5
+  if (ch === '—') return 13
+  if (EAST_ASIAN_WIDE.test(ch)) return 14
+
+  const stripped = ch.normalize('NFD').replace(/\p{M}+/gu, '') || ch
+  const base = stripped[0]
+
+  if ("ilIjı!|',.:;`’‘".includes(base)) return 4.5
+  if ('tfrJ()[]{}/\\-–"“”'.includes(base)) return 5.5
+  if ('WMÆŒ@'.includes(base)) return 12.5
+  if ('wmæœ%‰'.includes(base)) return 11
+  if ('GOQDHNUĐØ'.includes(base)) return 10.2
+  if ('&€£¥№'.includes(base)) return 9.5
+
+  if (/\p{Script=Latin}/u.test(ch)) return /\p{Lu}/u.test(ch) ? 9.2 : 7.8
+  if (/\p{Script=Cyrillic}/u.test(ch)) {
+    if ('ЖШЩЮЫФМДЉЊЏ'.includes(base)) return 13
+    if ('жшщюыфмдљњџ'.includes(base)) return 11
+    return /\p{Lu}/u.test(ch) ? 9.8 : 8.2
   }
-  const shown = lines.slice(0, maxLines)
-  const last = shown.length - 1
-  if (lines.length > maxLines) shown[last] = `${shown[last]}…`
-  // A cut-off end, or a single word that is too long.
-  return shown.map((line) => (line.length > maxChars ? `${line.slice(0, maxChars - 1).trimEnd()}…` : line))
+  if (/\p{Script=Greek}/u.test(ch)) {
+    if ('ΩΨΜΦΘΠ'.includes(base)) return 11.5
+    if ('ωψμφθ'.includes(base)) return 9.8
+    return /\p{Lu}/u.test(ch) ? 9.5 : 8
+  }
+  if (/[0-9]/.test(base)) return 7.6
+  if (/[\x20-\x7E]/.test(base)) return 7.8
+
+  // Other non-Latin scripts (Arabic, Hebrew, Devanagari, Thai, etc.): err slightly wide.
+  return 10
+}
+
+function graphemeWidth(g: string): number {
+  if (EMOJI.test(g)) return 16
+  if (EAST_ASIAN_WIDE.test(g)) return 14
+  const bases = Array.from(g.normalize('NFD').replace(/\p{M}+/gu, ''))
+  if (bases.length > 1) return bases.reduce((sum, ch) => sum + baseCharWidth(ch), 0)
+  return baseCharWidth(g)
+}
+
+/** Conservative width estimate in pixels for 13px sans-serif text, used when browser font metrics are absent. */
+export function estimateTextWidth(text: string): number {
+  let width = 0
+  for (const g of graphemes(text)) width += graphemeWidth(g)
+  return width
+}
+
+interface Token {
+  text: string
+  spaced: boolean
+}
+
+function tokenizeTitle(cleaned: string): Token[] {
+  const tokens: Token[] = []
+  const words = cleaned.split(' ')
+  words.forEach((word, wordIndex) => {
+    const pieces: string[] = []
+    let buf = ''
+    for (const g of graphemes(word)) {
+      if (CLOSING_PUNCT.test(g) && (buf || pieces.length > 0)) {
+        if (buf) buf += g
+        else pieces[pieces.length - 1] += g
+      } else if (BREAKABLE_CHAR.test(g)) {
+        if (buf) {
+          pieces.push(buf)
+          buf = ''
+        }
+        pieces.push(g)
+      } else {
+        buf += g
+      }
+    }
+    if (buf) pieces.push(buf)
+    pieces.forEach((piece, pieceIndex) => {
+      tokens.push({ text: piece, spaced: wordIndex > 0 && pieceIndex === 0 })
+    })
+  })
+  return tokens
+}
+
+function fitPrefix(text: string, maxWidth: number, measure: MeasureText): { head: string; rest: string } {
+  const chars = graphemes(text)
+  let count = 0
+  let built = ''
+  while (count < chars.length) {
+    const next = built + chars[count]
+    if (measure(next) > maxWidth) break
+    built = next
+    count++
+  }
+  if (count === 0 && chars.length > 0) {
+    return { head: chars[0], rest: chars.slice(1).join('') }
+  }
+  return { head: built, rest: chars.slice(count).join('') }
+}
+
+function truncateLine(line: string, maxWidth: number, measure: MeasureText): string {
+  const chars = graphemes(line.trimEnd())
+  while (chars.length > 0) {
+    const candidate = `${chars.join('').trimEnd()}…`
+    if (measure(candidate) <= maxWidth) return candidate
+    chars.pop()
+  }
+  return measure('…') <= maxWidth ? '…' : ''
+}
+
+/** Cuts a title into at most `maxLines` lines that fit inside `maxWidth` pixels, ending in "…" if cut. */
+export function wrapTitle(
+  title: string,
+  maxWidth: number,
+  maxLines = 2,
+  measure: MeasureText = estimateTextWidth,
+): string[] {
+  const cleaned = title.trim().replace(/\s+/g, ' ')
+  if (!cleaned || maxLines <= 0 || maxWidth <= 0) return ['']
+
+  const queue = tokenizeTitle(cleaned)
+  const lines: string[] = ['']
+  let truncated = false
+
+  for (let i = 0; i < queue.length; i++) {
+    const token = queue[i]
+    const current = lines[lines.length - 1]
+    const candidate = current ? `${current}${token.spaced ? ' ' : ''}${token.text}` : token.text
+
+    if (measure(candidate) <= maxWidth) {
+      lines[lines.length - 1] = candidate
+      continue
+    }
+
+    if (current) {
+      if (lines.length < maxLines) {
+        lines.push('')
+        queue[i] = { text: token.text, spaced: false }
+        i--
+        continue
+      }
+      truncated = true
+      break
+    }
+
+    if (lines.length < maxLines) {
+      const { head, rest } = fitPrefix(token.text, maxWidth, measure)
+      lines[lines.length - 1] = head
+      if (rest) {
+        lines.push('')
+        queue[i] = { text: rest, spaced: false }
+        i--
+      }
+      continue
+    }
+
+    lines[lines.length - 1] = token.text
+    truncated = true
+    break
+  }
+
+  if (truncated) {
+    lines[lines.length - 1] = truncateLine(lines[lines.length - 1], maxWidth, measure)
+  }
+
+  return lines
 }
 
 /** A gentle curve, so two links between the same places don't lie on top of each other. */
@@ -104,6 +272,7 @@ export function layoutMap(
   content: { items: readonly ItemRow[]; links: readonly ItemLinkRow[] },
   categories: readonly CategoryRow[],
   width: number,
+  measure: MeasureText = estimateTextWidth,
 ): IdeaMap {
   const active = activeCategories(categories)
   const activeIds = new Set(active.map((c) => c.id))
@@ -125,7 +294,7 @@ export function layoutMap(
   const inner = clusterW - PAD * 2
   const perRow = Math.max(1, Math.floor((inner + NODE_GAP_X) / (NODE_MIN_W + NODE_GAP_X)))
   const nodeW = (inner - NODE_GAP_X * (perRow - 1)) / perRow
-  const maxChars = Math.max(6, Math.floor((nodeW - TEXT_PAD * 2) / CHAR_W))
+  const maxTextW = Math.max(0, nodeW - TEXT_PAD * 2)
 
   const clusters: MapCluster[] = []
   const nodes: MapNode[] = []
@@ -149,7 +318,7 @@ export function layoutMap(
         y: y + HEADER_H + PAD + Math.floor(i / perRow) * (NODE_H + NODE_GAP_Y) + (col % 2) * STAGGER,
         w: nodeW,
         h: NODE_H,
-        lines: wrapTitle(item.title, maxChars),
+        lines: wrapTitle(item.title, maxTextW, 2, measure),
       })
     })
     const rows = Math.ceil(list.length / perRow)
