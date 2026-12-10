@@ -1,13 +1,14 @@
 # Nightly build runs
 
-Kuteos 2 is built in small chunks by unattended Claude Code runs, one per 5-hour plan window, on whichever machine is available:
+Kuteos 2 is built in small chunks on the Windows PC, in `$HOMEkuteos-nightly`:
 
-| Machine | Starts at | Folder |
+| Who | When | What |
 | --- | --- | --- |
-| MacBook (first choice) | 22:00 and 03:00 | `~/kuteos-nightly` |
-| Windows PC (always on, the fallback) | 22:30 and 03:30 | `$HOME\kuteos-nightly` |
+| Claude, nightly run | Once a night, about 03:30 | Builds from the queue below, on its own |
+| Claude, the "Kuteos (Windows)" thread | Daytime | Plans, reviews, merges and publishes, with the owner |
+| Gemini, in Antigravity | When Claude's usage has run out and the owner says "continue Kuteos" | Builds one chunk from the queue; see [AGENTS.md](../AGENTS.md) |
 
-A lock on GitHub (`scripts/nightly-lock.mjs`) lets only one machine work at a time. When the Mac is awake it takes the lock first, and the Windows run finds it held and stops. When the Mac is asleep or closed, Windows does the night.
+A lock on GitHub (`scripts/nightly-lock.mjs`) lets only one run work at a time. They all share one folder, so the Claude thread also checks that the lock is free before it changes files.
 
 Each run:
 1. takes the next chunk from the queue below;
@@ -53,9 +54,9 @@ How to apply it:
 
 ## Each run
 1. **Night only.** If the local time is between 07:30 and 21:50, stop at once. A run that was due while the machine slept or the app was closed must not start in the daytime. For the same reason, start no new chunk after 07:30.
-2. **Lock.** Before changing anything in the folder, run `node scripts/nightly-lock.mjs acquire <machine>` with this machine's name (`mac` or `windows`). It prints a run id; keep it.
+2. **Lock.** Before changing anything in the folder, run `node scripts/nightly-lock.mjs acquire <machine>` with this run's name (`windows` for Claude, `gemini` for Gemini). It prints a run id; keep it.
    - **If it exits with anything but 0,** another run is working, perhaps in this same folder, or GitHub can't be reached. Stop at once: change nothing in the folder and don't run `release`.
-   - **From now on:** run `node scripts/nightly-lock.mjs refresh <run id>` before each chunk and before every push. If it fails, the lock was lost (a run stalled for over two hours, for example while a laptop slept). Stop at once without pushing. Keep the work on a `leftover-…` branch, unless the lock was lost to this same machine: then leave the folder alone, as the newer run is using it and has already saved the work.
+   - **From now on:** run `node scripts/nightly-lock.mjs refresh <run id>` before each chunk and before every push. If it fails, the lock was lost (a run stalled for over two hours, for example while the computer slept). Stop at once without pushing. Keep the work on a `leftover-…` branch, unless the lock was lost to this same machine: then leave the folder alone, as the newer run is using it and has already saved the work.
    - **At every stop after taking the lock:** whatever the reason, the last command is `node scripts/nightly-lock.mjs release <run id>`.
 3. **Start clean.** Only once this run holds the lock: until then, another run may be working in this same folder.
    1. Run `git fetch origin --prune`.
@@ -83,7 +84,7 @@ How to apply it:
 
 ## Morning review
 - **Where to look:** the draft pull request and its newest comment, from GitHub on a phone or computer.
-- **To accept the work,** ask the Kuteos session on the Mac to review and merge the nightly pull request. That session also deploys any functions and applies any migrations, with the owner's OK, and publishes `/next/`.
+- **To accept the work,** ask the "Kuteos (Windows)" thread to review and merge the nightly pull request. That session also deploys any functions and applies any migrations, with the owner's OK, and publishes `/next/`.
 - **Merge with a merge commit, never a squash.** `nightly` is long-lived and merges `kuteos-2` back in every night.
 
 ## Queue
@@ -170,32 +171,29 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - Speech recognition may be missing in the desktop webview; fall back as in V1.
 - **N2 · `needs-you` · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime.
 
+### Fixes from the review
+- **F1 · `todo` · Idea map polish.**
+  - Titles with wide letters can spill out of their box. Make every title fit, with non-Latin letters too.
+  - When an idea is picked, lines show through the faded ideas. Keep faded titles readable.
+  - Tests for the title fitting.
+- **F2 · `todo` · after N1 · Desktop microphone and shortcut.**
+  - **Mac microphone:** Tauri turns on the hardened runtime by default, which probably blocks the microphone without an audio-input entitlement. Check Apple's and Tauri's documentation, then add the entitlements file.
+  - **Shortcut:** Ctrl+Alt+K is the same as AltGr+K, which types a letter on some keyboards (Serbian Latin among them). Pick one that doesn't clash, and update the README.
+  - Written without building it, like N1.
+
 ### Phase 6
 - **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
 
-## Setup (once per machine)
-### MacBook
-Done on 2026-12-09:
-- **The repo:** a separate clone at `~/kuteos-nightly`, which signs in to GitHub through `gh` in that clone's own git settings.
-- **Scheduled tasks:** `kuteos-nightly-mac-2200` (`0 22 * * *`) and `kuteos-nightly-mac-0300` (`0 3 * * *`) in the Claude app, using the Mac run prompt below.
-
-The Mac only works on nights when it's awake: plugged in, with the lid open. If the app's task editor offers a working folder, set it to `~/kuteos-nightly`.
-
+## Setup (done once)
 ### Windows PC
 1. **Claude app:** install the Claude desktop app and sign in with the same Claude account.
 2. **Tools:** in PowerShell, run `winget install Git.Git OpenJS.NodeJS.LTS GitHub.cli`. Node must be 22 or newer.
 3. **GitHub sign-in:** run `gh auth login` (GitHub.com, HTTPS, sign in with a browser) as the repository owner, then `gh auth setup-git`.
 4. **Commit identity:** git on Windows needs one before it can commit. Set `git config --global user.name` to your name and `user.email` to your GitHub no-reply address (GitHub → Settings → Emails), so no private email lands in the public history.
-5. **Clone:** `git clone https://github.com/CrashPole/todo-app.git $HOME\kuteos-nightly`. Nothing else should use that folder.
+5. **Clone:** `git clone https://github.com/CrashPole/todo-app.git $HOME\kuteos-nightly`. Only Claude and Gemini use that folder, one at a time.
 6. **Power:** under Windows Settings → System → Power, set Sleep to Never when plugged in. Leave the Claude app running; the tray is enough.
-7. **Scheduled runs:** in the Claude app's Code tab, open the `kuteos-nightly` folder in Auto permission mode and send the Windows setup prompt below.
+7. **Scheduled run:** in the Claude app's Code tab, open the `kuteos-nightly` folder in Auto permission mode and ask for one local scheduled task, `kuteos-nightly-win-0330`, with cron `30 3 * * *` and the run prompt below.
+8. **Gemini:** in the Antigravity app, add the same folder as a project. It reads `AGENTS.md` by itself.
 
-### Windows setup prompt
-> Set up the Kuteos nightly runs described in docs/NIGHTLY.md (check out origin/kuteos-2 first if that file is missing). Create two scheduled tasks with the Windows run prompt from that file: "kuteos-nightly-win-2230" with cron `30 22 * * *` and "kuteos-nightly-win-0330" with cron `30 3 * * *`. Then do a dry run without changing anything: run `node scripts/nightly-lock.mjs status`, read the plan usage, work out the pace line from the "Usage budget" section, and tell me which chunk the next run would take and whether the budget allows it.
-
-### Run prompts
-Mac:
-> Kuteos nightly build run on machine "mac". Work only in the folder ~/kuteos-nightly, a clone of CrashPole/todo-app. Run `git fetch origin`, then read docs/NIGHTLY.md from `origin/nightly` if that branch exists, otherwise from `origin/kuteos-2`, and follow its "Rules", "Usage budget" and "Each run" sections exactly. Nobody is awake to answer questions.
-
-Windows:
+### Run prompt
 > Kuteos nightly build run on machine "windows". Work only in the folder $HOME\kuteos-nightly, a clone of CrashPole/todo-app. Run `git fetch origin`, then read docs/NIGHTLY.md from `origin/nightly` if that branch exists, otherwise from `origin/kuteos-2`, and follow its "Rules", "Usage budget" and "Each run" sections exactly. Nobody is awake to answer questions.
