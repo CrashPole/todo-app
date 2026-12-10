@@ -149,6 +149,10 @@ h2 {
   color: var(--muted);
 }
 
+a.ghost {
+  text-decoration: none;
+}
+
 .ghost:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -1296,6 +1300,99 @@ a.article-title:hover {
 .related-item.done .related-title {
   color: var(--muted);
   text-decoration: line-through;
+}
+
+/* ---------- Idea map ---------- */
+
+.map {
+  display: block;
+  max-width: 100%;
+  margin-top: 12px;
+}
+
+.map-hint {
+  margin: 0;
+}
+
+.map text {
+  font-size: 13px;
+  fill: var(--text);
+}
+
+.map-cluster rect {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+
+.map-cluster text {
+  font-weight: 600;
+  fill: var(--muted);
+}
+
+.map-link {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.map-link.ai {
+  stroke-dasharray: 5 5;
+}
+
+.map-link.selected {
+  stroke-width: 2.6;
+  opacity: 1;
+}
+
+.map-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.map-node rect {
+  fill: var(--surface-2);
+  stroke: var(--faint);
+  stroke-width: 1.5;
+}
+
+.map-node.other rect {
+  fill: var(--surface);
+}
+
+.map-node.selected rect,
+.map-node:focus-visible rect {
+  stroke: var(--accent) !important;
+  stroke-width: 3;
+}
+
+.map-node.faded,
+.map-link.faded {
+  opacity: 0.25;
+}
+
+/* The picked idea stays in reach however long the map is. */
+.map-detail {
+  position: sticky;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 8px);
+  max-height: 50dvh;
+  margin-top: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.map-detail .editor {
+  margin: 0;
+}
+
+@media (min-width: 720px) {
+  .map-detail {
+    bottom: 16px;
+    max-width: 560px;
+  }
 }
 
 /* ---------- Categories ---------- */

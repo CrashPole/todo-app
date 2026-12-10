@@ -159,7 +159,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - A "Related" panel on each item, using `match_items`.
   - The sorter gets related items as context.
   - Its suggested links show in the app, where the owner can add or remove links.
-- **C3 · `todo` · after C2 · Idea map.** A simple SVG map of ideas and their links by category, without heavy dependencies.
+- **C3 · `done` · after C2 · Idea map.** A simple SVG map of ideas and their links by category, without heavy dependencies.
 
 ### Phase 5: app wrappers
 - **N1 · `todo` · Desktop wrapper (`apps/desktop`, Tauri).**

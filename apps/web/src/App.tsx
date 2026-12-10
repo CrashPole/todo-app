@@ -7,6 +7,7 @@ import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
 import { CategoriesView } from './views/CategoriesView.tsx'
 import { DumpsView } from './views/DumpsView.tsx'
+import { IdeasView } from './views/IdeasView.tsx'
 import { JobsView } from './views/JobsView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
@@ -62,12 +63,12 @@ export function App() {
 
 // ---------------------------------------------------------------------------
 
-type View = 'now' | 'categories' | 'reading' | 'jobs' | 'dumps'
+type View = 'now' | 'categories' | 'ideas' | 'reading' | 'jobs' | 'dumps'
 
 function parseHash(hash: string): { view: View; sub: string | null } {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/')
   if (view === 'categories' || view === 'reading') return { view, sub: sub ? decodeURIComponent(sub) : null }
-  if (view === 'jobs' || view === 'dumps') return { view, sub: null }
+  if (view === 'ideas' || view === 'jobs' || view === 'dumps') return { view, sub: null }
   return { view: 'now', sub: null }
 }
 
@@ -94,7 +95,7 @@ function Shell({ email }: { email: string }) {
   const suggested = categories.filter((c) => c.status === 'suggested').length
 
   return (
-    <div className={view === 'jobs' ? 'app wide' : 'app'}>
+    <div className={view === 'jobs' || view === 'ideas' ? 'app wide' : 'app'}>
       <header className="top">
         <a className="brand" href="#now">
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={28} height={28} />
@@ -104,7 +105,7 @@ function Shell({ email }: { email: string }) {
           <Tab href="#now" active={view === 'now'} icon={<Sun size={20} />} label="Now" badge={unreviewed} />
           <Tab
             href="#categories"
-            active={view === 'categories'}
+            active={view === 'categories' || view === 'ideas'}
             icon={<Layers size={20} />}
             label="Categories"
             badge={suggested}
@@ -127,6 +128,8 @@ function Shell({ email }: { email: string }) {
             selected={sub}
             onSelect={(key) => window.location.replace(`#categories/${encodeURIComponent(key)}`)}
           />
+        ) : view === 'ideas' ? (
+          <IdeasView />
         ) : view === 'reading' ? (
           <ReadingView selected={sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
         ) : view === 'jobs' ? (
