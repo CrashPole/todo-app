@@ -8,6 +8,8 @@ Claude plans, reviews, merges and publishes Kuteos. You build the next piece whe
 2. Follow its "Rules" and "Each run" sections exactly, as machine `gemini`, with these differences:
    - **Any time of day.** Skip the "Night only" step.
    - **No usage check.** Ignore "Usage budget". Build one chunk, then stop. The review backlog limit still applies.
+   - **Your own Deno cache.** Before the checks, run `$env:DENO_DIR = "$PWD
+ode_modules.cachedeno"` in the same PowerShell terminal. Sharing the cache with Claude may be what broke the function tests once.
    - **Reports** start with "## Gemini run".
 3. Finish by telling the owner, in plain words, what you built, what you tested and what is left.
 
