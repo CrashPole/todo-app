@@ -33,6 +33,8 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
    - the capture's summary, status `done` and `processed_at`
    On any error the capture gets status `failed` and a readable `error`. Calling again retries it and replaces the unreviewed items a failed attempt left behind.
 
+After answering, it embeds the new items in the background (`../_shared/embedding`). If that fails, the `embed` function picks them up the next time the app opens.
+
 **Response:**
 - 200: `{ capture_id, status: "done", already_done, summary, items, links, new_categories }`
 - otherwise: `{ error, code, capture_id }`. `code` is one of `bad_request`, `unauthorized`, `not_found`, `busy`, `daily_limit`, `not_supported`, `sorter_failed`, `save_failed`, `internal`.
@@ -76,7 +78,7 @@ The migrations must be applied first (`npx supabase db push`).
 
 ```bash
 npx supabase secrets set GEMINI_API_KEY=... --project-ref yvlkkgaywihcjndfibca
-npx supabase functions deploy process-capture --project-ref yvlkkgaywihcjndfibca
+npx supabase functions deploy process-capture embed --project-ref yvlkkgaywihcjndfibca
 ```
 
 **Optional secrets:**

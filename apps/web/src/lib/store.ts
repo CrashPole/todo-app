@@ -11,6 +11,7 @@ import type { CaptureRow, CategoryRow, ItemRow } from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
+import { embedAll, type EmbedResult } from './embed.ts'
 import { correctionEvents, donePatch, dumpLink, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
 import {
   deleteEntry,
@@ -131,7 +132,7 @@ export function connect(): void {
   const userId = state.userId
   if (!userId || channel) return
   setState({ sync: 'connecting' })
-  void refresh()
+  void refresh().then(embedItems)
   void flushOutbox()
   channel = subscribe(userId)
   window.addEventListener('online', onWake)
@@ -226,6 +227,18 @@ async function seedCategories(): Promise<CategoryRow[]> {
   if (error?.code === '23505') return fetchCategories()
   if (error) throw error
   return data as CategoryRow[]
+}
+
+/** Prepares new, edited and older items for "related" search. Nothing waits for it. */
+async function embedItems(): Promise<void> {
+  const gen = generation
+  if (!state.fresh) return
+  await embedAll(async () => {
+    if (gen !== generation) return null
+    const { data, error } = await supabase.functions.invoke<EmbedResult>('embed', { body: {} })
+    if (error) console.warn('Kuteos: could not prepare related items', error)
+    return error ? null : data
+  })
 }
 
 let refreshing: { gen: number; promise: Promise<void> } | null = null

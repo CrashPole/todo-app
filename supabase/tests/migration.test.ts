@@ -140,6 +140,21 @@ describe('Kuteos 2 migration', () => {
     expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
   })
 
+  it('clears an embedding when the words change, and only then', async () => {
+    const [{ id }] = await as<{ id: string }>(A,
+      `insert into items (kind, title, status, embedding) values ('note', 'Before', 'open', $1) returning id`, [vec(3)])
+    const embedded = async () =>
+      (await as<{ yes: boolean }>(A, 'select embedding is not null as yes from items where id = $1', [id]))[0].yes
+    await as(A, `update items set status = 'done', title = 'Before' where id = $1`, [id])
+    expect(await embedded()).toBe(true)
+    await as(A, `update items set body = 'More' where id = $1`, [id])
+    expect(await embedded()).toBe(false)
+    await as(A, `update items set embedding = $2 where id = $1`, [id, vec(3)])
+    expect(await embedded()).toBe(true)
+    await as(A, `update items set title = 'After' where id = $1`, [id])
+    expect(await embedded()).toBe(false)
+  })
+
   it('creates the private voice bucket with per-user folders', async () => {
     const [bucket] = (await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'voice'`)).rows
     expect(bucket.public).toBe(false)
