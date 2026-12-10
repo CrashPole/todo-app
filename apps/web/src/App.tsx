@@ -2,6 +2,7 @@ import { BookOpen, Briefcase, CircleUser, Inbox, Layers, LogOut, Sun } from 'luc
 import { useEffect, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
+import { CAPTURE_EVENT } from './lib/desktop.ts'
 import { closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
@@ -90,6 +91,14 @@ function Shell({ email }: { email: string }) {
     // effect must not return anything but a clean-up function.
     window.scrollTo(0, 0)
   }, [view])
+
+  useEffect(() => {
+    const onCapture = () => {
+      window.location.hash = '#now'
+    }
+    window.addEventListener(CAPTURE_EVENT, onCapture)
+    return () => window.removeEventListener(CAPTURE_EVENT, onCapture)
+  }, [])
 
   const unreviewed = items.filter((i) => !i.reviewed).length
   const suggested = categories.filter((c) => c.status === 'suggested').length

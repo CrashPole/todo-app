@@ -1,0 +1,32 @@
+# Kuteos for Mac and Windows
+
+A [Tauri](https://tauri.app) wrapper around the web app (`apps/web`), with:
+- a tray icon (New dump, Open, Quit); closing the window keeps Kuteos running there
+- a shortcut that opens quick capture from any app: **Ctrl+Alt+K** on Windows, **Cmd+Option+K** on a Mac
+
+The app holds its own copy of the web app, so a new web version needs a new installer.
+
+## Build the installers
+On GitHub, **Actions → Desktop installers → Run workflow** builds a Windows installer and a Mac disk image (Intel and Apple silicon). Both can be downloaded from the run's page for 14 days.
+
+GitHub only offers this once `.github/workflows/desktop.yml` is on the repository's default branch.
+
+The installers aren't signed with a paid certificate:
+- **Windows** shows "Windows protected your PC" the first time: More info → Run anyway.
+- **Mac** refuses to open it the first time: System Settings → Privacy & Security → Open Anyway.
+
+## Build on your own computer
+Needs [Rust](https://rustup.rs). From this folder, in a POSIX shell:
+
+```bash
+KUTEOS_WEB_BASE=/ npm run build --prefix ../..
+npx @tauri-apps/cli@2 build
+```
+
+There is no `package.json` here, so none of this is installed with the rest of the repository. The first build writes `src-tauri/Cargo.lock`, which should be committed.
+
+The icons in `src-tauri/icons/` come from `npx @tauri-apps/cli@2 icon ../web/public/icon-512.png`.
+
+## Good to know
+- Live text while you speak may be missing in the desktop app. The recording is still kept.
+- Confirmation and password-reset emails open in the browser; sign in to the desktop app afterwards.

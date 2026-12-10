@@ -14,6 +14,7 @@ The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md). Phases 2 onwa
 | Path | What it is |
 | --- | --- |
 | `apps/web/` | The Kuteos 2 app: Vite + React + TypeScript. The same code is wrapped for iOS and desktop later. |
+| `apps/desktop/` | The Mac and Windows app: a Tauri wrapper around `apps/web`. Its [README](apps/desktop/README.md) explains how to build the installers. |
 | `packages/core/` | The shared contract: item kinds (`src/kinds/`), default categories, row types, and the AI sorter's output schema. |
 | `supabase/migrations/` | Database tables, Row Level Security and the private `voice` bucket. |
 | `supabase/functions/` | Edge Functions (the AI sorter comes in phase 1). `_shared/sorter-contract.json` is generated from `packages/core`; `_shared/link-reader/` reads web pages for saved links; `embed/` and `_shared/embedding/` prepare items for "related" search with Supabase's free built-in model. |

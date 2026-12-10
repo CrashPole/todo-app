@@ -4,6 +4,7 @@
 // the audio; the text can be edited before it is saved.
 import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link2, Mic, Square, X } from 'lucide-react'
+import { CAPTURE_EVENT } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
 import { addCapture, addVoiceCapture } from '../lib/store.ts'
 import {
@@ -70,6 +71,11 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     // Don't pop the keyboard up on phones; do focus on a computer.
     if (autoFocus && window.matchMedia('(hover: hover) and (pointer: fine)').matches) box.current?.focus()
   }, [autoFocus])
+  useEffect(() => {
+    const focus = () => box.current?.focus()
+    window.addEventListener(CAPTURE_EVENT, focus)
+    return () => window.removeEventListener(CAPTURE_EVENT, focus)
+  }, [])
   useEffect(() => {
     mounted.current = true
     return () => {

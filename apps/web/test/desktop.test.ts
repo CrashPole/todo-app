@@ -1,0 +1,23 @@
+// The desktop app's settings have to agree with the web app it wraps.
+import { describe, expect, it } from 'vitest'
+import conf from '../../desktop/src-tauri/tauri.conf.json?raw'
+import rust from '../../desktop/src-tauri/src/main.rs?raw'
+import { CAPTURE_EVENT, isDesktop } from '../src/lib/desktop.ts'
+import { SUPABASE_URL } from '../src/lib/supabase.ts'
+
+describe('the desktop app', () => {
+  it('may talk to Supabase, live updates included', () => {
+    const csp: string = JSON.parse(conf).app.security.csp
+    const connect = csp.split(';').find((part) => part.trim().startsWith('connect-src'))
+    expect(connect).toContain(SUPABASE_URL)
+    expect(connect).toContain(SUPABASE_URL.replace('https:', 'wss:'))
+  })
+
+  it('sends the event the dump box listens for', () => {
+    expect(rust).toContain(`new Event('${CAPTURE_EVENT}')`)
+  })
+
+  it('is not what tests run in', () => {
+    expect(isDesktop).toBe(false)
+  })
+})
