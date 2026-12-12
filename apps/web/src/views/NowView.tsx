@@ -1,11 +1,12 @@
-// The To do page: capture and the review tray on top, then what's urgent (overdue, due within two
-// days, pinned or high priority), then every other open task under its category. Categories can be
-// folded away; the choice is kept on this device.
+// The To do page: capture and the tray of new items on top, then what's urgent (overdue, due within
+// two days, pinned or high priority), then every other open task under its category. Tasks count
+// as soon as they are sorted, kept or not (a "New" mark shows which). Categories can be folded
+// away; the choice is kept on this device.
 import { useMemo, useState } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import { PendingCaptures, Tray } from '../components/Tray.tsx'
-import { localDate, todayHeading, todoSections, UNFILED, type TodoGroup } from '../lib/logic.ts'
+import { inTaskLists, localDate, todayHeading, todoSections, UNFILED, type TodoGroup } from '../lib/logic.ts'
 import { useAppState } from '../lib/store.ts'
 
 const FOLDED_KEY = 'kuteos.todo.folded'
@@ -33,7 +34,7 @@ export function NowView() {
   const today = localDate()
   const { urgent, groups } = useMemo(() => todoSections(items, categories, today), [items, categories, today])
   const [folded, setFolded] = useState(readFolded)
-  const hasAny = items.some((i) => i.reviewed)
+  const hasAny = items.some(inTaskLists)
   const openCount = groups.reduce((n, g) => n + g.items.length, 0)
 
   const toggle = (key: string, open: boolean) => {

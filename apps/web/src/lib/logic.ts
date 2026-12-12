@@ -108,6 +108,23 @@ function nowGroup(item: ItemRow, today: DateOnly): number | null {
   return null
 }
 
+/**
+ * Whether an item belongs in the task lists (To do, Urgent, Today's "Next"): anything kept from
+ * "Just sorted", and every task even before it is kept, so the lists show the real work while
+ * the owner hasn't reviewed yet. New ideas, notes, articles and the like wait in the tray.
+ */
+export function inTaskLists(item: ItemRow): boolean {
+  return item.reviewed || item.kind === 'task'
+}
+
+/** A change made from a task list also keeps a new item: editing it, moving it or ticking it is a review. */
+export function keepPatch(item: ItemRow, patch: ItemPatch): ItemPatch {
+  return item.reviewed || 'reviewed' in patch ? patch : { ...patch, reviewed: true }
+}
+
+/** How many of the newest new items the tray shows before "Show all". */
+export const TRAY_PREVIEW = 5
+
 /** Due today ranks first; yesterday ranks with tomorrow, and so on. */
 const dueScore = (item: ItemRow, today: DateOnly) =>
   item.due_on ? Math.abs(daysBetween(today, item.due_on)) : Number.POSITIVE_INFINITY
@@ -120,7 +137,7 @@ export function nowItems(
   limit = NOW_LIMIT,
 ): { items: ItemRow[]; more: number } {
   const ranked = items
-    .filter((item) => item.reviewed && !isDone(item))
+    .filter((item) => inTaskLists(item) && !isDone(item))
     .map((item) => ({ item, group: nowGroup(item, today) }))
     .filter((entry): entry is { item: ItemRow; group: number } => entry.group !== null)
     .sort(
@@ -137,7 +154,7 @@ export function nowItems(
 export const NEXT_UP_TARGET = 5
 
 /**
- * "Next up": a few open, reviewed, normal-priority tasks so Now isn't empty after a
+ * "Next up": a few open, normal-priority tasks so Now isn't empty after a
  * typical dump. Oldest first so nothing rots. Skips anything already shown.
  */
 export function nextUpItems(
@@ -152,7 +169,6 @@ export function nextUpItems(
     .filter(
       (item) =>
         item.kind === 'task' &&
-        item.reviewed &&
         item.priority === 'normal' &&
         item.status !== 'archived' &&
         !isDone(item) &&
@@ -169,9 +185,9 @@ export function nextUpItems(
 /** An item due within this many days (or overdue) counts as urgent. */
 export const URGENT_WITHIN_DAYS = 2
 
-/** Pinned, high priority, overdue, or due within the next two days. Open, reviewed items only. */
+/** Pinned, high priority, overdue, or due within the next two days. Open items in the task lists only. */
 export function isUrgent(item: ItemRow, today: DateOnly): boolean {
-  if (!item.reviewed || isDone(item) || item.status === 'archived') return false
+  if (!inTaskLists(item) || isDone(item) || item.status === 'archived') return false
   if (item.pinned || item.priority === 'high') return true
   return item.due_on !== null && daysBetween(today, item.due_on) <= URGENT_WITHIN_DAYS
 }
@@ -214,7 +230,7 @@ export interface TodoSections {
 
 /**
  * Splits open work into "urgent" (any life item that is pinned, high priority or due soon) and
- * the rest: open tasks grouped under their life category, in the categories' own order, with
+ * the rest: open tasks, kept or still new, grouped under their life category, in the categories' own order, with
  * Unfiled last. Reading items, ideas, notes and jobs have their own pages and only appear when
  * they are urgent. Empty categories are left out.
  */
@@ -230,7 +246,7 @@ export function todoSections(
   const activeIds = new Set(active.map((c) => c.id))
   const byKey = new Map<string, ItemRow[]>()
   for (const item of life) {
-    if (item.kind !== 'task' || !item.reviewed || isDone(item) || urgentIds.has(item.id)) continue
+    if (item.kind !== 'task' || isDone(item) || urgentIds.has(item.id)) continue
     const key = categoryKey(item, activeIds)
     const list = byKey.get(key)
     if (list) list.push(item)

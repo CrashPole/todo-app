@@ -31,6 +31,7 @@ import {
   CAPTURE_PAGE,
   correctionEvents,
   donePatch,
+  keepPatch,
   dumpLink,
   isAudioOnly,
   isOlderCapture,
@@ -1206,8 +1207,9 @@ export async function acceptItems(ids: readonly string[]): Promise<void> {
   if (error) await rollback("Couldn't accept that", error)
 }
 
+/** Ticks an item done from a list (or reopens it). A new item is kept at the same time. */
 export async function setDone(item: ItemRow, done: boolean): Promise<void> {
-  await updateItem(item.id, donePatch(item, done))
+  await updateItem(item.id, keepPatch(item, donePatch(item, done)))
   if (done) {
     showToast(`Done: ${item.title}`, {
       label: 'Undo',

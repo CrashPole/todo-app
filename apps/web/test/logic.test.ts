@@ -26,7 +26,9 @@ import {
   nextJobStage,
   nextUpItems,
   nowItems,
+  inTaskLists,
   isUrgent,
+  keepPatch,
   todoSections,
   oldestCapture,
   olderLeft,
@@ -115,7 +117,7 @@ describe('Now view', () => {
     const dueLater = item({ due_on: '2026-12-30' })
     const doneTask = item({ due_on: TODAY, status: 'done' })
     const archivedNote = item({ kind: 'note', status: 'archived', pinned: true })
-    const unreviewed = item({ due_on: TODAY, reviewed: false })
+    const unreviewed = item({ kind: 'idea', status: 'new', due_on: TODAY, reviewed: false })
     const { items, more } = nowItems(
       [plain, dueLater, doneTask, archivedNote, unreviewed, high, dueSoon, pinned],
       TODAY,
@@ -181,7 +183,7 @@ describe('Next up', () => {
       item({ status: 'dropped' }),
       item({ kind: 'note', status: 'open' }),
       item({ kind: 'note', status: 'archived' }),
-      item({ reviewed: false }),
+      item({ kind: 'idea', status: 'new', reviewed: false }),
       item({ priority: 'low' }),
       item({ priority: 'high' }),
     ]
@@ -531,7 +533,38 @@ describe('To do page', () => {
     expect(isUrgent(item({ due_on: '2026-12-12' }), TODAY)).toBe(false)
     expect(isUrgent(item(), TODAY)).toBe(false)
     expect(isUrgent(item({ priority: 'high', status: 'done' }), TODAY)).toBe(false)
-    expect(isUrgent(item({ priority: 'high', reviewed: false }), TODAY)).toBe(false)
+    expect(isUrgent(item({ kind: 'idea', status: 'new', priority: 'high', reviewed: false }), TODAY)).toBe(false)
+  })
+
+  it('counts new tasks before they are kept, but not other new items', () => {
+    expect(isUrgent(item({ priority: 'high', reviewed: false }), TODAY)).toBe(true)
+    expect(isUrgent(item({ due_on: '2026-11-01', reviewed: false }), TODAY)).toBe(true)
+    expect(inTaskLists(item({ reviewed: false }))).toBe(true)
+    expect(inTaskLists(item({ kind: 'note', status: 'open', reviewed: false }))).toBe(false)
+    expect(inTaskLists(item({ kind: 'note', status: 'open' }))).toBe(true)
+
+    const work = category({ name: 'Work', sort: 1 })
+    const newTask = item({ category_id: work.id, reviewed: false })
+    const newOverdue = item({ due_on: '2026-12-01', reviewed: false })
+    const newIdea = item({ kind: 'idea', status: 'new', category_id: work.id, reviewed: false })
+    const kept = item({ category_id: work.id })
+    const { urgent, groups } = todoSections([newTask, newOverdue, newIdea, kept], [work], TODAY)
+    expect(urgent.map((i) => i.id)).toEqual([newOverdue.id])
+    expect(groups.map((g) => g.key)).toEqual([work.id])
+    expect(groups[0].items.map((i) => i.id).sort()).toEqual([newTask.id, kept.id].sort())
+
+    const now = nowItems([item({ due_on: TODAY, reviewed: false })], TODAY).items
+    expect(now).toHaveLength(1)
+    const newPlain = item({ reviewed: false })
+    expect(nextUpItems([newPlain], []).map((i) => i.id)).toEqual([newPlain.id])
+  })
+
+  it('keeps a new item when it is changed from a list', () => {
+    const fresh = item({ reviewed: false })
+    expect(keepPatch(fresh, { due_on: TODAY })).toEqual({ due_on: TODAY, reviewed: true })
+    expect(keepPatch(fresh, { reviewed: false })).toEqual({ reviewed: false })
+    const kept = item()
+    expect(keepPatch(kept, { title: 'Renamed' })).toEqual({ title: 'Renamed' })
   })
 
   it('puts overdue first, then by due date, then pinned and high priority', () => {
