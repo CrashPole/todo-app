@@ -2,8 +2,10 @@
 // and the first numbers table. The streak maths itself lives in @kuteos/core.
 import {
   daysDoneInMonth,
+  doneToday,
   habitStreak,
   isTimeZone,
+  localDate as localDateIn,
   logsFor,
   monthKey,
   totalBetween,
@@ -13,6 +15,7 @@ import {
   type HabitLogRow,
   type HabitRow,
   type ItemRow,
+  type RoutinePart,
   type Streak,
 } from '@kuteos/core'
 import { nextUpItems, nowItems } from './logic.ts'
@@ -134,4 +137,79 @@ export function numbersRows(habits: readonly HabitRow[], logs: readonly HabitLog
     }
     return { id: habit.id, name: habit.name, unit: streakUnit(habit), current: streak.current, longest: streak.longest, month: monthText }
   })
+}
+
+// ---------------------------------------------------------------------------
+// Routines and reminders (R1). Which practices are open lives in @kuteos/core routines.ts.
+// ---------------------------------------------------------------------------
+
+export interface Reminder {
+  habit: HabitRow
+  title: string
+  hint: string
+  /** Where the one tap goes, or null for a habit ticked right here. */
+  href: string | null
+  /** The button's word: Start, Write, Open, Done. */
+  action: string
+}
+
+/** The routines a habit can belong to, for the picker on Practice. */
+export const ROUTINE_CHOICES: readonly { value: HabitRow['routine']; label: string; short: string }[] = [
+  { value: 'morning', label: 'Morning routine', short: 'Morning' },
+  { value: 'evening', label: 'Evening routine', short: 'Evening' },
+  { value: 'any', label: 'Any time', short: 'Any time' },
+]
+
+const ROUTINE_LABEL: Record<HabitRow['routine'], string> = {
+  morning: 'Morning routine',
+  evening: 'Evening routine',
+  any: 'Any time',
+}
+
+/** How a reminder reads and where it goes. Built-ins open their page; the owner's own are ticked in place. */
+export function reminderFor(habit: HabitRow, part: RoutinePart): Reminder {
+  const routine = ROUTINE_LABEL[habit.routine]
+  switch (habit.key) {
+    case 'meditate':
+      return { habit, title: `${habit.name}: a few quiet minutes`, hint: routine, href: '#meditate', action: 'Start' }
+    case 'gratitude':
+      return { habit, title: `${habit.name}: three good things`, hint: 'Takes two quiet minutes', href: '#gratitude', action: 'Write' }
+    case 'journal':
+      return {
+        habit,
+        title: part === 'evening' ? `${habit.name} tonight` : habit.name,
+        hint: 'A few lines about the day',
+        href: '#journal',
+        action: 'Write',
+      }
+    case 'read':
+      return { habit, title: habit.name, hint: 'Something from the reading list', href: '#reading', action: 'Open' }
+    case 'run':
+      return { habit, title: habit.name, hint: routine, href: '#practice', action: 'Open' }
+    default:
+      return { habit, title: habit.name, hint: routine, href: null, action: 'Done' }
+  }
+}
+
+export interface DayNumbers {
+  tasksDone: number
+  minutesMeditated: number
+  practicesDone: number
+  practices: number
+}
+
+/** The day's numbers for the evening: tasks done, minutes meditated, practices done. */
+export function dayNumbers(
+  items: readonly ItemRow[],
+  habits: readonly HabitRow[],
+  logs: readonly HabitLogRow[],
+  today: DateOnly,
+  timeZone: string,
+): DayNumbers {
+  const tasksDone = items.filter((i) => i.done_at && localDateIn(i.done_at, timeZone) === today).length
+  const meditate = habits.find((h) => h.key === 'meditate')
+  const minutesMeditated = meditate ? totalBetween(logsFor(meditate.id, logs), today, today).value : 0
+  const daily = activeHabits(habits).filter((h) => h.cadence !== 'weekly')
+  const practicesDone = daily.filter((h) => doneToday(h, logs, today)).length
+  return { tasksDone, minutesMeditated: Math.round(minutesMeditated), practicesDone, practices: daily.length }
 }
