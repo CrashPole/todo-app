@@ -21,9 +21,9 @@ if [ ! -f ios/local.xcconfig ]; then
   printf '// Kept out of git. The Apple team that signs the iPhone app on this Mac.\nDEVELOPMENT_TEAM = %s\n' "$team" > ios/local.xcconfig
 fi
 
-# The first iPhone that is connected (unlocked, with Developer Mode on).
+# The first iPhone that is connected or available over Wi-Fi (unlocked, with Developer Mode on).
 device=$(xcrun devicectl list devices 2>/dev/null |
-  awk '/iPhone/ && / connected/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) { print $i; exit } }')
+  awk '/iPhone/ && (/ connected/ || /available \(paired\)/) { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) { print $i; exit } }')
 if [ -z "$device" ]; then
   echo "No iPhone found. Connect it with a cable, unlock it and try again." >&2
   exit 1
