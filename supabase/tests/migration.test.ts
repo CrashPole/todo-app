@@ -417,3 +417,76 @@ describe('profiles', () => {
     await expect(as(A, `update profiles set news_feeds = '{}'`)).rejects.toThrow(/check constraint/)
   })
 })
+
+describe('paper picks', () => {
+  const pick = (user: string | null, date: string, sourceId: string, extra: Record<string, unknown> = {}) => {
+    const row = {
+      local_date: date,
+      source: 'openalex',
+      source_id: sourceId,
+      title: 'A paper',
+      authors: ['Ada Lovelace'],
+      url: 'https://doi.org/10.1/x',
+      ...extra,
+    }
+    const cols = Object.keys(row)
+    return as<{ id: string; user_id: string }>(user,
+      `insert into paper_picks (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')}) returning id, user_id`,
+      Object.values(row))
+  }
+
+  it('stores a pick, with its embedding, for the signed-in user', async () => {
+    const [row] = await pick(A, '2026-12-12', 'W1', { embedding: vec(3), venue: 'Nature', open_access: true })
+    expect(row.user_id).toBe(A)
+  })
+
+  it('keeps one pick per user per day, and never the same paper twice', async () => {
+    await expect(pick(A, '2026-12-12', 'W2')).rejects.toThrow(/duplicate key/)
+    await expect(pick(A, '2026-12-13', 'W1')).rejects.toThrow(/duplicate key/)
+    await pick(A, '2026-12-13', 'W2')
+    await pick(B, '2026-12-12', 'W1')
+  })
+
+  it('refuses links that are not http(s), unknown sources and unknown feedback', async () => {
+    await expect(pick(A, '2026-12-01', 'W3', { url: 'javascript:alert(1)' })).rejects.toThrow(/check constraint/)
+    await expect(pick(A, '2026-12-01', 'W3', { url: 'data:text/html,x' })).rejects.toThrow(/check constraint/)
+    await expect(pick(A, '2026-12-01', 'W3', { source: 'scholar' })).rejects.toThrow(/check constraint/)
+    await expect(pick(A, '2026-12-01', 'W3', { title: ' ' })).rejects.toThrow(/check constraint/)
+    await expect(pick(A, '2026-12-01', 'W3', { feedback: 'love' })).rejects.toThrow(/check constraint/)
+    await pick(A, '2026-12-01', 'W3', { url: 'http://arxiv.org/abs/2612.00001' })
+  })
+
+  it('lets the owner change only the feedback and the saved item', async () => {
+    const [item] = await as<{ id: string }>(A,
+      `insert into items (kind, title, status) values ('article', 'A paper', 'unread') returning id`)
+    const [row] = await as<{ feedback: string; item_id: string }>(A,
+      `update paper_picks set feedback = 'saved', feedback_at = now(), item_id = $1
+       where local_date = '2026-12-12' returning feedback, item_id`, [item.id])
+    expect(row).toEqual({ feedback: 'saved', item_id: item.id })
+    await expect(as(A, `update paper_picks set title = 'Changed' where local_date = '2026-12-12'`))
+      .rejects.toThrow(/permission denied/)
+    await expect(as(A, `update paper_picks set url = 'https://evil.example' where local_date = '2026-12-12'`))
+      .rejects.toThrow(/permission denied/)
+    // Deleting the item leaves the pick and its feedback.
+    await as(A, 'delete from items where id = $1', [item.id])
+    const [after] = await as<{ feedback: string; item_id: string | null }>(A,
+      `select feedback, item_id from paper_picks where local_date = '2026-12-12'`)
+    expect(after).toEqual({ feedback: 'saved', item_id: null })
+  })
+
+  it("won't let a pick point at another user's item", async () => {
+    const [item] = await as<{ id: string }>(A,
+      `insert into items (kind, title, status) values ('article', 'Mine', 'unread') returning id`)
+    await expect(as(B, `update paper_picks set item_id = $1`, [item.id])).rejects.toThrow(/foreign key/)
+  })
+
+  it("hides one user's picks from another user and from anon", async () => {
+    expect(await as(B, 'select * from paper_picks')).toHaveLength(1)
+    await expect(as(null, 'select * from paper_picks')).rejects.toThrow(/permission denied/)
+    expect(await as(B, `update paper_picks set feedback = 'skipped' where user_id = $1 returning id`, [A])).toHaveLength(0)
+    expect(await as(B, 'delete from paper_picks where user_id = $1 returning id', [A])).toHaveLength(0)
+    await expect(pick(B, '2026-11-01', 'W9', { user_id: A })).rejects.toThrow(/row-level security/)
+    const [count] = await as<{ n: number }>(A, 'select count(*)::int as n from paper_picks')
+    expect(count.n).toBe(3)
+  })
+})
