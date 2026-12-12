@@ -189,7 +189,7 @@ P1, P2, P3, P5, P6, P7 and P8 are being built in the daytime; they are added her
   - In Categories: add, rename, recolour and archive a category, and bring back a dismissed or archived one.
   - In Reading: create reading categories by hand (scope `reading`), so articles aren't all "Unfiled" until the AI suggests one. Don't add default reading categories: that changes the core contract and needs the owner.
   - Tests for any new logic.
-- **P9 · `todo` · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
+- **P9 · `gemini` · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
 - **P10 · `done` · A draft per account.** The unsent dump draft is saved under one key for everyone on the device (`kuteos.draft` in `DumpBox.tsx`). Key it by user, and move an old draft over once.
 - **P11 · `done` · Share to Kuteos.** The plan says you can share a link into Kuteos; there is no way to yet. Add a PWA `share_target` (GET, title/text/url) to the manifest in `apps/web/vite.config.ts`, and when the app opens with shared values, put them in the dump box as a link dump (`source` `share`) for the user to send, without sending it on its own. Works signed out too: keep the shared text until sign-in. Unit-test the parsing. Gemini is restyling the app in parallel, so keep layout and CSS changes to the minimum.
 
@@ -223,7 +223,7 @@ The owner sometimes writes to-dos on paper. Take a photo in Kuteos and it become
   - Claude (when chosen with `SORTER_PROVIDER`) gets the same images as image blocks. Never fall back from Gemini to Claude by itself.
   - Log ids, image counts and token counts only, never the image or the text.
   - Tests with the network mocked, including a two-photo dump and an unreadable one. Needs a function deploy.
-- **PH3 · `todo` · after PH2 · Check it against the paper.**
+- **PH3 · `gemini` · after PH2 (done) · Check it against the paper.**
   - In the tray, a photo dump shows the photo beside the items it made, so a misread word is easy to fix; tap a thumbnail to see it full size (signed URL).
   - Dumps history shows the photos and the transcription; deleting the dump deletes its photos.
   - "Read again" on a dump whose reading went wrong, within the daily limit.
