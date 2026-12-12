@@ -10,7 +10,8 @@
 // 4xx/5xx { error }
 //
 // Each search is logged with how every request went: the HTTP status or error, OpenAlex's reason
-// for a refusal, the tries and how many papers came back. Interests and titles are never logged.
+// for a refusal, the tries and how many papers came back; then how many papers were embedded and
+// how long that took. Interests and titles are never logged.
 
 import { createClient } from '@supabase/supabase-js'
 import { gteSmall } from '../_shared/embedding/embed.ts'
@@ -42,7 +43,7 @@ Deno.serve(async (req) => {
       fetcher: fetch,
       embed: gteSmall,
       apiKey,
-      log: (days, attempts) => console.log(JSON.stringify({ fn: 'papers', days, key: apiKey !== null, attempts })),
+      log: (entry) => console.log(JSON.stringify({ fn: 'papers', key: apiKey !== null, ...entry })),
     })
     // The outcome and source only, never the interests or the paper.
     console.log(JSON.stringify({ fn: 'papers', status: result.status, source: 'pick' in result ? result.pick.source : null }))

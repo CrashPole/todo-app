@@ -2,9 +2,9 @@
   "name": "@kuteos/ios",
   "version": "0.1.0",
   "private": true,
-  "description": "The iPhone app: Capacitor around apps/web, plus a Share Extension",
+  "description": "The iPhone app: Capacitor showing kuteos.com, plus a Share Extension",
   "scripts": {
-    "build": "KUTEOS_WEB_BASE=/ npm run build -w @kuteos/web --prefix ../.. && cap sync ios",
+    "build": "cap sync ios",
     "open": "cap open ios",
     "iphone": "bash scripts/install-iphone.sh"
   },

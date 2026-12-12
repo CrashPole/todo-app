@@ -1,10 +1,16 @@
 # Kuteos for Mac and Windows
 
-A [Tauri](https://tauri.app) wrapper around the web app (`apps/web`), with:
+A [Tauri](https://tauri.app) window that shows **kuteos.com** itself, with:
 - a tray icon (New dump, Open, Quit); closing the window keeps Kuteos running there
 - a shortcut that opens quick capture from any app: **Windows key+Shift+K** on Windows, **Cmd+Option+K** on a Mac
 
-The app holds its own copy of the web app, so a new web version needs a new installer.
+Because it shows the live site, a new version of kuteos.com reaches the app on its own. A new installer is needed only when this folder (`apps/desktop`) changes.
+
+## Online and offline
+- `src-tauri/src/main.rs` opens the window on `https://kuteos.com/`. Links to any other site open in the browser, so the window only ever shows Kuteos. Only web and email links are handed on: a `file:` link or another program's link scheme is simply stopped.
+- What kuteos.com may ask of the app is in `src-tauri/capabilities/site.json`: opening links in the browser, nothing else. The tray, the shortcut and quick capture are driven from the Rust side and need no permission.
+- After the first visit, the site's service worker keeps a copy, so the app opens and takes dumps offline. The very first start needs a connection.
+- Installs from before this change held their own copy of the site, under a different web address. After updating, sign in once more. A dump that was still waiting to be sent in the old copy stays there, so send it before updating.
 
 ## Build the installers
 On GitHub, **Actions → Desktop installers → Run workflow** builds a Windows installer and a Mac disk image (Intel and Apple silicon). Both can be downloaded from the run's page for 14 days.
