@@ -36,6 +36,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: 'index.html',
+        // At the site root, /classic/ is the classic app: never answer it with this one.
+        navigateFallbackDenylist: [/^\/classic(\/|$)/],
         cleanupOutdatedCaches: true,
       },
     }),

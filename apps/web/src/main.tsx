@@ -3,13 +3,20 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App.tsx'
 import { isDesktop } from './lib/desktop.ts'
+import { classicShareRedirect } from './lib/redirect.ts'
 import './style.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Old shared-list links belong to the classic app: go there before drawing anything.
+const classic = classicShareRedirect(location, import.meta.env.BASE_URL)
+if (classic) {
+  location.replace(classic)
+} else {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
 
 // Offline app shell + "Add to Home Screen". A new version installs in the background and
 // reloads the page when it takes over; a half-typed dump survives because the draft is saved.
