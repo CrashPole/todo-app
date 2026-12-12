@@ -4,10 +4,26 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // While Kuteos 2 is being built it is published as a preview at kuteos.com/next/.
 // At switch-over, build with KUTEOS_WEB_BASE=/ to serve it from the site root.
-const base = process.env.KUTEOS_WEB_BASE || '/next/'
+const base = process.env.KUTEOS_WEB_BASE || '/'
 
 export default defineConfig({
   base,
+  build: {
+    rolldownOptions: {
+      output: {
+        // Keep stable libraries in their own cacheable chunks so app updates only re-download
+        // the small changed view/app bundles, and no single script stays over 500 kB.
+        codeSplitting: {
+          minSize: 4000,
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     // Installable app ("Add to Home Screen" on iPhone) with an offline app shell.
@@ -43,8 +59,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: 'index.html',
-        // At the site root, /classic/ is the classic app: never answer it with this one.
-        navigateFallbackDenylist: [/^\/classic(\/|$)/],
+        // At the site root, /classic/ is the classic app and /next/ the old preview's redirect:
+        // never answer them with this one.
+        navigateFallbackDenylist: [/^\/classic(\/|$)/, /^\/next(\/|$)/],
         cleanupOutdatedCaches: true,
         // Reminders: the push and notificationclick handlers (public/push-sw.js).
         importScripts: ['push-sw.js'],

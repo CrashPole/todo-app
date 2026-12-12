@@ -6,8 +6,8 @@ categories (Work, Business ideas, Academia, Personal errands, For Aysegul, For o
 ideas connect. Runs in the browser and, once built, as Mac and Windows apps (`apps/desktop`) and
 an iPhone app (`apps/ios`). All synced.
 
-**Status:** Kuteos 2 is being built on the `kuteos-2` branch. Its preview runs at
-`kuteos.com/next/`. kuteos.com itself still serves the classic app (`classic/`) until switch-over.
+**Status:** Kuteos 2 is built on the `kuteos-2` branch and serves kuteos.com. The classic app
+(`classic/`) is at `kuteos.com/classic/`, where old grocery and guest list links are sent.
 The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md), with what is done and what is left.
 Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY.md). Gemini can carry on with them too; see [AGENTS.md](AGENTS.md).
 
@@ -39,9 +39,8 @@ npm run test:functions   # Edge Function tests (Deno, fetched through npx; no ne
 npm run check:functions  # type-check the Edge Functions
 npm run sorter:samples   # runs the sample dumps through the real sorter (calls a paid API; asks first)
 npm run gen:schema       # regenerate the sorter contract after changing a kind
-npm run deploy:next      # publish Kuteos 2 to kuteos.com/next/
+npm run deploy:site      # publish kuteos.com: Kuteos 2 at /, classic at /classic/, /next/ redirects
 npm run classic:dev      # classic app dev server
-npm run deploy:classic   # publish the classic app to kuteos.com (keeps /next/)
 ```
 
 ## Adding a new kind of item

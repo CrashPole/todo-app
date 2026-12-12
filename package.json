@@ -19,8 +19,7 @@
     "gen:schema": "npm run gen:schema -w @kuteos/core",
     "classic:dev": "npm run dev -w kuteos-classic",
     "classic:build": "npm run build -w kuteos-classic",
-    "deploy:next": "npm run build && gh-pages -d apps/web/dist --dest next --add",
-    "deploy:classic": "npm run classic:build && gh-pages -d classic/dist --add"
+    "deploy:site": "bash scripts/deploy-site.sh"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

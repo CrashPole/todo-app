@@ -24,7 +24,7 @@ Runs follow these exactly and never edit this section.
 
 1. **Never** do any of the following:
    - merge a pull request, or push to any branch other than `nightly` (the lock script alone also writes `nightly-lock`);
-   - run `deploy:next`, `deploy:classic` or `gh-pages`;
+   - run `deploy:site` or `gh-pages`;
    - run a `supabase` command that touches the hosted project (`deploy`, `db push`, `secrets`, `link`, `login`), or open the Supabase dashboard;
    - run `sorter:samples` or anything else that calls a paid API;
    - sign in to anything;
@@ -84,7 +84,7 @@ How to apply it:
 
 ## Morning review
 - **Where to look:** the draft pull request and its newest comment, from GitHub on a phone or computer.
-- **To accept the work,** ask the "Kuteos (Windows)" thread to review and merge the nightly pull request. That session also deploys any functions and applies any migrations, with the owner's OK, and publishes `/next/`.
+- **To accept the work,** ask the "Kuteos (Windows)" thread to review and merge the nightly pull request. That session also deploys any functions and applies any migrations, with the owner's OK, and publishes kuteos.com.
 - **Merge with a merge commit, never a squash.** `nightly` is long-lived and merges `kuteos-2` back in every night.
 
 ## Queue
@@ -170,7 +170,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - A manually triggered GitHub Actions workflow that builds the Windows and macOS installers.
   - Rust isn't installed on the build PC, so write it without building it locally. The first CI run and install test are `needs-you`.
   - Speech recognition may be missing in the desktop webview; fall back as in V1.
-- **N2 · `needs-you` · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime. Built in the daytime on branch `n2-iphone-app` (`apps/ios`) for a free Apple account, and tried on an iPhone: sharing saves into Read, and live text uses the iPhone's own speech recognition. Waiting for review. Not built: reminders in the app, a quick-record shortcut.
+- **N2 · `done` · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime. Built on the Mac (`apps/ios`) for a free Apple account and tried on an iPhone: shared links are saved and sorted into Read, and live text uses the iPhone's own speech recognition. Not built: reminders in the app (no push on a free account) and a quick-record shortcut.
 
 ### Fixes from the review
 - **F1 · `done` · Idea map polish.**
@@ -189,7 +189,7 @@ P1, P2, P3, P5, P6, P7 and P8 are being built in the daytime; they are added her
   - In Categories: add, rename, recolour and archive a category, and bring back a dismissed or archived one.
   - In Reading: create reading categories by hand (scope `reading`), so articles aren't all "Unfiled" until the AI suggests one. Don't add default reading categories: that changes the core contract and needs the owner.
   - Tests for any new logic.
-- **P9 · `gemini` · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
+- **P9 · `done` · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
 - **P10 · `done` · A draft per account.** The unsent dump draft is saved under one key for everyone on the device (`kuteos.draft` in `DumpBox.tsx`). Key it by user, and move an old draft over once.
 - **P11 · `done` · Share to Kuteos.** The plan says you can share a link into Kuteos; there is no way to yet. Add a PWA `share_target` (GET, title/text/url) to the manifest in `apps/web/vite.config.ts`, and when the app opens with shared values, put them in the dump box as a link dump (`source` `share`) for the user to send, without sending it on its own. Works signed out too: keep the shared text until sign-in. Unit-test the parsing. Gemini is restyling the app in parallel, so keep layout and CSS changes to the minimum.
 
@@ -223,7 +223,7 @@ The owner sometimes writes to-dos on paper. Take a photo in Kuteos and it become
   - Claude (when chosen with `SORTER_PROVIDER`) gets the same images as image blocks. Never fall back from Gemini to Claude by itself.
   - Log ids, image counts and token counts only, never the image or the text.
   - Tests with the network mocked, including a two-photo dump and an unreadable one. Needs a function deploy.
-- **PH3 · `gemini` · after PH2 (done) · Check it against the paper.**
+- **PH3 · `done` · after PH2 (done) · Check it against the paper.**
   - In the tray, a photo dump shows the photo beside the items it made, so a misread word is easy to fix; tap a thumbnail to see it full size (signed URL).
   - Dumps history shows the photos and the transcription; deleting the dump deletes its photos.
   - "Read again" on a dump whose reading went wrong, within the daily limit.
@@ -246,14 +246,43 @@ The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a
 - **WX1 · `done` · Rain and weather.** As in LIFE.md: an Edge Function `weather` (Buienradar five-minute rain for the Netherlands and Belgium, Open-Meteo elsewhere and for temperature, wind and 24 hours; cached; network mocked in tests), the Today tile with the two-hour rain chart and its sentence, and a detail view.
 - **E1 · `done` · after R1 and Q1 · Morning picks and encouragement.** Article of the day from the reading list; the encouragement line from real numbers and the owner's quotes (templates); "This week in numbers" on Today.
 - **B1 · `done` · after Q1 · Shelf.** Kind `book` (book, podcast, audiobook; want, reading, done); Shelf page in Read; a weekly suggestion with its reason, checked against Open Library or the Apple Podcasts directory so it's always a real title.
-- **ST1 · `needs-you` · Strava app.** The owner creates an API application at strava.com/settings/api and gives Claude the client id and secret for Supabase secrets.
-- **ST2 · `todo` · after ST1 and H2 · Strava.** Connect with Strava (OAuth through an Edge Function; tokens only on the server), sync runs into an `activities` table and `habit_logs`, weekly streak and km on Today, Strava's required button and mark.
+- **ST1 · `skipped` (owner decided not to use Strava) · Strava app.** The owner creates an API application at strava.com/settings/api and gives Claude the client id and secret for Supabase secrets.
+- **ST2 · `skipped` (owner decided not to use Strava) · after ST1 and H2 · Strava.** Connect with Strava (OAuth through an Edge Function; tokens only on the server), sync runs into an `activities` table and `habit_logs`, weekly streak and km on Today, Strava's required button and mark.
 - **K1 · `done` · after M1 · Numbers.** The Numbers tab: a chart per habit and area, 7 days, 30 days, 12 months, plain SVG; CSV export of every log.
 - **K2 · `done` · after K1 and J1 · Weekly review.** On Sundays: the week's numbers and a short journal prompt.
 - **W1 · `done` · after R1 · Notifications.** Morning reminder at the owner's time: web push (VAPID keys as secrets, subscriptions table, a scheduled Edge Function) and desktop notifications.
 
 ### Phase 6
-- **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
+- **S1 · `done` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
+
+### From using the live app (12 December)
+Claude went through every screen signed in, at desktop and phone width, after the switch-over. These are in order of how much they get in the way. Don't change what the sorter does or the database unless the chunk says so.
+
+- **U1 · `doing` (daytime thread, skip) · Tasks count straight away.** The owner has 34 tasks waiting in "Just sorted" and none kept. `todoSections` and `isUrgent` (`lib/logic.ts`) only take reviewed items, so To do says "Nothing here yet" under Urgent and Today's "Next" says "Nothing pressing", while the real list sits unreviewed. Reviewing is optional from now on:
+  - Open, unarchived tasks count whether reviewed or not: in Urgent, in the category groups, in Today's "Next" and in the category views. An unreviewed one has a small "New" mark and its Keep button stays on the row; editing it, ticking it done or moving it keeps it too.
+  - The tray becomes a compact strip at the top of To do: "34 new from your dumps", the newest five with Keep and Remove, "Show all" and "Keep all". Ideas, notes, articles, quotes, books and jobs still wait there as now, since they don't belong in the task list.
+  - On a phone a tray row is about 260 px tall (category, kind and details each on their own line); make the strip's rows one line plus a details toggle.
+  - Tests in `apps/web/test/logic.test.ts` for the new rules (an unreviewed overdue task is urgent; an unreviewed idea is not in the groups).
+- **PA2 · `todo` · after PA1 · Papers finds nothing on the server.** Today's paper says "No new papers on your interests in the last month" every day, and `paper_picks` has never had a row. The same code run on the Windows PC with the owner's four interests finds 32 papers, all on topic (for example "Agentic AI red teaming framework in the military domain"). So on the Edge Function every OpenAlex request fails, arXiv's answer parses to nothing, and `searchPapers` returns an empty list instead of throwing, which reads as "none found".
+  - Log per source and term: HTTP status or error name, and how many papers parsed. Counts and codes only, never the interests or titles.
+  - Send a `User-Agent` naming Kuteos and the `mailto` OpenAlex asks for (a secret `OPENALEX_MAILTO`; the owner sets it, never in the code). Allow 12 s, and retry once after a 429 or 5xx.
+  - arXiv: the query puts each whole interest in quotes, which matches almost nothing. Use the key words of each interest joined with AND, the interests joined with OR.
+  - When every request failed, answer "Couldn't reach the paper sources right now" (a new status), not "none found". When the last 30 days find nothing, try the last 180 before giving up.
+  - Tests with the network mocked, including OpenAlex failing while arXiv answers empty. Needs a function deploy, then check the logs.
+- **B2 · `todo` · after B1 · Better shelf suggestions.** This week's suggestion is "Treaty Occupationay Toxicology" (a misspelt Open Library record) "on Artificial intelligence in military and defence". The subject search in `shelf-suggest/suggest.ts` takes the first Open Library hit.
+  - A book found by subject must share at least two of the interest's main words with its title or subjects, be in English, and have more than one edition or some ratings. Prefer books the AI names by title and author; fall back to a subject search only when that fails, and say nothing rather than suggest a poor match.
+  - Tests with mocked Open Library answers, including the junk record above. Needs a function deploy.
+- **T2 · `todo` · after U1 · A shorter Today.** On a phone the dump box is the fifth thing down. The evening practices show four times: the "0 of 2 evening practices" pill, the Gratitude and Journal cards, the streak chips, and the "Habits today" list. "Today in numbers" and "This week in numbers" sit apart with overlapping figures.
+  - Order: greeting, dump box, Next (with "34 new to check" when there are some), the routine's open practices as cards (streak on each card), then one numbers row with today and this week together.
+  - Drop the separate streak chip row; the "Habits today" list moves to Practice, which already has it. Rename "All of Now" to "All of To do".
+  - Keep every block's data as it is; this is layout only. Update the Today tests that look for removed text.
+- **V1 · `gemini` · Small visual fixes.** The look only, nothing the app does:
+  - The Do tab's count badge sits on top of its icon and label in the desktop header.
+  - Jobs and the Idea map use a wider page than the other screens, so the header jumps sideways when you open them.
+  - The Quotes and Shelf add forms are indented from their heading and narrower than the list below.
+  - Rain's place field is a plain grey box in dark mode; style it like the other fields, and make "Use my location" look like a button.
+  - At 390 px the Read sub-tabs run off the right edge ("Shelf" is hidden) with no hint they scroll. Make all five fit, or fade the edge.
+  - Weekly review opens on last week; on the last day of a week, or once this week has some numbers, open on this week.
 
 ## Setup (done once)
 ### Windows PC

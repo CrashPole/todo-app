@@ -15,14 +15,15 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
-import { Camera, Link2, Mic, Square, X } from 'lucide-react'
-import { CAPTURE_EVENT } from '../lib/desktop.ts'
+import { Camera, ImagePlus, Link2, Mic, Square, X } from 'lucide-react'
+import { CAPTURE_EVENT, isDesktop } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
 import { loadDraft, saveDraft } from '../lib/draft.ts'
 import { SHARE_EVENT } from '../lib/native.ts'
 import { claimShare, mergeShare } from '../lib/share.ts'
 import { addCapture, addPhotoCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
-import { addPhotos, imageFiles, MAX_PHOTOS, PHOTO_UNREADABLE, shrinkPhoto, tooManyNotice } from '../lib/photo.ts'
+import { addPhotos, hasWebcam, imageFiles, MAX_PHOTOS, PHOTO_UNREADABLE, shrinkPhoto, tooManyNotice } from '../lib/photo.ts'
+import { WebcamDialog } from './Photos.tsx'
 import {
   composeText,
   formatDuration,
@@ -93,6 +94,10 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const [photoNote, setPhotoNote] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
+  const [webcamOption, setWebcamOption] = useState(false)
+  const [photoMenuOpen, setPhotoMenuOpen] = useState(false)
+  const [webcamOpen, setWebcamOpen] = useState(false)
+  const photoMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     // Show this account's draft (and none at all while nobody is known), plus anything
@@ -157,6 +162,31 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
       session.current?.cancel()
     }
   }, [])
+  useEffect(() => {
+    if (!isDesktop) return
+    let active = true
+    void hasWebcam(true).then((available) => {
+      if (active) setWebcamOption(available)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  useEffect(() => {
+    if (!photoMenuOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!photoMenuRef.current?.contains(e.target as Node)) setPhotoMenuOpen(false)
+    }
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setPhotoMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [photoMenuOpen])
   useEffect(() => {
     if (voice.status !== 'recording') return
     const timer = setInterval(() => setNow(Date.now()), 500)
@@ -370,7 +400,9 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
             ))}
           </ul>
           {!text.trim() && hasPhotos ? (
-            <p className="hint">No words yet — Kuteos will read the photo and sort it.</p>
+            <p className="hint">
+              Kuteos will read {photos.length === 1 ? 'this photo' : 'these photos'} and sort what it says.
+            </p>
           ) : null}
         </div>
       ) : null}
@@ -413,7 +445,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
             ref={picker}
             type="file"
             accept="image/*"
-            capture="environment"
+            capture={isDesktop ? undefined : 'environment'}
             multiple
             hidden
             onChange={(e) => {
@@ -422,16 +454,49 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
               void takePhotos(files)
             }}
           />
-          <button
-            type="button"
-            className="mic"
-            onClick={() => picker.current?.click()}
-            disabled={busy || live || Boolean(recording) || photoRoom <= 0}
-            aria-label="Add a photo of a paper list"
-            title={photoRoom <= 0 ? `Up to ${MAX_PHOTOS} photos per dump` : 'Add a photo of a paper list'}
-          >
-            <Camera size={18} />
-          </button>
+          <div className="photo-picker-wrap" ref={photoMenuRef}>
+            <button
+              type="button"
+              className="mic"
+              onClick={() => {
+                if (webcamOption) setPhotoMenuOpen((open) => !open)
+                else picker.current?.click()
+              }}
+              disabled={busy || live || Boolean(recording) || photoRoom <= 0}
+              aria-label="Add a photo of a paper list"
+              aria-haspopup={webcamOption ? 'menu' : undefined}
+              aria-expanded={webcamOption ? photoMenuOpen : undefined}
+              title={photoRoom <= 0 ? `Up to ${MAX_PHOTOS} photos per dump` : 'Add a photo of a paper list'}
+            >
+              <Camera size={18} />
+            </button>
+            {webcamOption && photoMenuOpen ? (
+              <div className="photo-menu" role="menu" aria-label="Add a photo">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setPhotoMenuOpen(false)
+                    picker.current?.click()
+                  }}
+                >
+                  <ImagePlus size={15} aria-hidden="true" />
+                  <span>Choose photo…</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setPhotoMenuOpen(false)
+                    setWebcamOpen(true)
+                  }}
+                >
+                  <Camera size={15} aria-hidden="true" />
+                  <span>Use webcam</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
           {support.record || support.liveText ? (
             live ? (
               <button
@@ -462,6 +527,14 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           </button>
         </div>
       </div>
+      {webcamOpen ? (
+        <WebcamDialog
+          remaining={photoRoom}
+          onCapture={(blob) => takePhotos([blob])}
+          onChooseFile={() => picker.current?.click()}
+          onClose={() => setWebcamOpen(false)}
+        />
+      ) : null}
     </form>
   )
 }

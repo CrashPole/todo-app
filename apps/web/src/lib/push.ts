@@ -138,7 +138,7 @@ export function supportText(support: Exclude<PushSupport, 'ok'>): string {
     case 'desktop':
       return "The desktop app can't show reminders yet. Turn them on in your browser or on your phone instead."
     case 'iphone-app':
-      return "The iPhone app can't show reminders yet. Turn them on in the Home Screen web app from kuteos.com/next/ instead."
+      return "The iPhone app can't show reminders yet. Turn them on in the Home Screen web app from kuteos.com instead."
     case 'ios-install':
       return 'On iPhone and iPad, reminders work in the Home Screen app: tap Share, then Add to Home Screen, open Kuteos from there and turn them on.'
     case 'unsupported':

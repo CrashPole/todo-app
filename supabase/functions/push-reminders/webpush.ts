@@ -191,11 +191,31 @@ export async function encryptPayload(plaintext: Bytes, p256dh: string, auth: str
 // Sending
 // ---------------------------------------------------------------------------
 
+/**
+ * The browsers' push services. Subscriptions are saved by the signed-in user, so the endpoint
+ * is untrusted: sending only to these hosts keeps the server from posting to any other address.
+ * Chrome, Edge (old and new), Firefox, Safari and the browsers built on them use one of these.
+ */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/]
+
+/** True for an https endpoint on a known push service, on the default port. */
+export function isPushEndpoint(endpoint: string): boolean {
+  let url: URL
+  try {
+    url = new URL(endpoint)
+  } catch {
+    return false
+  }
+  if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false
+  return PUSH_HOSTS.some((host) => host.test(url.hostname))
+}
+
 /** Sends one encrypted message to one subscription. Never throws for an HTTP answer. */
 export async function sendPush(target: PushTarget, payload: string, keys: VapidKeys, options: SendOptions = {}): Promise<SendResult> {
   const doFetch = options.fetch ?? fetch
   const url = new URL(target.endpoint)
   if (url.protocol !== 'https:') throw new Error('Push endpoints must be https.')
+  if (!isPushEndpoint(target.endpoint)) throw new Error('That is not a known push service.')
   const body = await encryptPayload(enc.encode(payload), target.p256dh, target.auth)
   const headers: Record<string, string> = {
     Authorization: await vapidAuthorization(target.endpoint, keys, options.now),

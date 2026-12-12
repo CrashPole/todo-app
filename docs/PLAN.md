@@ -72,7 +72,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
 
 **Hosting:**
 - GitHub Pages, as today.
-- During the build, the new app runs as a preview at `kuteos.com/next/`. Deploys use `gh-pages --dest next --add` so they don't wipe the live site.
+- During the build, the new app ran as a preview at `kuteos.com/next/`. Since the switch-over, `npm run deploy:site` publishes the whole site at once; `/next/` redirects to the root.
 - At switch-over, the new app moves to the root and the old app moves to `/classic/`. The new app redirects old `?grocery=` and `?guests=` share links to `/classic/`, so they keep working.
 
 ## Phases (each one ends with something usable)
@@ -97,7 +97,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
    - iOS through Capacitor: Share Extension so Instagram/Substack/Safari can share into Kuteos, quick-record shortcut, installed through TestFlight
    - Mac and Windows through Tauri: global shortcut for quick capture, tray icon
    - the Windows installer is built by GitHub Actions
-6. **Switch-over** (not done; needs the user): the new app goes to the kuteos.com root and the old app to `/classic/` with redirects.
+6. **Switch-over** (done, 12 December 2026): the new app goes to the kuteos.com root and the old app to `/classic/` with redirects.
 2b. **Paper notes** (planned): photograph a handwritten list; Gemini reads it, ticked lines come in as done, and the photo sits beside the items in the tray. See PH1 to PH3 in [NIGHTLY.md](NIGHTLY.md).
 7. **Life organiser** (planned): a Today dashboard, practices with streaks (meditation, gratitude, journal, habits), quotes, news, research papers, a shelf of books and podcasts, Strava, and numbers. See [LIFE.md](LIFE.md).
 

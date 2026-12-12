@@ -1,5 +1,5 @@
 import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Settings, Sprout, Sun } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
@@ -19,24 +19,54 @@ import {
 } from './lib/routes.ts'
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
-import { CategoriesView } from './views/CategoriesView.tsx'
-import { DumpsView } from './views/DumpsView.tsx'
-import { IdeasView } from './views/IdeasView.tsx'
-import { JobsView } from './views/JobsView.tsx'
-import { GratitudeView } from './views/GratitudeView.tsx'
-import { JournalView } from './views/JournalView.tsx'
-import { MeditateView } from './views/MeditateView.tsx'
-import { NowView } from './views/NowView.tsx'
-import { NumbersView } from './views/NumbersView.tsx'
-import { PracticeView } from './views/PracticeView.tsx'
-import { PapersView } from './views/PapersView.tsx'
-import { QuotesView } from './views/QuotesView.tsx'
-import { ReadingView } from './views/ReadingView.tsx'
-import { SettingsView } from './views/SettingsView.tsx'
-import { ShelfView } from './views/ShelfView.tsx'
 import { TodayView } from './views/TodayView.tsx'
 import { NewsView } from './components/News.tsx'
 import { WeatherView } from './components/Weather.tsx'
+
+// Load every view that isn't the first screen (Today) on demand.
+// Workbox still precaches every split chunk in the background so the offline app shell works.
+const NowView = lazy(() => import('./views/NowView.tsx').then((m) => ({ default: m.NowView })))
+const CategoriesView = lazy(() => import('./views/CategoriesView.tsx').then((m) => ({ default: m.CategoriesView })))
+const IdeasView = lazy(() => import('./views/IdeasView.tsx').then((m) => ({ default: m.IdeasView })))
+const JobsView = lazy(() => import('./views/JobsView.tsx').then((m) => ({ default: m.JobsView })))
+const DumpsView = lazy(() => import('./views/DumpsView.tsx').then((m) => ({ default: m.DumpsView })))
+const ReadingView = lazy(() => import('./views/ReadingView.tsx').then((m) => ({ default: m.ReadingView })))
+const QuotesView = lazy(() => import('./views/QuotesView.tsx').then((m) => ({ default: m.QuotesView })))
+const PapersView = lazy(() => import('./views/PapersView.tsx').then((m) => ({ default: m.PapersView })))
+const ShelfView = lazy(() => import('./views/ShelfView.tsx').then((m) => ({ default: m.ShelfView })))
+const PracticeView = lazy(() => import('./views/PracticeView.tsx').then((m) => ({ default: m.PracticeView })))
+const MeditateView = lazy(() => import('./views/MeditateView.tsx').then((m) => ({ default: m.MeditateView })))
+const GratitudeView = lazy(() => import('./views/GratitudeView.tsx').then((m) => ({ default: m.GratitudeView })))
+const JournalView = lazy(() => import('./views/JournalView.tsx').then((m) => ({ default: m.JournalView })))
+const NumbersView = lazy(() => import('./views/NumbersView.tsx').then((m) => ({ default: m.NumbersView })))
+const SettingsView = lazy(() => import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView })))
+
+class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: unknown) {
+    console.warn('Kuteos: could not load view', error)
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="notice" role="alert">
+        <h2>Couldn’t load this view</h2>
+        <p>Check your connection or reload to get the latest version of Kuteos.</p>
+        <p>
+          <button type="button" className="primary" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </p>
+      </div>
+    )
+  }
+}
 
 type AuthState =
   | { status: 'loading' }
@@ -201,95 +231,107 @@ function Shell({ email }: { email: string }) {
             <h2>Almost there</h2>
             <p>{setupError}</p>
           </div>
-        ) : route.tab === 'do' ? (
-          <>
-            <nav className="subtabs" aria-label="Do">
-              {DO_PAGES.map((page) => (
-                <a
-                  key={page}
-                  className="subtab"
-                  href={doHref(page)}
-                  aria-current={doSubTab(route.page) === page ? 'page' : undefined}
-                >
-                  {DO_LABELS[page]}
-                  {page === 'now' && unreviewed > 0 && <span className="count">{unreviewed}</span>}
-                  {page === 'categories' && suggested > 0 && <span className="count">{suggested}</span>}
-                </a>
-              ))}
-            </nav>
-            {route.page === 'categories' ? (
-              <CategoriesView
-                selected={route.sub}
-                onSelect={(k) => window.location.replace(`#categories/${encodeURIComponent(k)}`)}
-              />
-            ) : route.page === 'ideas' ? (
-              <IdeasView />
-            ) : route.page === 'jobs' ? (
-              <JobsView />
-            ) : route.page === 'dumps' ? (
-              <DumpsView />
-            ) : (
-              <NowView />
-            )}
-          </>
-        ) : route.tab === 'read' ? (
-          <>
-            <nav className="subtabs" aria-label="Read">
-              {READ_PAGES.map((page) => (
-                <a
-                  key={page}
-                  className="subtab"
-                  href={readHref(page)}
-                  aria-current={route.page === page ? 'page' : undefined}
-                >
-                  {READ_LABELS[page]}
-                </a>
-              ))}
-            </nav>
-            {route.page === 'news' ? (
-              <NewsView />
-            ) : route.page === 'papers' ? (
-              <PapersView />
-            ) : route.page === 'quotes' ? (
-              <QuotesView />
-            ) : route.page === 'shelf' ? (
-              <ShelfView />
-            ) : (
-              <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
-            )}
-          </>
-        ) : route.tab === 'practice' ? (
-          <>
-            <nav className="subtabs" aria-label="Practice">
-              {PRACTICE_PAGES.map((page) => (
-                <a
-                  key={page}
-                  className="subtab"
-                  href={practiceHref(page)}
-                  aria-current={route.page === page ? 'page' : undefined}
-                >
-                  {PRACTICE_LABELS[page]}
-                </a>
-              ))}
-            </nav>
-            {route.page === 'meditate' ? (
-              <MeditateView />
-            ) : route.page === 'gratitude' ? (
-              <GratitudeView />
-            ) : route.page === 'journal' ? (
-              <JournalView />
-            ) : (
-              <PracticeView />
-            )}
-          </>
-        ) : route.tab === 'numbers' ? (
-          <NumbersView />
-        ) : route.tab === 'today' && 'page' in route ? (
-          <WeatherView />
-        ) : route.tab === null ? (
-          <SettingsView />
         ) : (
-          <TodayView />
+          <ViewBoundary key={key}>
+            <Suspense
+              fallback={
+                <p className="view-loading muted small" role="status" aria-busy="true">
+                  Loading…
+                </p>
+              }
+            >
+              {route.tab === 'do' ? (
+                <>
+                  <nav className="subtabs" aria-label="Do">
+                    {DO_PAGES.map((page) => (
+                      <a
+                        key={page}
+                        className="subtab"
+                        href={doHref(page)}
+                        aria-current={doSubTab(route.page) === page ? 'page' : undefined}
+                      >
+                        {DO_LABELS[page]}
+                        {page === 'now' && unreviewed > 0 && <span className="count">{unreviewed}</span>}
+                        {page === 'categories' && suggested > 0 && <span className="count">{suggested}</span>}
+                      </a>
+                    ))}
+                  </nav>
+                  {route.page === 'categories' ? (
+                    <CategoriesView
+                      selected={route.sub}
+                      onSelect={(k) => window.location.replace(`#categories/${encodeURIComponent(k)}`)}
+                    />
+                  ) : route.page === 'ideas' ? (
+                    <IdeasView />
+                  ) : route.page === 'jobs' ? (
+                    <JobsView />
+                  ) : route.page === 'dumps' ? (
+                    <DumpsView />
+                  ) : (
+                    <NowView />
+                  )}
+                </>
+              ) : route.tab === 'read' ? (
+                <>
+                  <nav className="subtabs" aria-label="Read">
+                    {READ_PAGES.map((page) => (
+                      <a
+                        key={page}
+                        className="subtab"
+                        href={readHref(page)}
+                        aria-current={route.page === page ? 'page' : undefined}
+                      >
+                        {READ_LABELS[page]}
+                      </a>
+                    ))}
+                  </nav>
+                  {route.page === 'news' ? (
+                    <NewsView />
+                  ) : route.page === 'papers' ? (
+                    <PapersView />
+                  ) : route.page === 'quotes' ? (
+                    <QuotesView />
+                  ) : route.page === 'shelf' ? (
+                    <ShelfView />
+                  ) : (
+                    <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+                  )}
+                </>
+              ) : route.tab === 'practice' ? (
+                <>
+                  <nav className="subtabs" aria-label="Practice">
+                    {PRACTICE_PAGES.map((page) => (
+                      <a
+                        key={page}
+                        className="subtab"
+                        href={practiceHref(page)}
+                        aria-current={route.page === page ? 'page' : undefined}
+                      >
+                        {PRACTICE_LABELS[page]}
+                      </a>
+                    ))}
+                  </nav>
+                  {route.page === 'meditate' ? (
+                    <MeditateView />
+                  ) : route.page === 'gratitude' ? (
+                    <GratitudeView />
+                  ) : route.page === 'journal' ? (
+                    <JournalView />
+                  ) : (
+                    <PracticeView />
+                  )}
+                </>
+              ) : route.tab === 'numbers' ? (
+                <NumbersView />
+              ) : route.tab === 'today' && 'page' in route ? (
+                <WeatherView />
+              ) : route.tab === null ? (
+                <SettingsView />
+              ) : (
+                <TodayView />
+              )}
+            </Suspense>
+          </ViewBoundary>
         )}
       </main>
       <Toasts />

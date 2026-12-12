@@ -1,8 +1,9 @@
-import type { CaptureRow } from '@kuteos/core'
+import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
-import { captureState, isAudioOnly, isPhotoDump, retryLabel } from '../src/lib/logic.ts'
+import { canReRead, captureState, isAudioOnly, isPhotoDump, reReadPatch, retryLabel } from '../src/lib/logic.ts'
 import {
   addPhotos,
+  cameraNotice,
   fitSize,
   imageFiles,
   isImage,
@@ -11,7 +12,10 @@ import {
   photoCountLabel,
   photoPath,
   photoPaths,
+  splitCachedUrls,
   tooManyNotice,
+  trayGroups,
+  webcamChoice,
 } from '../src/lib/photo.ts'
 
 describe('photo sizing', () => {
@@ -131,5 +135,122 @@ describe('photo dumps are read like any other dump', () => {
     expect(captureState({ ...photo(), source: 'text', raw_text: 'x', image_paths: null }, false, 0).label).toBe(
       'Waiting to be sorted',
     )
+  })
+
+  it('allows reading a finished photo dump again, and refuses non-photo or in-flight dumps', () => {
+    const done = photo({ status: 'done', transcript: 'Buy milk' })
+    expect(canReRead(done, false)).toBe(true)
+    expect(canReRead(done, true)).toBe(false)
+    expect(reReadPatch(done)).toEqual({ status: 'queued', error: null })
+
+    expect(canReRead(photo({ status: 'failed', error: 'err' }), false)).toBe(false)
+    expect(reReadPatch(photo({ status: 'failed', error: 'err' }))).toBeNull()
+    expect(canReRead(photo({ status: 'queued' }), false)).toBe(false)
+    expect(canReRead(photo({ status: 'sorting' }), false)).toBe(false)
+
+    const textDone = photo({ source: 'text', raw_text: 'hi', image_paths: null, status: 'done' })
+    expect(canReRead(textDone, false)).toBe(false)
+    expect(reReadPatch(textDone)).toBeNull()
+
+    const noImages = photo({ status: 'done', image_paths: [] })
+    expect(canReRead(noImages, false)).toBe(false)
+    expect(reReadPatch(noImages)).toBeNull()
+  })
+})
+
+describe('checking tray items against paper photos', () => {
+  const cap = (id: string, over: Partial<CaptureRow> = {}): CaptureRow => ({
+    id,
+    user_id: 'u',
+    client_id: null,
+    source: 'photo',
+    raw_text: null,
+    url: null,
+    audio_path: null,
+    image_paths: [`u/${id}-1.jpg`],
+    transcript: 'line 1',
+    summary: 'A list',
+    status: 'done',
+    error: null,
+    created_at: '2026-12-12T12:00:00.000Z',
+    updated_at: '2026-12-12T12:00:00.000Z',
+    processed_at: '2026-12-12T12:00:05.000Z',
+    ...over,
+  })
+
+  const item = (id: string, captureId: string | null): ItemRow => ({
+    id,
+    user_id: 'u',
+    capture_id: captureId,
+    kind: 'task',
+    title: `Item ${id}`,
+    body: null,
+    category_id: null,
+    status: 'open',
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: {},
+    reviewed: false,
+    pinned: false,
+    created_at: '2026-12-12T12:00:05.000Z',
+    updated_at: '2026-12-12T12:00:05.000Z',
+    done_at: null,
+  })
+
+  it('groups items from the same photo dump beside its photos while keeping plain items together', () => {
+    const p1 = cap('p1')
+    const p2 = cap('p2', { image_paths: ['u/p2-1.jpg', 'u/p2-2.jpg'] })
+    const textCap = cap('t1', { source: 'text', raw_text: 'typed', image_paths: null })
+    const groups = trayGroups(
+      [item('a', 't1'), item('b', 'p1'), item('c', 'p1'), item('d', null), item('e', 'p2'), item('f', 'p1')],
+      [p1, p2, textCap],
+    )
+    expect(groups.map((g) => [g.kind, g.kind === 'photo' ? g.capture.id : null, g.items.map((i) => i.id)])).toEqual([
+      ['plain', null, ['a']],
+      ['photo', 'p1', ['b', 'c', 'f']],
+      ['plain', null, ['d']],
+      ['photo', 'p2', ['e']],
+    ])
+  })
+
+  it('falls back to plain items when a capture is not loaded or has no photos', () => {
+    const emptyPhoto = cap('empty', { image_paths: [] })
+    const groups = trayGroups([item('a', 'missing'), item('b', 'empty')], [emptyPhoto])
+    expect(groups).toEqual([{ kind: 'plain', items: [item('a', 'missing'), item('b', 'empty')] }])
+    expect(trayGroups([], [emptyPhoto])).toEqual([])
+  })
+})
+
+describe('signed photo URL cache', () => {
+  it('reuses unexpired URLs and asks only for missing, expired, deduplicated paths', () => {
+    const now = 1_000_000
+    const cache = new Map([
+      ['u/c-1.jpg', { url: 'https://signed/1', expiresAt: now + 60_000 }],
+      ['u/c-2.jpg', { url: 'https://signed/old', expiresAt: now - 1 }],
+    ])
+    expect(splitCachedUrls(['u/c-1.jpg', 'u/c-2.jpg', 'u/c-3.jpg', 'u/c-3.jpg', ''], cache, now)).toEqual({
+      urls: { 'u/c-1.jpg': 'https://signed/1' },
+      missing: ['u/c-2.jpg', 'u/c-3.jpg'],
+    })
+  })
+})
+
+describe('desktop webcam support', () => {
+  it('offers the webcam choice only on desktop when getUserMedia and a camera may be present', () => {
+    expect(webcamChoice([{ kind: 'videoinput' }], true, false)).toBe(false)
+    expect(webcamChoice([{ kind: 'videoinput' }], false, true)).toBe(false)
+    expect(webcamChoice([{ kind: 'videoinput' }, { kind: 'audioinput' }], true, true)).toBe(true)
+    expect(webcamChoice([{ kind: 'audioinput' }, { kind: 'audiooutput' }], true, true)).toBe(false)
+    // Empty or unavailable device lists still allow trying the webcam (e.g. WKWebView before permission).
+    expect(webcamChoice([], true, true)).toBe(true)
+    expect(webcamChoice(null, true, true)).toBe(true)
+  })
+
+  it('explains camera errors in plain words with a file-picker fallback', () => {
+    expect(cameraNotice({ name: 'NotAllowedError' })).toMatch(/not allowed|isn't allowed/i)
+    expect(cameraNotice({ name: 'NotFoundError' })).toMatch(/No webcam/i)
+    expect(cameraNotice({ name: 'NotReadableError' })).toMatch(/in use by another app/i)
+    expect(cameraNotice(new Error('boom'))).toMatch(/Choose a photo file instead/i)
   })
 })

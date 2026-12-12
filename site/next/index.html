@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuteos has moved</title>
+  <!-- Kuteos 2 previewed here until the switch-over; it now lives at the site root. -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (list) {
+        list.forEach(function (r) { if (new URL(r.scope).pathname.indexOf('/next/') === 0) r.unregister() })
+      })
+    }
+    location.replace('/' + location.search + location.hash)
+  </script>
+  <meta http-equiv="refresh" content="0; url=/">
+</head>
+<body>
+  <p>Kuteos has moved to <a href="/">kuteos.com</a>.</p>
+</body>
+</html>
