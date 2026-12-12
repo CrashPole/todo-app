@@ -15,6 +15,7 @@ import type {
   ItemLinkRow,
   ItemRow,
   MatchedItem,
+  ProfileRow,
 } from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
@@ -49,6 +50,7 @@ import {
   type OutboxEntry,
   type OutboxSummary,
 } from './outbox.ts'
+import { deviceTimeZone, profilePatch, type ProfileEdit } from './profile.ts'
 import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related.ts'
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
@@ -70,6 +72,8 @@ export interface State {
   habits: HabitRow[]
   /** Habit logs from the last HABIT_LOG_DAYS days, newest first. */
   habitLogs: HabitLogRow[]
+  /** Settings. Null until loaded, or if the server doesn't have the profiles table yet. */
+  profile: ProfileRow | null
   /** Data (cached or fresh) is in. */
   ready: boolean
   /** The server has answered at least once since sign-in. */
@@ -92,6 +96,7 @@ const EMPTY: State = {
   links: [],
   habits: [],
   habitLogs: [],
+  profile: null,
   ready: false,
   fresh: false,
   sync: 'idle',
@@ -141,7 +146,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    const { userId, ready, categories, items, captures, links, habits, habitLogs } = state
+    const { userId, ready, categories, items, captures, links, habits, habitLogs, profile } = state
     if (!userId || !ready) return
     void writeSnapshot(userId, {
       categories,
@@ -150,6 +155,7 @@ function scheduleSave() {
       links,
       habits,
       habitLogs,
+      profile,
       savedAt: new Date().toISOString(),
     })
   }, 500)
@@ -176,6 +182,7 @@ export function openUser(userId: string): void {
       links: snapshot.links ?? [],
       habits: snapshot.habits ?? [],
       habitLogs: snapshot.habitLogs ?? [],
+      profile: snapshot.profile ?? null,
       ready: true,
     })
   })
@@ -338,9 +345,9 @@ async function fetchLinks(): Promise<ItemLinkRow[]> {
 /** How far back habit logs are loaded: enough for a year of streaks and "this month last year". */
 export const HABIT_LOG_DAYS = 400
 
-/** Today in the owner's time zone (the device's until Settings has one). */
+/** Today in the owner's time zone: the one in Settings, or the device's until that loads. */
 export function habitToday(): string {
-  return todayIn(timeZone() ?? 'UTC')
+  return todayIn(state.profile?.time_zone ?? timeZone() ?? 'UTC')
 }
 
 async function fetchHabits(): Promise<HabitRow[]> {
@@ -400,6 +407,35 @@ async function seedHabits(habits: HabitRow[]): Promise<HabitRow[]> {
   return [...habits, ...(data as HabitRow[])].sort((a, b) => a.sort - b.sort)
 }
 
+async function fetchProfile(): Promise<ProfileRow | null> {
+  const { data, error } = await supabase.from('profiles').select('*').maybeSingle()
+  if (error) throw error
+  return data as ProfileRow | null
+}
+
+/** First visit: create the settings row with this device's time zone. */
+async function createProfile(): Promise<ProfileRow | null> {
+  const { data, error } = await supabase.from('profiles').insert({ time_zone: deviceTimeZone() }).select('*').single()
+  // Another device made it a moment ago: use that one.
+  if (error?.code === '23505') return fetchProfile()
+  if (error) throw error
+  return data as ProfileRow
+}
+
+/**
+ * The user's settings, created on first open. Settings are optional for the rest of the
+ * app: if they can't be loaded (say the profiles migration isn't applied yet), the
+ * copy in memory is kept and everything else still works.
+ */
+async function loadProfile(): Promise<ProfileRow | null | undefined> {
+  try {
+    return (await fetchProfile()) ?? (await createProfile())
+  } catch (e) {
+    console.warn('Kuteos: could not load settings', e)
+    return undefined
+  }
+}
+
 /** First visit: give the user the default categories. */
 async function seedCategories(): Promise<CategoryRow[]> {
   const rows = DEFAULT_CATEGORIES.map((c, i) => ({
@@ -456,12 +492,13 @@ async function doRefresh(): Promise<void> {
   const userId = state.userId
   if (!userId) return
   try {
-    let [categories, items, dumps, links, habitData] = await Promise.all([
+    let [categories, items, dumps, links, habitData, profile] = await Promise.all([
       fetchCategories(),
       fetchItems(),
       fetchCaptures(oldestCapture(state.captures)),
       fetchLinks(),
       fetchHabitData(),
+      loadProfile(),
     ])
     if (gen !== generation) return
     if (categories.length === 0) categories = await seedCategories()
@@ -478,6 +515,7 @@ async function doRefresh(): Promise<void> {
       links,
       habits: habitData?.habits ?? [],
       habitLogs: habitData?.logs ?? [],
+      profile: profile === undefined ? state.profile : newerProfile(state.profile, profile),
       ready: true,
       fresh: true,
       setupError: null,
@@ -537,6 +575,12 @@ function subscribe(userId: string, tables = TABLES, topic = 'kuteos'): RealtimeC
       if (id) removeRow(table, id)
     })
   }
+  const filter = `user_id=eq.${userId}`
+  for (const event of ['INSERT', 'UPDATE'] as const) {
+    ch.on('postgres_changes', { event, schema: 'public', table: 'profiles', filter }, (p) =>
+      setProfile(p.new as ProfileRow),
+    )
+  }
   ch.subscribe((status) => {
     if (!main) {
       if (habitChannel === ch && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
@@ -580,6 +624,19 @@ function upsertRow(table: Table, raw: Record<string, unknown>) {
   }
   const next = index >= 0 ? list.with(index, row) : [row, ...list]
   setState({ [table]: next } as Partial<State>)
+}
+
+/** `next`, unless `current` is a later copy of the same user's row (an old echo). */
+function newerProfile(current: ProfileRow | null, next: ProfileRow | null): ProfileRow | null {
+  if (!next) return null
+  if (current && current.user_id === next.user_id && current.updated_at > next.updated_at) return current
+  return next
+}
+
+function setProfile(row: ProfileRow | null | undefined) {
+  if (!row || row.user_id !== state.userId) return
+  const profile = newerProfile(state.profile, row)
+  if (profile !== state.profile) setState({ profile })
 }
 
 function removeRow(table: Table, id: string) {
@@ -1306,4 +1363,28 @@ export async function archiveHabit(habitId: string, archived = true): Promise<vo
   await updateHabit(habitId, { archived_at: archived ? new Date().toISOString() : null })
   if (!archived || !state.habits.find((h) => h.id === habitId)?.archived_at) return
   showToast(`Archived: ${before.name}`, { label: 'Undo', run: () => void archiveHabit(habitId, false) })
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+/** Changes the user's settings. Shows at once; goes back to the server's copy if saving fails. */
+export async function updateProfile(edit: ProfileEdit): Promise<void> {
+  const before = state.profile
+  if (!before) return
+  const patch = profilePatch(before, edit)
+  if (!patch) return
+  setState({ profile: { ...before, ...patch } })
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(patch)
+    .eq('user_id', before.user_id)
+    .select('*')
+    .single()
+  if (error) {
+    if (state.profile?.user_id === before.user_id) setState({ profile: before })
+    return rollback("Couldn't save your settings", error)
+  }
+  setProfile(data as ProfileRow)
 }

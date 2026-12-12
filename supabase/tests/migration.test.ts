@@ -169,7 +169,7 @@ describe('Kuteos 2 migration', () => {
     const rows = (await db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows
     expect(rows.map((r) => r.tablename)).toEqual(
-      ['captures', 'categories', 'habit_logs', 'habits', 'item_links', 'items'])
+      ['captures', 'categories', 'habit_logs', 'habits', 'item_links', 'items', 'profiles'])
   })
 })
 
@@ -287,5 +287,48 @@ describe('habits and habit logs', () => {
     expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
     await as(A, 'delete from habits where id = $1', [meditate])
     expect(await as(A, 'select * from habit_logs where habit_id = $1', [meditate])).toHaveLength(0)
+  })
+})
+
+describe('profiles', () => {
+  it('gives a new profile its defaults and the signed-in user', async () => {
+    const [row] = await as<Record<string, unknown>>(A,
+      `insert into profiles (time_zone) values ('Europe/London') returning *`)
+    expect(row.user_id).toBe(A)
+    expect(row.morning_time).toBe('07:00:00')
+    expect(row.evening_time).toBe('21:00:00')
+    expect(row.research_interests).toBe('')
+    expect(row.news_feeds).toEqual([])
+    expect(row.notifications).toEqual({})
+  })
+
+  it('keeps one row per user', async () => {
+    await expect(as(A, `insert into profiles (time_zone) values ('UTC')`)).rejects.toThrow(/duplicate key/)
+  })
+
+  it("stops a second user reading or changing the first user's row", async () => {
+    expect(await as(B, 'select * from profiles')).toHaveLength(0)
+    expect(await as(B, `update profiles set time_zone = 'Asia/Tokyo' where user_id = $1 returning user_id`, [A]))
+      .toHaveLength(0)
+    expect(await as(B, `delete from profiles where user_id = $1 returning user_id`, [A])).toHaveLength(0)
+    await expect(as(B, `insert into profiles (user_id, time_zone) values ($1, 'UTC')`, [A]))
+      .rejects.toThrow(/row-level security|duplicate key/)
+    const [row] = await as<{ time_zone: string }>(A, 'select time_zone from profiles')
+    expect(row.time_zone).toBe('Europe/London')
+    await expect(as(null, 'select * from profiles')).rejects.toThrow(/permission denied/)
+  })
+
+  it('lets the owner change their row, and stamps updated_at', async () => {
+    await db.exec(`update profiles set updated_at = '2000-01-01' where user_id = '${A}'`)
+    const [row] = await as<{ morning_time: string; news_feeds: string[]; updated_at: Date }>(A,
+      `update profiles set morning_time = '06:30', news_feeds = '["https://example.com/feed.xml"]'
+       returning morning_time, news_feeds, updated_at`)
+    expect(row.morning_time).toBe('06:30:00')
+    expect(row.news_feeds).toEqual(['https://example.com/feed.xml'])
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
+  })
+
+  it('refuses feeds that are not a list', async () => {
+    await expect(as(A, `update profiles set news_feeds = '{}'`)).rejects.toThrow(/check constraint/)
   })
 })
