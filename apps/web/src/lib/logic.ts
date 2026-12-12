@@ -163,6 +163,90 @@ export function nextUpItems(
 }
 
 // ---------------------------------------------------------------------------
+// The To do page: what's urgent first, then every other open task by category.
+// ---------------------------------------------------------------------------
+
+/** An item due within this many days (or overdue) counts as urgent. */
+export const URGENT_WITHIN_DAYS = 2
+
+/** Pinned, high priority, overdue, or due within the next two days. Open, reviewed items only. */
+export function isUrgent(item: ItemRow, today: DateOnly): boolean {
+  if (!item.reviewed || isDone(item) || item.status === 'archived') return false
+  if (item.pinned || item.priority === 'high') return true
+  return item.due_on !== null && daysBetween(today, item.due_on) <= URGENT_WITHIN_DAYS
+}
+
+/** Overdue first (oldest due date first), then pinned, then by due date, priority and age. */
+function urgentOrder(today: DateOnly) {
+  return (a: ItemRow, b: ItemRow) => {
+    const overdue = (i: ItemRow) => (i.due_on !== null && daysBetween(today, i.due_on) < 0 ? 0 : 1)
+    return (
+      overdue(a) - overdue(b) ||
+      (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') ||
+      Number(b.pinned) - Number(a.pinned) ||
+      priorityRank[a.priority] - priorityRank[b.priority] ||
+      a.created_at.localeCompare(b.created_at)
+    )
+  }
+}
+
+/** Within a category: dated items first by date, then high before normal before low, oldest first. */
+function restOrder(a: ItemRow, b: ItemRow): number {
+  return (
+    (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') ||
+    priorityRank[a.priority] - priorityRank[b.priority] ||
+    a.created_at.localeCompare(b.created_at) ||
+    a.id.localeCompare(b.id)
+  )
+}
+
+export interface TodoGroup {
+  /** A category id, or UNFILED. */
+  key: string
+  category: CategoryRow | null
+  items: ItemRow[]
+}
+
+export interface TodoSections {
+  urgent: ItemRow[]
+  groups: TodoGroup[]
+}
+
+/**
+ * Splits open work into "urgent" (any life item that is pinned, high priority or due soon) and
+ * the rest: open tasks grouped under their life category, in the categories' own order, with
+ * Unfiled last. Reading items, ideas, notes and jobs have their own pages and only appear when
+ * they are urgent. Empty categories are left out.
+ */
+export function todoSections(
+  items: readonly ItemRow[],
+  categories: readonly CategoryRow[],
+  today: DateOnly,
+): TodoSections {
+  const life = items.filter((i) => getKind(i.kind)?.scope !== 'reading')
+  const urgent = life.filter((i) => isUrgent(i, today)).sort(urgentOrder(today))
+  const urgentIds = new Set(urgent.map((i) => i.id))
+  const active = activeCategories(categories).filter((c) => c.scope === 'life')
+  const activeIds = new Set(active.map((c) => c.id))
+  const byKey = new Map<string, ItemRow[]>()
+  for (const item of life) {
+    if (item.kind !== 'task' || !item.reviewed || isDone(item) || urgentIds.has(item.id)) continue
+    const key = categoryKey(item, activeIds)
+    const list = byKey.get(key)
+    if (list) list.push(item)
+    else byKey.set(key, [item])
+  }
+  const groups: TodoGroup[] = []
+  for (const category of active) {
+    const list = byKey.get(category.id)
+    if (list) groups.push({ key: category.id, category, items: list.sort(restOrder) })
+  }
+  const unfiled = byKey.get(UNFILED)
+  if (unfiled) groups.push({ key: UNFILED, category: null, items: unfiled.sort(restOrder) })
+  return { urgent, groups }
+}
+
+// ---------------------------------------------------------------------------
 // Grouping for the Categories view.
 // ---------------------------------------------------------------------------
 

@@ -99,7 +99,7 @@ function useHash(): string {
 }
 
 const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
-  now: 'Now',
+  now: 'To do',
   categories: 'Categories',
   jobs: 'Jobs',
   dumps: 'Dumps',
