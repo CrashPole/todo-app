@@ -1,0 +1,93 @@
+// The five tabs and the pages inside them, and how a `#` link maps onto them.
+// Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
+// #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
+
+export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
+
+/** The pages inside the Do tab, in the order of its sub-tabs. */
+export const DO_PAGES = ['now', 'categories', 'jobs', 'dumps'] as const
+export type DoPage = (typeof DO_PAGES)[number] | 'ideas'
+
+/** The pages inside the Read tab. Quotes, News, Papers and Shelf come later. */
+export const READ_PAGES = ['reading'] as const
+export type ReadPage = (typeof READ_PAGES)[number]
+
+export type Route =
+  | { tab: 'today' }
+  | { tab: 'do'; page: DoPage; sub: string | null }
+  | { tab: 'read'; page: ReadPage; sub: string | null }
+  | { tab: 'practice' }
+  | { tab: 'numbers' }
+  /** Settings sit behind the account button, in no tab. */
+  | { tab: null; page: 'settings' }
+
+const decode = (s: string | undefined): string | null => {
+  if (!s) return null
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+function doRoute(page: string | undefined, sub: string | undefined): Route {
+  if (page === 'categories') return { tab: 'do', page, sub: decode(sub) }
+  if (page === 'ideas' || page === 'jobs' || page === 'dumps') return { tab: 'do', page, sub: null }
+  return { tab: 'do', page: 'now', sub: null }
+}
+
+/** Where a `location.hash` lands. Anything unknown, and an empty hash, is Today. */
+export function parseRoute(hash: string): Route {
+  const [head, ...rest] = hash.replace(/^#\/?/, '').split('/')
+  const first = (head ?? '').toLowerCase()
+  switch (first) {
+    case 'today':
+      return { tab: 'today' }
+    case 'practice':
+      return { tab: 'practice' }
+    case 'numbers':
+      return { tab: 'numbers' }
+    case 'settings':
+      return { tab: null, page: 'settings' }
+    case 'do':
+      return doRoute(rest[0], rest[1])
+    case 'now':
+    case 'categories':
+    case 'ideas':
+    case 'jobs':
+    case 'dumps':
+      return doRoute(first, rest[0])
+    case 'read':
+      return { tab: 'read', page: 'reading', sub: rest[0] === 'reading' ? decode(rest[1]) : null }
+    case 'reading':
+      return { tab: 'read', page: 'reading', sub: decode(rest[0]) }
+    default:
+      return { tab: 'today' }
+  }
+}
+
+/** The hash a tab's button links to: its first page. */
+export const TAB_HREF: Record<Tab, string> = {
+  today: '#today',
+  do: '#now',
+  read: '#reading',
+  practice: '#practice',
+  numbers: '#numbers',
+}
+
+/** The hash for a Do page; Categories and the Idea map share one sub-tab. */
+export function doHref(page: DoPage): string {
+  return `#${page}`
+}
+
+/** Which Do sub-tab is lit for a page (the Idea map lives under Categories). */
+export function doSubTab(page: DoPage): (typeof DO_PAGES)[number] {
+  return page === 'ideas' ? 'categories' : page
+}
+
+/** A string key for a route, to scroll to the top when it changes. */
+export function routeKey(route: Route): string {
+  if (route.tab === null) return route.page
+  if (route.tab === 'do' || route.tab === 'read') return `${route.tab}/${route.page}`
+  return route.tab
+}

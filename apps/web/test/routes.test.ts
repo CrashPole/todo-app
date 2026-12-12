@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { doSubTab, parseRoute, routeKey, TAB_HREF } from '../src/lib/routes.ts'
+
+describe('parseRoute', () => {
+  it('opens Today on an empty or unknown hash', () => {
+    expect(parseRoute('')).toEqual({ tab: 'today' })
+    expect(parseRoute('#')).toEqual({ tab: 'today' })
+    expect(parseRoute('#today')).toEqual({ tab: 'today' })
+    expect(parseRoute('#nonsense/here')).toEqual({ tab: 'today' })
+  })
+
+  it('keeps every old hash working', () => {
+    expect(parseRoute('#now')).toEqual({ tab: 'do', page: 'now', sub: null })
+    expect(parseRoute('#categories')).toEqual({ tab: 'do', page: 'categories', sub: null })
+    expect(parseRoute('#categories/home%20life')).toEqual({ tab: 'do', page: 'categories', sub: 'home life' })
+    expect(parseRoute('#ideas')).toEqual({ tab: 'do', page: 'ideas', sub: null })
+    expect(parseRoute('#jobs')).toEqual({ tab: 'do', page: 'jobs', sub: null })
+    expect(parseRoute('#dumps')).toEqual({ tab: 'do', page: 'dumps', sub: null })
+    expect(parseRoute('#reading')).toEqual({ tab: 'read', page: 'reading', sub: null })
+    expect(parseRoute('#reading/read')).toEqual({ tab: 'read', page: 'reading', sub: 'read' })
+    expect(parseRoute('#settings')).toEqual({ tab: null, page: 'settings' })
+  })
+
+  it('accepts a leading slash and the new tab names', () => {
+    expect(parseRoute('#/now')).toEqual({ tab: 'do', page: 'now', sub: null })
+    expect(parseRoute('#do')).toEqual({ tab: 'do', page: 'now', sub: null })
+    expect(parseRoute('#do/jobs')).toEqual({ tab: 'do', page: 'jobs', sub: null })
+    expect(parseRoute('#do/categories/work')).toEqual({ tab: 'do', page: 'categories', sub: 'work' })
+    expect(parseRoute('#read')).toEqual({ tab: 'read', page: 'reading', sub: null })
+    expect(parseRoute('#read/reading/archived')).toEqual({ tab: 'read', page: 'reading', sub: 'archived' })
+    expect(parseRoute('#practice')).toEqual({ tab: 'practice' })
+    expect(parseRoute('#numbers')).toEqual({ tab: 'numbers' })
+    expect(parseRoute('#Today')).toEqual({ tab: 'today' })
+  })
+
+  it('survives a badly encoded part', () => {
+    expect(parseRoute('#categories/%E0%A4%A')).toEqual({ tab: 'do', page: 'categories', sub: '%E0%A4%A' })
+  })
+
+  it('round-trips every tab link', () => {
+    expect(parseRoute(TAB_HREF.today).tab).toBe('today')
+    expect(parseRoute(TAB_HREF.do).tab).toBe('do')
+    expect(parseRoute(TAB_HREF.read).tab).toBe('read')
+    expect(parseRoute(TAB_HREF.practice).tab).toBe('practice')
+    expect(parseRoute(TAB_HREF.numbers).tab).toBe('numbers')
+  })
+})
+
+describe('doSubTab and routeKey', () => {
+  it('lights Categories for the Idea map', () => {
+    expect(doSubTab('ideas')).toBe('categories')
+    expect(doSubTab('jobs')).toBe('jobs')
+  })
+
+  it('gives each page its own key, ignoring the sub-selection', () => {
+    expect(routeKey(parseRoute('#categories/a'))).toBe(routeKey(parseRoute('#categories/b')))
+    expect(routeKey(parseRoute('#now'))).not.toBe(routeKey(parseRoute('#jobs')))
+    expect(routeKey(parseRoute('#settings'))).toBe('settings')
+    expect(routeKey(parseRoute(''))).toBe('today')
+  })
+})

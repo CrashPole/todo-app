@@ -1,9 +1,10 @@
-import { BookOpen, Briefcase, CircleUser, Inbox, Layers, LogOut, Settings, Sun } from 'lucide-react'
+import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Settings, Sprout, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
 import { closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
+import { doHref, doSubTab, DO_PAGES, parseRoute, routeKey, TAB_HREF } from './lib/routes.ts'
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
 import { CategoriesView } from './views/CategoriesView.tsx'
@@ -11,8 +12,11 @@ import { DumpsView } from './views/DumpsView.tsx'
 import { IdeasView } from './views/IdeasView.tsx'
 import { JobsView } from './views/JobsView.tsx'
 import { NowView } from './views/NowView.tsx'
+import { NumbersView } from './views/NumbersView.tsx'
+import { PracticeView } from './views/PracticeView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
+import { TodayView } from './views/TodayView.tsx'
 
 type AuthState =
   | { status: 'loading' }
@@ -65,15 +69,6 @@ export function App() {
 
 // ---------------------------------------------------------------------------
 
-type View = 'now' | 'categories' | 'ideas' | 'reading' | 'jobs' | 'dumps' | 'settings'
-
-function parseHash(hash: string): { view: View; sub: string | null } {
-  const [view, sub] = hash.replace(/^#\/?/, '').split('/')
-  if (view === 'categories' || view === 'reading') return { view, sub: sub ? decodeURIComponent(sub) : null }
-  if (view === 'ideas' || view === 'jobs' || view === 'dumps' || view === 'settings') return { view, sub: null }
-  return { view: 'now', sub: null }
-}
-
 function useHash(): string {
   const [hash, setHash] = useState(() => window.location.hash)
   useEffect(() => {
@@ -84,14 +79,22 @@ function useHash(): string {
   return hash
 }
 
+const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
+  now: 'Now',
+  categories: 'Categories',
+  jobs: 'Jobs',
+  dumps: 'Dumps',
+}
+
 function Shell({ email }: { email: string }) {
   const { items, categories, setupError, sync } = useAppState()
-  const { view, sub } = parseHash(useHash())
+  const route = parseRoute(useHash())
+  const key = routeKey(route)
   useEffect(() => {
     // Block body on purpose: newer browsers return a Promise from scrollTo, and an
     // effect must not return anything but a clean-up function.
     window.scrollTo(0, 0)
-  }, [view])
+  }, [key])
 
   useEffect(() => {
     const onCapture = () => {
@@ -103,26 +106,37 @@ function Shell({ email }: { email: string }) {
 
   const unreviewed = items.filter((i) => !i.reviewed).length
   const suggested = categories.filter((c) => c.status === 'suggested').length
+  const wide = route.tab === 'do' && (route.page === 'jobs' || route.page === 'ideas')
 
   return (
-    <div className={view === 'jobs' || view === 'ideas' ? 'app wide' : 'app'}>
+    <div className={wide ? 'app wide' : 'app'}>
       <header className="top">
-        <a className="brand" href="#now">
+        <a className="brand" href="#today">
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={28} height={28} />
           <span>Kuteos</span>
         </a>
-        <nav className="tabs" aria-label="Views">
-          <Tab href="#now" active={view === 'now'} icon={<Sun size={20} />} label="Now" badge={unreviewed} />
+        <nav className="tabs" aria-label="Tabs">
+          <Tab href={TAB_HREF.today} active={route.tab === 'today'} icon={<Sun size={20} />} label="Today" />
           <Tab
-            href="#categories"
-            active={view === 'categories' || view === 'ideas'}
-            icon={<Layers size={20} />}
-            label="Categories"
-            badge={suggested}
+            href={TAB_HREF.do}
+            active={route.tab === 'do'}
+            icon={<ListChecks size={20} />}
+            label="Do"
+            badge={unreviewed}
           />
-          <Tab href="#reading" active={view === 'reading'} icon={<BookOpen size={20} />} label="Reading" />
-          <Tab href="#jobs" active={view === 'jobs'} icon={<Briefcase size={20} />} label="Jobs" />
-          <Tab href="#dumps" active={view === 'dumps'} icon={<Inbox size={20} />} label="Dumps" />
+          <Tab href={TAB_HREF.read} active={route.tab === 'read'} icon={<BookOpen size={20} />} label="Read" />
+          <Tab
+            href={TAB_HREF.practice}
+            active={route.tab === 'practice'}
+            icon={<Sprout size={20} />}
+            label="Practice"
+          />
+          <Tab
+            href={TAB_HREF.numbers}
+            active={route.tab === 'numbers'}
+            icon={<ChartColumn size={20} />}
+            label="Numbers"
+          />
         </nav>
         <Account email={email} sync={sync} />
       </header>
@@ -133,23 +147,48 @@ function Shell({ email }: { email: string }) {
             <h2>Almost there</h2>
             <p>{setupError}</p>
           </div>
-        ) : view === 'categories' ? (
-          <CategoriesView
-            selected={sub}
-            onSelect={(key) => window.location.replace(`#categories/${encodeURIComponent(key)}`)}
-          />
-        ) : view === 'ideas' ? (
-          <IdeasView />
-        ) : view === 'reading' ? (
-          <ReadingView selected={sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
-        ) : view === 'jobs' ? (
-          <JobsView />
-        ) : view === 'dumps' ? (
-          <DumpsView />
-        ) : view === 'settings' ? (
+        ) : route.tab === 'do' ? (
+          <>
+            <nav className="subtabs" aria-label="Do">
+              {DO_PAGES.map((page) => (
+                <a
+                  key={page}
+                  className="subtab"
+                  href={doHref(page)}
+                  aria-current={doSubTab(route.page) === page ? 'page' : undefined}
+                >
+                  {DO_LABELS[page]}
+                  {page === 'now' && unreviewed > 0 && <span className="count">{unreviewed}</span>}
+                  {page === 'categories' && suggested > 0 && <span className="count">{suggested}</span>}
+                </a>
+              ))}
+            </nav>
+            {route.page === 'categories' ? (
+              <CategoriesView
+                selected={route.sub}
+                onSelect={(k) => window.location.replace(`#categories/${encodeURIComponent(k)}`)}
+              />
+            ) : route.page === 'ideas' ? (
+              <IdeasView />
+            ) : route.page === 'jobs' ? (
+              <JobsView />
+            ) : route.page === 'dumps' ? (
+              <DumpsView />
+            ) : (
+              <NowView />
+            )}
+          </>
+        ) : route.tab === 'read' ? (
+          // Quotes, News, Papers and Shelf join Reading here as sub-tabs later.
+          <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+        ) : route.tab === 'practice' ? (
+          <PracticeView />
+        ) : route.tab === 'numbers' ? (
+          <NumbersView />
+        ) : route.tab === null ? (
           <SettingsView />
         ) : (
-          <NowView />
+          <TodayView />
         )}
       </main>
       <Toasts />
