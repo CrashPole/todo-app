@@ -9,23 +9,22 @@ It is installed from this Mac with a free Apple account, not from the App Store.
 2. **Your Apple account in Xcode:** Xcode → Settings → Accounts → **+** → Apple Account. A free account is enough; it shows up as "(Personal Team)".
 3. **The iPhone:** connect it to the Mac with a cable, unlock it and tap **Trust**. Then on the iPhone, turn on **Settings → Privacy & Security → Developer Mode** and restart when asked.
 
-## Build and install
-From the repository root:
+## Install, and reinstall every 7 days
+With the iPhone connected and unlocked, from the repository root:
 
 ```bash
-npm run build -w @kuteos/ios
-npm run open -w @kuteos/ios
+npm run iphone -w @kuteos/ios
 ```
 
-The first command builds the web app for the iPhone (`KUTEOS_WEB_BASE=/`) and copies it into the Xcode project. The second opens the project in Xcode. There:
-1. Select the **App** project in the left column. Under **Signing & Capabilities**, set **Team** to your Personal Team for both targets, **App** and **ShareExtension**.
-2. Choose your iPhone at the top of the window and press **Run** (▶).
-3. The first time, the iPhone refuses to open the app: **Settings → General → VPN & Device Management**, tap your Apple account, then **Trust**.
+It builds the web app for the iPhone (`KUTEOS_WEB_BASE=/`), signs it with the first Apple team in Xcode's accounts (kept in `ios/local.xcconfig`, which git ignores), installs it on the first connected iPhone and opens it.
 
-## Every 7 days
-A free Apple account signs the app for 7 days only. After that it won't open until it is installed again: connect the iPhone and press **Run** in Xcode. Your data stays; it is all in your Kuteos account.
+The first time, the iPhone refuses to open the app: **Settings → General → VPN & Device Management**, tap your Apple account under Developer App, then **Trust**.
 
-To skip the cable, after the first install choose **Window → Devices and Simulators** in Xcode, select the iPhone and tick **Connect via network**. The iPhone and the Mac then need to be on the same Wi-Fi.
+A free Apple account signs the app for 7 days only. After that it won't open until it is installed again: connect the iPhone and run the same command. Your data stays; it is all in your Kuteos account.
+
+To skip the cable, choose **Window → Devices and Simulators** in Xcode once, select the iPhone and tick **Connect via network**. The iPhone and the Mac then need to be on the same Wi-Fi.
+
+To work in Xcode instead: `npm run build -w @kuteos/ios`, then `npm run open -w @kuteos/ios`, choose the iPhone at the top and press **Run** (▶).
 
 ## If Xcode says the identifier is taken
 App identifiers are unique across all Apple accounts. Change `KUTEOS_BUNDLE_ID` (now `com.kuteos.app`) in the **App** project's **Build Settings**, under User-Defined. Both targets and the shared App Group follow it.

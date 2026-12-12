@@ -5,7 +5,8 @@
   "description": "The iPhone app: Capacitor around apps/web, plus a Share Extension",
   "scripts": {
     "build": "KUTEOS_WEB_BASE=/ npm run build -w @kuteos/web --prefix ../.. && cap sync ios",
-    "open": "cap open ios"
+    "open": "cap open ios",
+    "iphone": "bash scripts/install-iphone.sh"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
