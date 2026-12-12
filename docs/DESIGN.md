@@ -29,7 +29,16 @@ Every direction below preserves all functional and technical constraints:
 
 ---
 
-## 2. Three distinct directions
+## 2. Brand mark (black & white)
+
+Across all three directions, the Kuteos logo moves from the old purple stick-figure `K` to a **monochrome black-and-white architectural monogram**:
+- A clean obsidian (`#111111`) rounded square with a crisp white sculpted `K` (inverting to `#FFFFFF` with `#111111` mark on dark surfaces).
+- A deliberate optical negative-space split separates the straight vertical spine from the flowing right-hand chevron — keeping the mark sharp at `16 px` favicon size and poised at `512 px` app-icon size.
+- Files: [docs/design/logo.svg](design/logo.svg) · [docs/design/logo-preview.html](design/logo-preview.html) (light/dark, scale legibility, and before/after comparison).
+
+---
+
+## 3. Three distinct directions
 
 Each direction has a self-contained phone-size mockup (`375 px` viewport, with interactive **Now**, **Capture**, **Idea map**, and **Light / Dark** toggles) that you can open directly in any browser:
 
@@ -111,7 +120,7 @@ Each direction has a self-contained phone-size mockup (`375 px` viewport, with i
 
 ---
 
-## 3. Recommendation
+## 4. Recommendation
 
 **Start with Direction 1: *Morning Paper*, borrowing one light touch from *Dusk & Dawn*.**
 
@@ -127,7 +136,7 @@ Why *Morning Paper* fits Kuteos best:
 
 ---
 
-## 4. Choice (for D2)
+## 5. Choice (for D2)
 
 *Owner: after reviewing this doc and opening the three HTML mockups in `docs/design/`, write your pick (or mix-and-match notes) here and change **D3** to `gemini` in `docs/NIGHTLY.md`.*
 

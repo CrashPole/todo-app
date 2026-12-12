@@ -176,13 +176,16 @@
     .brand-mark {
       width: 28px;
       height: 28px;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #fdfcf9;
+      border-radius: 8px;
+      background: #111111;
+      color: #ffffff;
       display: grid;
       place-items: center;
     }
-    html[data-theme='dark'] .brand-mark { color: #131715; }
+    html[data-theme='dark'] .brand-mark {
+      background: #ffffff;
+      color: #111111;
+    }
     .sync-pill {
       width: 34px;
       height: 34px;
@@ -645,10 +648,9 @@
     <header class="top">
       <a class="brand" href="#now" onclick="go('now'); return false;">
         <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="13" y1="10" x2="13" y2="30" />
-            <line x1="13" y1="20" x2="27" y2="10" />
-            <line x1="13" y1="20" x2="27" y2="30" />
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="currentColor">
+            <rect x="12" y="9.5" width="3.4" height="21" rx="0.7" />
+            <path d="M24 9.5H28L21.1 19.6C20.85 19.9 20.85 20.1 21.1 20.4L28.5 30.5H24.4L17.3 20.7C16.85 20.1 16.85 19.9 17.3 19.3Z" />
           </svg>
         </span>
         <span>Kuteos</span>
