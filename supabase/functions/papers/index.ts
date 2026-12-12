@@ -2,12 +2,15 @@
 //
 // POST with the user's session token in the Authorization header (the body is ignored). Reads
 // the research interests from their profile, and the first call of their day searches OpenAlex
-// and arXiv (free, no key), ranks the results with the built-in embedding model and stores one
+// (with the OPENALEX_API_KEY secret, a free key) and arXiv (no key), ranks the results with the built-in embedding model and stores one
 // pick in paper_picks (see papers.ts); later calls that day return the same pick. Save, skip and
 // "more like this" are written by the app straight to paper_picks.feedback, and steer later picks.
 //
-// 200 { status: 'ok', pick } | { status: 'no-interests' } | { status: 'none-found' }
+// 200 { status: 'ok', pick } | { status: 'no-interests' } | { status: 'none-found' } | { status: 'unreachable' }
 // 4xx/5xx { error }
+//
+// Each search is logged with how every request went: the HTTP status or error, OpenAlex's reason
+// for a refusal, the tries and how many papers came back. Interests and titles are never logged.
 
 import { createClient } from '@supabase/supabase-js'
 import { gteSmall } from '../_shared/embedding/embed.ts'
@@ -33,16 +36,20 @@ Deno.serve(async (req) => {
     })
     const { data, error } = await db.auth.getUser(token)
     if (error || !data.user) return json({ error: 'Your session has expired. Sign in again.' }, 401)
-    const result = await pickToday({ store: new SupabasePaperStore(db), fetcher: fetch, embed: gteSmall })
+    const apiKey = Deno.env.get('OPENALEX_API_KEY')?.trim() || null
+    const result = await pickToday({
+      store: new SupabasePaperStore(db),
+      fetcher: fetch,
+      embed: gteSmall,
+      apiKey,
+      log: (days, attempts) => console.log(JSON.stringify({ fn: 'papers', days, key: apiKey !== null, attempts })),
+    })
     // The outcome and source only, never the interests or the paper.
     console.log(JSON.stringify({ fn: 'papers', status: result.status, source: 'pick' in result ? result.pick.source : null }))
     return json(result, 200)
   } catch (error) {
     console.error(JSON.stringify({ fn: 'papers', error: String(error) }))
-    const offline = String(error).includes('No paper source answered')
-    return offline
-      ? json({ error: "Couldn't reach OpenAlex or arXiv right now." }, 502)
-      : json({ error: "Couldn't find today's paper." }, 500)
+    return json({ error: "Couldn't find today's paper." }, 500)
   }
 })
 
