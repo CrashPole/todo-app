@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuteos Life — Today Dashboard (Warm Rooms)</title>
+  <style>
+    /* =====================================================================
+       D5: Today Dashboard — Warm Rooms (Phone 375px & Desktop 1280px)
+       Self-contained mockup covering all 10 blocks in docs/LIFE.md,
+       Morning/Evening ordering, Light/Dark modes, and the 5-tab bar.
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+      --stage: #e4e1d8;
+      --bezel: #cbc5b8;
+
+      --bg: #f4f2ec;
+      --surface: #fdfcf9;
+      --surface-2: #eae6dc;
+      --text: #1f2421;
+      --muted: #5d665f;
+      --faint: #98a099;
+      --line: rgba(31, 36, 33, 0.08);
+      --line-strong: rgba(31, 36, 33, 0.14);
+      --accent: #3a6653;
+      --accent-ink: #fdfcf9;
+      --accent-text: #2f5645;
+      --accent-soft: rgba(58, 102, 83, 0.12);
+      --warn-soft: rgba(184, 122, 46, 0.15);
+      --warn-text: #8c5718;
+      --shadow-sm: 0 1px 3px rgba(31, 36, 33, 0.05);
+      --shadow: 0 2px 6px rgba(31, 36, 33, 0.04), 0 12px 28px rgba(31, 36, 33, 0.05);
+
+      --cat-work: #4b709c;
+      --cat-biz: #b87a35;
+      --cat-acad: #79629c;
+      --cat-aysegul: #b85b7c;
+      --cat-run: #3f7e62;
+
+      --font-sans: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --radius-sm: 12px;
+      --radius: 18px;
+      --radius-lg: 24px;
+      --radius-pill: 999px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme='dark'] {
+      --stage: #0c0f0d;
+      --bezel: #27302a;
+
+      --bg: #131715;
+      --surface: #1b211e;
+      --surface-2: #242d28;
+      --text: #eaece8;
+      --muted: #9aa69d;
+      --faint: #5e6a61;
+      --line: rgba(234, 236, 232, 0.09);
+      --line-strong: rgba(234, 236, 232, 0.16);
+      --accent: #7fb89e;
+      --accent-ink: #131715;
+      --accent-text: #9ad0b7;
+      --accent-soft: rgba(127, 184, 158, 0.16);
+      --warn-soft: rgba(226, 176, 107, 0.17);
+      --warn-text: #e8be80;
+      --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.28);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.32);
+
+      --cat-work: #85add9;
+      --cat-biz: #dfa460;
+      --cat-acad: #b39cd4;
+      --cat-aysegul: #e08ca9;
+      --cat-run: #7ec4a2;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.52;
+      color: var(--text);
+      background: var(--stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---------- Preview Controls ---------- */
+    .preview-bar {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 16px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-sm);
+    }
+    .preview-bar strong { display: block; font-size: 0.96rem; }
+    .preview-bar span { font-size: 0.78rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-2);
+      gap: 2px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+    }
+    .seg button[aria-selected='true'] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ---------- Viewport Frame (375px phone vs 1280px desktop) ---------- */
+    .frame {
+      width: 375px;
+      max-width: 100%;
+      min-height: 820px;
+      background: var(--bg);
+      border: 1px solid var(--bezel);
+      border-radius: 36px;
+      box-shadow: 0 24px 64px rgba(18, 24, 20, 0.16);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      transition: width 240ms var(--ease), border-radius 240ms var(--ease);
+    }
+    .frame.desktop {
+      width: 1280px;
+      border-radius: 20px;
+      min-height: 860px;
+    }
+
+    /* ---------- Shell Header & Five-Tab Bar ---------- */
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 18px 10px;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .frame.desktop .top {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 28px 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 650;
+      font-size: 1.06rem;
+      letter-spacing: -0.015em;
+    }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: #111111; color: #ffffff;
+      display: grid; place-items: center;
+    }
+    html[data-theme='dark'] .brand-mark { background: #ffffff; color: #111111; }
+
+    .tabs {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 64px;
+      padding: 0 6px 4px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-around;
+      z-index: 20;
+    }
+    .tab {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.68rem;
+      font-weight: 600;
+    }
+    .tab[aria-current='page'] { color: var(--accent-text); }
+    .tab-icon {
+      display: inline-grid; place-items: center;
+      padding: 3px 12px; border-radius: var(--radius-pill);
+    }
+    .tab[aria-current='page'] .tab-icon { background: var(--accent-soft); }
+
+    .frame.desktop .tabs {
+      position: static;
+      height: auto;
+      margin-left: auto;
+      padding: 0;
+      gap: 4px;
+      background: none;
+      backdrop-filter: none;
+      border-top: 0;
+    }
+    .frame.desktop .tab {
+      flex: none;
+      flex-direction: row;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 0.88rem;
+    }
+    .frame.desktop .tab:hover { background: var(--surface-2); color: var(--text); }
+    .frame.desktop .tab[aria-current='page'] { background: var(--accent-soft); }
+    .frame.desktop .tab[aria-current='page'] .tab-icon { background: none; padding: 0; }
+    .frame.desktop .tab-icon { padding: 0; }
+
+    .account {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .frame.desktop .account { margin-left: 8px; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--surface-2); color: var(--muted);
+      display: grid; place-items: center; position: relative;
+    }
+    .sync-dot {
+      position: absolute; right: 3px; bottom: 3px;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--bg);
+    }
+
+    /* ---------- Dashboard Main Layout ---------- */
+    .main {
+      flex: 1;
+      padding: 6px 16px 88px;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .frame.desktop .main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 28px 44px;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 22px;
+    }
+    .col { display: grid; gap: 16px; align-content: start; }
+    .span-full { grid-column: 1 / -1; }
+
+    /* Shared micro-label & card surfaces */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-soft {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .micro {
+      margin: 0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .more-link {
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--accent-text);
+      text-decoration: none;
+    }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.82rem; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+    /* 1. Greeting */
+    .greeting {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px 2px;
+    }
+    .greeting h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .frame.desktop .greeting h1 { font-size: 1.8rem; }
+    .greeting-date { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+    .routine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-size: 0.81rem;
+      font-weight: 600;
+    }
+    .progress-dots { display: inline-flex; gap: 4px; }
+    .pdot { width: 7px; height: 7px; border-radius: 50%; background: var(--surface-2); }
+    .pdot.on { background: var(--accent); }
+
+    /* 2. Compact Capture (expands on click) */
+    .capture-compact {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .capture-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .capture-trigger {
+      flex: 1;
+      border: 0;
+      background: none;
+      text-align: left;
+      color: var(--faint);
+      font: inherit;
+      font-size: 0.96rem;
+      cursor: text;
+      padding: 4px 2px;
+    }
+    .capture-box {
+      display: none;
+      width: 100%;
+      min-height: 84px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      resize: vertical;
+    }
+    .capture-box:focus { outline: none; }
+    .capture-compact.open .capture-trigger { display: none; }
+    .capture-compact.open .capture-box { display: block; }
+    .capture-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .mic-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: 0;
+      background: var(--surface-2); color: var(--text);
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .primary {
+      border: 0; border-radius: var(--radius-pill); padding: 8px 16px;
+      background: var(--accent); color: var(--accent-ink);
+      font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .ghost-pill {
+      border: 0; border-radius: var(--radius-pill); padding: 6px 11px;
+      background: var(--surface-2); color: var(--text);
+      font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+
+    /* 3. Reminders strip */
+    .reminders { display: grid; gap: 8px; }
+    .reminder {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+    }
+    .reminder strong { display: block; font-size: 0.9rem; }
+    .reminder span { font-size: 0.78rem; color: var(--muted); }
+    .start-btn {
+      flex: none;
+      border: 0; border-radius: var(--radius-pill); padding: 6px 13px;
+      background: var(--surface); color: var(--accent-text);
+      font: inherit; font-size: 0.79rem; font-weight: 650;
+      box-shadow: var(--shadow-sm); cursor: pointer;
+    }
+
+    /* 4. Quote of the day */
+    .quote-card {
+      background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+    }
+    .quote-text {
+      margin: 0;
+      font-size: 1.04rem;
+      line-height: 1.55;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .quote-by { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
+
+    /* 5. Streaks grid */
+    .streaks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .streak {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      display: grid;
+      gap: 3px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .streak-top { display: flex; align-items: center; justify-content: space-between; font-size: 0.79rem; color: var(--muted); font-weight: 600; }
+    .streak-num { font-size: 1.38rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .streak-sub { font-size: 0.75rem; color: var(--muted); }
+    .strava-tag { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+    /* 6. Now (next 3 items) */
+    .now-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .now-item {
+      display: flex; align-items: flex-start; gap: 11px;
+      padding: 12px 14px; border-radius: var(--radius);
+      background: var(--surface); border: 1px solid var(--line);
+    }
+    .check {
+      width: 21px; height: 21px; margin-top: 1px; border-radius: 50%;
+      border: 1.6px solid var(--faint); background: transparent;
+      color: var(--accent-ink); display: grid; place-items: center;
+      flex: none; cursor: pointer;
+    }
+    .now-item.done .check { background: var(--accent); border-color: var(--accent); }
+    .now-item.done .it-title { color: var(--muted); text-decoration: line-through; }
+    .it-title { display: block; font-size: 0.92rem; font-weight: 530; }
+    .it-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3px; font-size: 0.76rem; color: var(--muted); }
+    .it-meta span { display: inline-flex; align-items: center; gap: 4px; }
+
+    /* 7. Read today (paper + article + headlines) */
+    .read-stack { display: grid; gap: 10px; }
+    .read-block {
+      padding: 13px 15px;
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      display: grid;
+      gap: 6px;
+    }
+    .read-kind { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+    .read-title { margin: 0; font-size: 0.93rem; font-weight: 600; line-height: 1.35; }
+    .read-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .headline-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 8px; }
+    .headline { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: 0.85rem; }
+    .headline span { color: var(--muted); font-size: 0.75rem; display: block; }
+
+    /* 8. Encouragement */
+    .encourage {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 0.9rem;
+      font-weight: 560;
+    }
+
+    /* 9. Suggestion of the week */
+    .suggest-week { display: grid; gap: 5px; }
+    .suggest-tag {
+      display: inline-flex; width: fit-content; padding: 3px 9px;
+      border-radius: var(--radius-pill); background: var(--surface-2);
+      color: var(--muted); font-size: 0.72rem; font-weight: 650;
+    }
+
+    /* 10. This week in numbers */
+    .week-nums {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .wnum {
+      padding: 11px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      text-align: center;
+    }
+    .wnum strong { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .wnum span { font-size: 0.71rem; color: var(--muted); }
+
+    /* Evening order highlight */
+    .frame.evening .evening-first { order: -2; }
+    .frame.evening .evening-second { order: -1; }
+
+    @media (max-width: 430px) {
+      body { padding: 0; background: var(--bg); }
+      .preview-bar { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+      .frame, .frame.desktop { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-bar" role="region" aria-label="Mockup controls">
+    <div>
+      <strong>D5 · Today Dashboard (Warm Rooms)</strong>
+      <span>All 10 blocks from LIFE.md · 5-tab navigation · Phone &amp; Desktop · Morning &amp; Evening</span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Viewport size">
+        <button type="button" data-size="phone" aria-selected="true">Phone 375 px</button>
+        <button type="button" data-size="desktop" aria-selected="false">Desktop 1280 px</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="Time of day">
+        <button type="button" data-tod="morning" aria-selected="true">Morning</button>
+        <button type="button" data-tod="evening" aria-selected="false">Evening</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="Theme">
+        <button type="button" data-theme="light" aria-selected="true">Light</button>
+        <button type="button" data-theme="dark" aria-selected="false">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame" id="frame">
+    <header class="top">
+      <a class="brand" href="#today" onclick="return false;">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="currentColor">
+            <rect x="12" y="9.5" width="3.4" height="21" rx="0.7" />
+            <path d="M24 9.5H28L21.1 19.6C20.85 19.9 20.85 20.1 21.1 20.4L28.5 30.5H24.4L17.3 20.7C16.85 20.1 16.85 19.9 17.3 19.3Z" />
+          </svg>
+        </span>
+        <span>Kuteos</span>
+      </a>
+      <nav class="tabs" aria-label="Views">
+        <a class="tab" href="life-today.html" aria-current="page">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+          <span>Today</span>
+        </a>
+        <a class="tab" href="warm-rooms.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+          <span>Do</span>
+        </a>
+        <a class="tab" href="#read" onclick="return false;">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+          <span>Read</span>
+        </a>
+        <a class="tab" href="life-practice.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22c4-3 7-6.5 7-11a7 7 0 0 0-14 0c0 4.5 3 8 7 11Z"/><circle cx="12" cy="11" r="2.5"/></svg></span>
+          <span>Practice</span>
+        </a>
+        <a class="tab" href="life-numbers.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+          <span>Numbers</span>
+        </a>
+      </nav>
+      <div class="account">
+        <span class="avatar" title="Synced · Settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          <span class="sync-dot"></span>
+        </span>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- 1. Greeting (full width on desktop) -->
+      <section class="greeting span-full" aria-label="Greeting">
+        <div>
+          <h1 id="greetTitle">Good morning</h1>
+          <p class="greeting-date">Saturday, 12 December</p>
+        </div>
+        <div class="routine-pill" id="routinePill">
+          <span class="progress-dots" aria-hidden="true">
+            <span class="pdot on"></span><span class="pdot on"></span><span class="pdot"></span><span class="pdot"></span>
+          </span>
+          <span id="routineText">2 of 4 morning practices done</span>
+        </div>
+      </section>
+
+      <!-- Left column (Primary daily flow) -->
+      <div class="col">
+        <!-- 2. Compact Capture (expands on click) -->
+        <div class="capture-compact" id="captureBox">
+          <div class="capture-row">
+            <button type="button" class="capture-trigger" onclick="openCapture()">Drop a thought, task, quote, or link…</button>
+            <textarea class="capture-box" id="captureInput" placeholder="What’s on your mind? Kuteos sorts it into Do, Read, or Quotes."></textarea>
+            <div class="capture-actions">
+              <button type="button" class="mic-btn" aria-label="Record voice dump">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              </button>
+              <button type="button" class="primary" onclick="openCapture()">Dump</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Reminders (moves to very top in evening mode) -->
+        <section class="reminders evening-first" aria-label="Practice reminders">
+          <div class="reminder">
+            <div>
+              <strong id="rem1Title">Meditate · 10 min</strong>
+              <span id="rem1Sub">Morning routine · 12-day streak active</span>
+            </div>
+            <button type="button" class="start-btn" onclick="location.href='life-practice.html'">Start</button>
+          </div>
+          <div class="reminder">
+            <div>
+              <strong id="rem2Title">Gratitude · three good things</strong>
+              <span id="rem2Sub">Takes two quiet minutes</span>
+            </div>
+            <button type="button" class="start-btn" onclick="location.href='life-practice.html#gratitude'">Write</button>
+          </div>
+        </section>
+
+        <!-- 6. Now (next 3 things) -->
+        <section aria-label="Now">
+          <div class="section-head">
+            <h2 class="micro">Now · next three</h2>
+            <a class="more-link" href="warm-rooms.html">Open Do →</a>
+          </div>
+          <ul class="now-list">
+            <li class="now-item">
+              <button type="button" class="check" aria-label="Mark done" onclick="tick(this)"></button>
+              <div>
+                <span class="it-title">Book morning focus blocks before standup</span>
+                <div class="it-meta">
+                  <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                  <span style="color: var(--accent-text); font-weight: 600;">Today</span>
+                </div>
+              </div>
+            </li>
+            <li class="now-item">
+              <button type="button" class="check" aria-label="Mark done" onclick="tick(this)"></button>
+              <div>
+                <span class="it-title">Pick up fresh figs &amp; sourdough on the way home</span>
+                <div class="it-meta">
+                  <span><span class="dot" style="background: var(--cat-aysegul)"></span>For Aysegul</span>
+                  <span style="color: var(--accent-text); font-weight: 600;">Today</span>
+                </div>
+              </div>
+            </li>
+            <li class="now-item">
+              <button type="button" class="check" aria-label="Mark done" onclick="tick(this)"></button>
+              <div>
+                <span class="it-title">Send Leyla notes on tutoring rates</span>
+                <div class="it-meta">
+                  <span><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+                  <span>Mon 14 Dec</span>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 7. Read today -->
+        <section class="card" aria-label="Read today">
+          <div class="section-head">
+            <h2 class="micro">Read today</h2>
+            <a class="more-link" href="#read" onclick="return false;">All reading →</a>
+          </div>
+          <div class="read-stack">
+            <div class="read-block">
+              <span class="read-kind">Paper for you · OpenAlex · Open access</span>
+              <p class="read-title">Retrieval-Guided Personal Knowledge Graphs for Long-Horizon Reflection</p>
+              <span class="small muted">arXiv 2026 · Matched your interest “knowledge organisation”</span>
+              <div class="read-actions">
+                <button type="button" class="ghost-pill">Save</button>
+                <button type="button" class="ghost-pill">More like this</button>
+                <button type="button" class="ghost-pill muted">Skip</button>
+              </div>
+            </div>
+            <div class="read-block">
+              <span class="read-kind">From your reading list · Unread</span>
+              <p class="read-title">Why small, calm tools outlast all-in-one suites</p>
+              <span class="small muted">substack.com · 6 min read</span>
+            </div>
+            <div class="read-block">
+              <span class="read-kind">Headlines from your feeds</span>
+              <ul class="headline-list">
+                <li class="headline">
+                  <div>European cities expand winter rail links<span>The Guardian · 1h ago</span></div>
+                  <button type="button" class="ghost-pill">Save</button>
+                </li>
+                <li class="headline">
+                  <div>Open-access museum datasets cross 10M records<span>Nature News · 3h ago</span></div>
+                  <button type="button" class="ghost-pill">Save</button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right column (Reflection, streaks & numbers) -->
+      <div class="col">
+        <!-- 8. Encouragement -->
+        <div class="encourage" role="status">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+          <span>12 days of meditation in a row — your longest streak yet, and 145 minutes this month.</span>
+        </div>
+
+        <!-- 4. Quote of the day -->
+        <section class="quote-card" aria-label="Quote of the day">
+          <div class="section-head" style="margin-bottom: 6px;">
+            <h2 class="micro">Quote of the day</h2>
+            <span class="small muted">From your quotes</span>
+          </div>
+          <p class="quote-text">“How we spend our days is, of course, how we spend our lives.”</p>
+          <p class="quote-by">— Annie Dillard, <em>The Writing Life</em></p>
+        </section>
+
+        <!-- 5. Streaks (kind & honest) -->
+        <section aria-label="Streaks">
+          <div class="section-head">
+            <h2 class="micro">Streaks</h2>
+            <a class="more-link" href="life-practice.html">Practice →</a>
+          </div>
+          <div class="streaks">
+            <a class="streak" href="life-practice.html">
+              <div class="streak-top"><span>Meditation</span><span class="dot" style="background: var(--accent)"></span></div>
+              <span class="streak-num">12 days</span>
+              <span class="streak-sub">Longest: 12 · 145 min</span>
+            </a>
+            <a class="streak" href="life-practice.html">
+              <div class="streak-top"><span>Gratitude</span><span class="dot" style="background: var(--cat-biz)"></span></div>
+              <span class="streak-num">9 days</span>
+              <span class="streak-sub">Longest: 14</span>
+            </a>
+            <a class="streak" href="life-practice.html">
+              <div class="streak-top"><span>Journal</span><span class="dot" style="background: var(--cat-acad)"></span></div>
+              <span class="streak-num">Rest day</span>
+              <span class="streak-sub">Ready tonight · Longest: 11</span>
+            </a>
+            <a class="streak" href="life-numbers.html">
+              <div class="streak-top"><span>Running</span><span class="dot" style="background: var(--cat-work)"></span></div>
+              <span class="streak-num">5 wks</span>
+              <span class="streak-sub">18.4 / 20 km this week</span>
+              <span class="strava-tag">Powered by Strava</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- 10. This week in numbers (rises in evening mode) -->
+        <section class="card evening-second" aria-label="This week in numbers">
+          <div class="section-head">
+            <h2 class="micro">This week in numbers</h2>
+            <a class="more-link" href="life-numbers.html">All charts →</a>
+          </div>
+          <div class="week-nums">
+            <div class="wnum"><strong>19</strong><span>Tasks</span></div>
+            <div class="wnum"><strong>85m</strong><span>Meditated</span></div>
+            <div class="wnum"><strong>18.4</strong><span>km run</span></div>
+            <div class="wnum"><strong>7</strong><span>Reads</span></div>
+          </div>
+        </section>
+
+        <!-- 9. Suggestion of the week -->
+        <section class="card suggest-week" aria-label="Suggestion of the week">
+          <div class="section-head" style="margin-bottom: 4px;">
+            <h2 class="micro">Suggestion of the week</h2>
+            <span class="suggest-tag">Book · Open Library</span>
+          </div>
+          <p class="read-title">Four Thousand Weeks — Oliver Burkeman</p>
+          <p class="small muted" style="margin: 0;">Picked from your saved quotes on attention and your recent notes about unhurried work.</p>
+          <div class="read-actions" style="margin-top: 6px;">
+            <button type="button" class="ghost-pill">Add to Shelf</button>
+            <button type="button" class="ghost-pill muted">Open Library ↗</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const frame = document.getElementById('frame');
+
+    function setTheme(mode) {
+      root.dataset.theme = mode;
+      document.querySelectorAll('[data-theme]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.theme === mode)));
+    }
+    setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+
+    document.querySelectorAll('[data-size]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const desk = b.dataset.size === 'desktop';
+        frame.classList.toggle('desktop', desk);
+        document.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      });
+    });
+
+    document.querySelectorAll('[data-tod]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const eve = b.dataset.tod === 'evening';
+        frame.classList.toggle('evening', eve);
+        document.getElementById('greetTitle').textContent = eve ? 'Good evening' : 'Good morning';
+        document.getElementById('routineText').textContent = eve ? '2 evening practices open' : '2 of 4 morning practices done';
+        document.getElementById('rem1Title').textContent = eve ? 'Gratitude · three good things' : 'Meditate · 10 min';
+        document.getElementById('rem1Sub').textContent = eve ? 'Close the day with three quiet lines' : 'Morning routine · 12-day streak active';
+        document.getElementById('rem2Title').textContent = eve ? 'Journal tonight · Diary' : 'Gratitude · three good things';
+        document.getElementById('rem2Sub').textContent = eve ? 'Private on your account · never sent to AI' : 'Takes two quiet minutes';
+        document.querySelectorAll('[data-tod]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      });
+    });
+
+    function openCapture() {
+      const box = document.getElementById('captureBox');
+      box.classList.add('open');
+      document.getElementById('captureInput').focus();
+    }
+
+    function tick(btn) {
+      const li = btn.closest('.now-item');
+      li.classList.toggle('done');
+      btn.textContent = li.classList.contains('done') ? '✓' : '';
+    }
+  </script>
+</body>
+</html>

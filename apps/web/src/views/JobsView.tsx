@@ -76,7 +76,7 @@ export function JobsView() {
   const jobs = useMemo(() => items.filter((i) => i.kind === 'job'), [items])
   const columns = useMemo(() => jobColumns(jobs), [jobs])
   return (
-    <section aria-labelledby="jobs-heading">
+    <section className="jobs-view" aria-labelledby="jobs-heading">
       <div className="section-head">
         <h2 id="jobs-heading">Jobs</h2>
       </div>
