@@ -248,7 +248,7 @@ The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a
 - **B1 · `doing` (daytime thread, skip) · after Q1 · Shelf.** Kind `book` (book, podcast, audiobook; want, reading, done); Shelf page in Read; a weekly suggestion with its reason, checked against Open Library or the Apple Podcasts directory so it's always a real title.
 - **ST1 · `needs-you` · Strava app.** The owner creates an API application at strava.com/settings/api and gives Claude the client id and secret for Supabase secrets.
 - **ST2 · `todo` · after ST1 and H2 · Strava.** Connect with Strava (OAuth through an Edge Function; tokens only on the server), sync runs into an `activities` table and `habit_logs`, weekly streak and km on Today, Strava's required button and mark.
-- **K1 · `doing` (daytime thread, skip) · after M1 · Numbers.** The Numbers tab: a chart per habit and area, 7 days, 30 days, 12 months, plain SVG; CSV export of every log.
+- **K1 · `done` · after M1 · Numbers.** The Numbers tab: a chart per habit and area, 7 days, 30 days, 12 months, plain SVG; CSV export of every log.
 - **K2 · `todo` · after K1 and J1 · Weekly review.** On Sundays: the week's numbers and a short journal prompt.
 - **W1 · `todo` · after R1 · Notifications.** Morning reminder at the owner's time: web push (VAPID keys as secrets, subscriptions table, a scheduled Edge Function) and desktop notifications.
 
