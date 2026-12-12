@@ -203,6 +203,9 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
 - **D2 · `done` · Pick a direction.** The owner picked Warm Rooms; see the end of `docs/DESIGN.md`.
 - **D3 · `done` · Design system.** Turn Warm Rooms into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Put the new logo in as the header mark, favicon and PWA icons (`apps/web/public/`, with every size the manifest names). Every view still works.
 - **D4 · `gemini` · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
+  - Group 1 (`done`): Now, capture and the review tray.
+  - Group 2 (`gemini`): Categories and the Idea map.
+  - Group 3 (`gemini`): Reading, Jobs and Dumps.
 
 ### Life organiser
 The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a migration or an Edge Function writes and tests it here; the Claude thread applies or deploys it after merging (runs never run `supabase`). Keep journal and gratitude text away from the AI sorter and any outside service.
