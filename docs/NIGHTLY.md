@@ -207,6 +207,28 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
   - Group 2 (`done`): Categories and the Idea map.
   - Group 3 (`done`): Reading, Jobs and Dumps.
 
+### Paper notes: photograph a handwritten list
+The owner sometimes writes to-dos on paper. Take a photo in Kuteos and it becomes a dump like any other: read, sorted into tasks, reviewed in the tray. Gemini Flash already sorts dumps and reads handwriting in the same call, so this costs nothing new and counts toward the same daily limit (G2). Lines that are ticked or crossed out on paper come in as done (the `done` flag from P3).
+
+- **PH1 · `todo` · Photo capture.**
+  - A camera button in the dump box next to the mic: `<input type="file" accept="image/*" capture="environment">` opens the camera on a phone and a file picker on a computer; pasting or dropping an image works too. Up to 4 photos per dump (a list over several pages).
+  - Shrink each photo on the device before upload (longest side 2000 px, JPEG about 0.8, EXIF removed, so location never leaves the phone). Show thumbnails with a remove button.
+  - Migration: `source` may be `photo`; a private `photos` bucket at `<user id>/<capture id>-<n>.jpg` with the same per-user policies as `voice` (8 MB a file, `image/jpeg`, `image/png`, `image/webp`); `captures.image_paths text[]`. db tests for the policies.
+  - Offline: the photos wait in the outbox (V2) and upload on reconnect.
+  - Unit tests for the resize and outbox logic. Needs a migration.
+- **PH2 · `todo` · after PH1 · Read the photo.**
+  - `process-capture` loads a photo dump's images from storage (service role, own folder only) and sends them to Gemini as inline image parts with the text prompt, asking it first to write out what the page says, line by line, then to sort it with the usual contract. The transcription is saved as the capture's `transcript`, so search, Dumps history and "related" work as for voice.
+  - Prompt rules: one task per line or bullet; a tick, a strike-through or a crossed box means `done`; arrows and indents mean sub-points of the line above; dates written on the page become deadlines; words it can't read are marked `[?]` rather than guessed; a photo with no writing says so in plain words.
+  - Check Google's documentation for the current image limits and the inline-data size before choosing sizes.
+  - Claude (when chosen with `SORTER_PROVIDER`) gets the same images as image blocks. Never fall back from Gemini to Claude by itself.
+  - Log ids, image counts and token counts only, never the image or the text.
+  - Tests with the network mocked, including a two-photo dump and an unreadable one. Needs a function deploy.
+- **PH3 · `todo` · after PH2 · Check it against the paper.**
+  - In the tray, a photo dump shows the photo beside the items it made, so a misread word is easy to fix; tap a thumbnail to see it full size (signed URL).
+  - Dumps history shows the photos and the transcription; deleting the dump deletes its photos.
+  - "Read again" on a dump whose reading went wrong, within the daily limit.
+  - On desktop (Tauri) the same button picks a file or uses the webcam where there is one.
+
 ### Life organiser
 The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a migration or an Edge Function writes and tests it here; the Claude thread applies or deploys it after merging (runs never run `supabase`). Keep journal and gratitude text away from the AI sorter and any outside service.
 
