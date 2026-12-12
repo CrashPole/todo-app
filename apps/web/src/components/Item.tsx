@@ -5,6 +5,7 @@ import type { CategoryRow, ItemRow, Priority } from '@kuteos/core'
 import { Check, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { dueLabel, isDone, kindPatch, localDate, statusPatch } from '../lib/logic.ts'
+import { personPatch, PRIORITIES } from '../lib/details.ts'
 import { deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
 import { NamedIcon } from './icons.tsx'
 import { RelatedPanel } from './Related.tsx'
@@ -220,6 +221,38 @@ function TextField({
   )
 }
 
+/** Due date, priority and person fields, shared by the item editor and the "Just sorted" tray. */
+export function DetailFields({ item }: { item: ItemRow }) {
+  const save = (patch: Parameters<typeof updateItem>[1]) => void updateItem(item.id, patch)
+  return (
+    <>
+      <label className="field">
+        <span>Due</span>
+        <input type="date" value={item.due_on ?? ''} onChange={(e) => save({ due_on: e.target.value || null })} />
+      </label>
+      <label className="field">
+        <span>Priority</span>
+        <select value={item.priority} onChange={(e) => save({ priority: e.target.value as Priority })}>
+          {PRIORITIES.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <TextField
+        label="Person"
+        value={item.person ?? ''}
+        placeholder="Who it's for or with"
+        onSave={(typed) => {
+          const patch = personPatch(item, typed)
+          if (patch) save(patch)
+        }}
+      />
+    </>
+  )
+}
+
 function DataDetails({ data }: { data: Record<string, unknown> }) {
   const entries = Object.entries(data ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== '')
   if (!entries.length) return null
@@ -276,23 +309,7 @@ export function ItemEditor({ item, onClose }: { item: ItemRow; onClose: () => vo
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>Due</span>
-          <input
-            type="date"
-            value={item.due_on ?? ''}
-            onChange={(e) => save({ due_on: e.target.value || null })}
-          />
-        </label>
-        <label className="field">
-          <span>Priority</span>
-          <select value={item.priority} onChange={(e) => save({ priority: e.target.value as Priority })}>
-            <option value="low">Low</option>
-            <option value="normal">Normal</option>
-            <option value="high">High</option>
-          </select>
-        </label>
-        <TextField label="Person" value={item.person ?? ''} onSave={(person) => save({ person: person || null })} />
+        <DetailFields item={item} />
       </div>
       <DataDetails data={item.data} />
       <RelatedPanel item={item} />

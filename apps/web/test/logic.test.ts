@@ -8,21 +8,31 @@ import {
   correctionEvents,
   daysBetween,
   donePatch,
+  dumpCount,
   dueLabel,
   dumpLink,
   groupByKind,
+  isAudioOnly,
+  isOlderCapture,
   isDone,
   itemUrl,
   jobColumns,
   jobStage,
+  keepOlderPages,
   kindPatch,
   linkHost,
   localDate,
+  NEXT_UP_TARGET,
   nextJobStage,
+  nextUpItems,
   nowItems,
+  oldestCapture,
+  olderLeft,
+  olderThanFilter,
   readingGroups,
   readingStatus,
   statusPatch,
+  transcriptPatch,
   UNFILED,
   waitingNote,
 } from '../src/lib/logic.ts'
@@ -127,6 +137,54 @@ describe('Now view', () => {
     const { items, more } = nowItems(many, TODAY)
     expect(items).toHaveLength(7)
     expect(more).toBe(3)
+  })
+})
+
+describe('Next up', () => {
+  const at = (day: number) => `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`
+
+  it('is empty when there is nothing to suggest, or Now is already full', () => {
+    expect(nextUpItems([], [])).toEqual([])
+    const tasks = Array.from({ length: 3 }, () => item())
+    const full = Array.from({ length: NEXT_UP_TARGET }, () => item({ priority: 'high' }))
+    expect(nextUpItems([...tasks, ...full], full)).toEqual([])
+  })
+
+  it('tops Now up to the target, oldest first', () => {
+    const pinned = item({ pinned: true })
+    const newest = item({ created_at: at(20) })
+    const oldest = item({ created_at: at(1) })
+    const middle = item({ created_at: at(10) })
+    const second = item({ created_at: at(5) })
+    const all = [pinned, newest, oldest, middle, second]
+    const { items: shown } = nowItems(all, TODAY)
+    expect(shown.map((i) => i.id)).toEqual([pinned.id])
+    const next = nextUpItems(all, shown)
+    expect(next.map((i) => i.id)).toEqual([oldest.id, second.id, middle.id, newest.id])
+    expect(shown.length + next.length).toBe(NEXT_UP_TARGET)
+  })
+
+  it('fills only the room left', () => {
+    const shown = [item({ pinned: true }), item({ priority: 'high' }), item({ due_on: TODAY })]
+    const tasks = [item({ created_at: at(3) }), item({ created_at: at(1) }), item({ created_at: at(2) })]
+    const next = nextUpItems([...shown, ...tasks], shown)
+    expect(next.map((i) => i.id)).toEqual([tasks[1]!.id, tasks[2]!.id])
+  })
+
+  it('takes only open, reviewed, normal-priority tasks not already shown', () => {
+    const keep = item()
+    const shownTask = item({ pinned: true })
+    const excluded = [
+      item({ status: 'done' }),
+      item({ status: 'dropped' }),
+      item({ kind: 'note', status: 'open' }),
+      item({ kind: 'note', status: 'archived' }),
+      item({ reviewed: false }),
+      item({ priority: 'low' }),
+      item({ priority: 'high' }),
+    ]
+    const next = nextUpItems([keep, shownTask, ...excluded], [shownTask])
+    expect(next.map((i) => i.id)).toEqual([keep.id])
   })
 })
 
@@ -255,6 +313,42 @@ describe('dump status', () => {
     const stuck = capture('sorting', '2026-12-09T11:45:00.000Z')
     expect(captureState(stuck, false, 0, now)).toMatchObject({ tone: 'waiting', canRetry: true })
   })
+
+  const recording = (status: CaptureRow['status'], transcript: string | null = null): CaptureRow => ({
+    ...capture(status),
+    source: 'voice',
+    raw_text: null,
+    audio_path: 'user/clip.webm',
+    transcript,
+    error: status === 'failed' ? "Voice dumps can't be sorted yet." : null,
+  })
+
+  it('keeps a recording without words as audio only', () => {
+    expect(isAudioOnly(recording('queued'))).toBe(true)
+    expect(isAudioOnly(recording('failed', '   '))).toBe(true)
+    expect(isAudioOnly(recording('queued', 'call mum'))).toBe(false)
+    expect(isAudioOnly(recording('done'))).toBe(false)
+    expect(isAudioOnly(capture('queued'))).toBe(false)
+    expect(captureState(recording('failed'), false, 0, now)).toMatchObject({ label: 'Saved as audio only' })
+  })
+
+  it('turns typed words into a transcript that is sorted again', () => {
+    expect(transcriptPatch(recording('failed'), '  call mum tonight \n')).toEqual({
+      transcript: 'call mum tonight',
+      status: 'queued',
+      error: null,
+    })
+    const typed = { ...recording('failed'), ...transcriptPatch(recording('failed'), 'call mum')! }
+    expect(isAudioOnly(typed)).toBe(false)
+    expect(captureState(typed, false, 0, now)).toMatchObject({ label: 'Waiting to be sorted', canRetry: true })
+  })
+
+  it('saves no words when there are none, or the dump has some already', () => {
+    expect(transcriptPatch(recording('queued'), '   ')).toBeNull()
+    expect(transcriptPatch(recording('queued', 'already said'), 'more')).toBeNull()
+    expect(transcriptPatch(recording('done'), 'late')).toBeNull()
+    expect(transcriptPatch(capture('queued'), 'typed dump')).toBeNull()
+  })
 })
 
 describe('link dumps', () => {
@@ -366,5 +460,62 @@ describe('jobs board', () => {
     expect(nextJobStage('offer')).toBe('closed')
     expect(nextJobStage('closed')).toBeNull()
     expect(jobStage({ status: 'open' })).toBe('saved')
+  })
+})
+
+describe('paging back through dumps', () => {
+  const at = (id: string, created_at: string) => ({ id, created_at })
+
+  it('orders by time, then by id when two share a time', () => {
+    expect(isOlderCapture(at('b', '2026-12-08T10:00:00+00:00'), at('a', '2026-12-09T10:00:00+00:00'))).toBe(true)
+    expect(isOlderCapture(at('a', '2026-12-09T10:00:00+00:00'), at('b', '2026-12-09T10:00:00+00:00'))).toBe(true)
+    expect(isOlderCapture(at('b', '2026-12-09T10:00:00+00:00'), at('a', '2026-12-09T10:00:00+00:00'))).toBe(false)
+    expect(isOlderCapture(at('a', '2026-12-09T10:00:00+00:00'), at('a', '2026-12-09T10:00:00+00:00'))).toBe(false)
+  })
+
+  it('keeps the microseconds Postgres stores, whatever the format', () => {
+    const coarse = at('z', '2026-12-09T10:00:00.123+00:00')
+    const fine = at('a', '2026-12-09T10:00:00.123456+00:00')
+    expect(isOlderCapture(coarse, fine)).toBe(true)
+    expect(isOlderCapture(at('a', '2026-12-09T10:00:00.5Z'), at('b', '2026-12-09T10:00:00.500000+00:00'))).toBe(true)
+    expect(isOlderCapture(at('a', '2026-12-09T09:59:59.999999+00:00'), at('b', '2026-12-09T10:00:00+00:00'))).toBe(true)
+  })
+
+  it('finds the oldest dump loaded', () => {
+    const rows = [at('a', '2026-12-09T10:00:00Z'), at('c', '2026-12-07T10:00:00Z'), at('b', '2026-12-08T10:00:00Z')]
+    expect(oldestCapture(rows)?.id).toBe('c')
+    expect(oldestCapture([])).toBeNull()
+  })
+
+  it('asks the server for dumps past the cursor', () => {
+    expect(olderThanFilter(at('id-1', '2026-12-09T10:00:00.123+00:00'))).toBe(
+      'created_at.lt."2026-12-09T10:00:00.123+00:00",and(created_at.eq."2026-12-09T10:00:00.123+00:00",id.lt.id-1)',
+    )
+  })
+
+  it('counts what is left on the server', () => {
+    expect(olderLeft(450, 200, 200)).toBe(250)
+    expect(olderLeft(200, 200, 200)).toBe(0)
+    expect(olderLeft(500, 120, 120)).toBe(0)
+    // A page cut short at the cursor: the trimmed rows are still to come.
+    expect(olderLeft(300, 200, 50)).toBe(250)
+    expect(olderLeft(null, 200, 200)).toBe(1)
+  })
+
+  it('never folds the list back on a refresh', () => {
+    const fresh = [at('n2', '2026-12-09T10:00:00Z'), at('n1', '2026-12-08T10:00:00Z')]
+    const loaded = [at('n1', '2026-12-08T10:00:00Z'), at('o1', '2026-12-01T10:00:00Z'), at('o2', '2026-11-30T10:00:00Z')]
+    expect(keepOlderPages(fresh, 10, loaded)).toEqual({ captures: [...fresh, loaded[1], loaded[2]], older: 8 })
+    // Nothing older on the server: anything else in memory was deleted.
+    expect(keepOlderPages(fresh, 0, loaded)).toEqual({ captures: fresh, older: 0 })
+    // A dump inside the refreshed range that is gone stays gone.
+    const deleted = [at('gone', '2026-12-08T12:00:00Z'), ...loaded]
+    expect(keepOlderPages(fresh, 10, deleted).captures.map((c) => c.id)).toEqual(['n2', 'n1', 'o1', 'o2'])
+  })
+
+  it('counts every dump, loaded or not', () => {
+    expect(dumpCount(200, 57)).toBe('257 so far')
+    expect(dumpCount(3, 0)).toBe('3 so far')
+    expect(dumpCount(0, 0)).toBe('')
   })
 })

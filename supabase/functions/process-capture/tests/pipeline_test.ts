@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import type { LinkPreview } from '../../_shared/link-reader/types.ts'
 import { CONTRACT } from '../contract.ts'
 import { ProcessError } from '../errors.ts'
-import { type Deps, processCapture, type SortRequest, type SortResult } from '../pipeline.ts'
+import { checkLength, type Deps, DUMP_LIMITS, processCapture, type SortRequest, type SortResult } from '../pipeline.ts'
+import { parseSorterOutput } from '../result.ts'
+import { loadSamples } from '../scripts/sample-context.ts'
 import type { SorterOutput } from '../types.ts'
-import { CAPTURE_ID, CATEGORIES, capture, FakeStore, itemRow, sequentialIds, sorterOutput } from './fakes.ts'
+import { CAPTURE_ID, CATEGORIES, capture, FakeStore, itemRow, sequentialIds, sorterOutput, toWire } from './fakes.ts'
 
 function setup(store: FakeStore, output: SorterOutput | Error = sorterOutput()) {
   const requests: SortRequest[] = []
@@ -323,6 +325,21 @@ Deno.test('past the daily limit a dump stays queued with a plain note, and the s
   assert.equal(store.captures.get(CAPTURE_ID)!.error, null)
 })
 
+Deno.test('a recording that failed sorts once its words are typed in', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'voice', raw_text: null, audio_path: 'user/clip.webm' }),
+    categories: CATEGORIES,
+  })
+  await rejectsWith(processCapture(setup(store).deps, CAPTURE_ID), 'not_supported', 422)
+  // What the app saves when the user types what was said.
+  const failed = store.captures.get(CAPTURE_ID)!
+  store.captures.set(CAPTURE_ID, { ...failed, transcript: 'call mum tonight', status: 'queued', error: null })
+  const { deps, requests } = setup(store)
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.equal(result.status, 'done')
+  assert.ok(requests[0].user.includes('<dump source="voice">\ncall mum tonight'))
+})
+
 Deno.test('failed attempts use up the daily limit; a dump already sorted does not', async () => {
   const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
   await assert.rejects(processCapture(setup(store, new Error('down')).deps, CAPTURE_ID))
@@ -384,4 +401,54 @@ Deno.test('a bare link with no page behind it is not searched for related items'
   })
   await processCapture(setup(store).deps, CAPTURE_ID)
   assert.deepEqual(store.relatedTexts, [])
+})
+
+Deno.test('a pasted to-do list keeps ticked items as done, with done_at set', async () => {
+  const [paste] = await loadSamples(['11-old-tasks-paste'])
+  const store = new FakeStore({ capture: capture({ raw_text: paste.text }), categories: CATEGORIES })
+  const base = sorterOutput().items[1]
+  // Read back the way a real answer is, so leftover markers are cleaned up.
+  const answer = sorterOutput({
+    items: [
+      { ...base, ref: 'n1', title: '[ ] Fix website contact form' },
+      { ...base, ref: 'n2', title: 'Pay electricity bill', done: true },
+      { ...base, ref: 'n3', title: '[x] Get bike serviced' },
+    ],
+  })
+  const { deps } = setup(store, parseSorterOutput(JSON.stringify(toWire(answer)), CONTRACT))
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.deepEqual(result.items.map((i) => [i.title, i.status, i.done_at]), [
+    ['Fix website contact form', 'open', null],
+    ['Pay electricity bill', 'done', '2026-12-09T08:16:00.000Z'],
+    ['Get bike serviced', 'done', '2026-12-09T08:16:00.000Z'],
+  ])
+})
+
+Deno.test('a paste too long for one sort fails before using a sort, and says to split it', async () => {
+  const list = Array.from({ length: DUMP_LIMITS.lines + 1 }, (_, i) => `[ ] Old task ${i + 1}`).join('\n')
+  const store = new FakeStore({ capture: capture({ raw_text: list }), categories: CATEGORIES })
+  const { deps, requests } = setup(store)
+  await rejectsWith(processCapture(deps, CAPTURE_ID), 'bad_request', 422)
+  assert.equal(requests.length, 0)
+  assert.equal(store.sortsToday, 0)
+  assert.ok(!store.calls.includes('takeSortSlot'))
+  const saved = store.captures.get(CAPTURE_ID)!
+  assert.equal(saved.status, 'failed')
+  assert.match(saved.error!, /too long to sort in one go \(151 lines; one sort takes up to 150\)/)
+  assert.match(saved.error!, /no sort was used: split the list into a few smaller dumps/)
+  assert.equal(saved.raw_text, list)
+
+  // Long by characters alone, too.
+  assert.throws(
+    () => checkLength({ source: 'text', text: 'x'.repeat(DUMP_LIMITS.chars + 1), url: null }),
+    /\(20,001 characters; one sort takes up to 20,000\)/,
+  )
+})
+
+Deno.test('every sample dump is short enough to sort in one go', async () => {
+  for (const sample of await loadSamples()) {
+    checkLength({ source: 'text', text: sample.text, url: null })
+  }
+  // Exactly at the limit is still fine.
+  checkLength({ source: 'text', text: Array(DUMP_LIMITS.lines).fill('a task').join('\n'), url: null })
 })

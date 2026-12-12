@@ -12,7 +12,22 @@ import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
 import { embedAll, type EmbedResult } from './embed.ts'
-import { correctionEvents, donePatch, dumpLink, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
+import {
+  CAPTURE_PAGE,
+  correctionEvents,
+  donePatch,
+  dumpLink,
+  isAudioOnly,
+  isOlderCapture,
+  ITEM_COLUMNS,
+  keepOlderPages,
+  oldestCapture,
+  olderLeft,
+  olderThanFilter,
+  transcriptPatch,
+  type CaptureCursor,
+  type ItemPatch,
+} from './logic.ts'
 import {
   deleteEntry,
   errorMessage,
@@ -36,7 +51,10 @@ export interface State {
   userId: string | null
   categories: CategoryRow[]
   items: ItemRow[]
+  /** Dumps, newest first, a page at a time: older ones come in with "Load older". */
   captures: CaptureRow[]
+  /** How many dumps are on the server past the oldest one loaded (as of the last fetch). */
+  olderCaptures: number
   /** Connections between items. */
   links: ItemLinkRow[]
   /** Data (cached or fresh) is in. */
@@ -57,6 +75,7 @@ const EMPTY: State = {
   categories: [],
   items: [],
   captures: [],
+  olderCaptures: 0,
   links: [],
   ready: false,
   fresh: false,
@@ -207,14 +226,68 @@ async function fetchItems(): Promise<ItemRow[]> {
   }
 }
 
-async function fetchCaptures(): Promise<CaptureRow[]> {
-  const { data, error } = await supabase
+/** One page of dumps, newest first, after `after` when given. `count` is how many match in all. */
+function capturesPage(after: CaptureCursor | null) {
+  let query = supabase
     .from('captures')
-    .select('*')
+    .select('*', { count: 'exact' })
     .order('created_at', { ascending: false })
-    .limit(200)
-  if (error) throw error
-  return data as CaptureRow[]
+    .order('id', { ascending: false })
+    .limit(CAPTURE_PAGE)
+  if (after) query = query.or(olderThanFilter(after))
+  return query
+}
+
+/**
+ * The newest page of dumps, and on down to `until` (the oldest one loaded), so a refresh
+ * keeps every page already brought in with "Load older". `older` is how many are left
+ * on the server past those.
+ */
+async function fetchCaptures(until: CaptureCursor | null): Promise<{ captures: CaptureRow[]; older: number }> {
+  const all: CaptureRow[] = []
+  for (let after: CaptureCursor | null = null; ; ) {
+    const { data, error, count } = await capturesPage(after)
+    if (error) throw error
+    const rows = data as CaptureRow[]
+    // The first page is kept whole; later ones only down to `until`.
+    const kept = after && until ? rows.filter((r) => !isOlderCapture(r, until)) : rows
+    all.push(...kept)
+    const last = rows.at(-1)
+    if (rows.length < CAPTURE_PAGE || !until || !last || !isOlderCapture(until, last)) {
+      return { captures: all, older: olderLeft(count, rows.length, kept.length) }
+    }
+    after = last
+  }
+}
+
+let loadingOlder: Promise<boolean> | null = null
+
+/** Brings in the next page of older dumps. False if there was nothing to load or it failed. */
+export function loadOlderCaptures(): Promise<boolean> {
+  loadingOlder ??= doLoadOlder().finally(() => {
+    loadingOlder = null
+  })
+  return loadingOlder
+}
+
+async function doLoadOlder(): Promise<boolean> {
+  const gen = generation
+  const cursor = oldestCapture(state.captures)
+  if (!cursor || !state.olderCaptures) return false
+  const { data, error, count } = await capturesPage(cursor)
+  if (gen !== generation) return false
+  if (error) {
+    console.warn('Kuteos: could not load older dumps', error)
+    showToast("Couldn't load older dumps. Check your connection and try again.")
+    return false
+  }
+  const rows = data as CaptureRow[]
+  const known = new Set(state.captures.map((c) => c.id))
+  setState({
+    captures: [...state.captures, ...rows.filter((r) => !known.has(r.id))],
+    olderCaptures: olderLeft(count, rows.length, rows.length),
+  })
+  return true
 }
 
 async function fetchLinks(): Promise<ItemLinkRow[]> {
@@ -288,20 +361,22 @@ async function doRefresh(): Promise<void> {
   const gen = generation
   if (!state.userId) return
   try {
-    let [categories, items, captures, links] = await Promise.all([
+    let [categories, items, dumps, links] = await Promise.all([
       fetchCategories(),
       fetchItems(),
-      fetchCaptures(),
+      fetchCaptures(oldestCapture(state.captures)),
       fetchLinks(),
     ])
     if (gen !== generation) return
     if (categories.length === 0) categories = await seedCategories()
     if (gen !== generation) return
     lastRefresh = Date.now()
+    const { captures, older } = keepOlderPages(dumps.captures, dumps.older, state.captures)
     setState({
       categories,
       items,
       captures,
+      olderCaptures: older,
       links,
       ready: true,
       fresh: true,
@@ -384,6 +459,11 @@ function upsertRow(table: Table, raw: Record<string, unknown>) {
   // Ignore an echo older than what we already have.
   const current = index >= 0 ? list[index] : undefined
   if (current?.updated_at && row.updated_at && current.updated_at > row.updated_at) return
+  // A change to a dump older than the pages loaded shows up when the user pages back to it.
+  if (table === 'captures' && !current && state.olderCaptures > 0) {
+    const oldest = oldestCapture(state.captures)
+    if (oldest && isOlderCapture(row as unknown as CaptureRow, oldest)) return
+  }
   const next = index >= 0 ? list.with(index, row) : [row, ...list]
   setState({ [table]: next } as Partial<State>)
 }
@@ -638,6 +718,34 @@ export async function sortCapture(captureId: string): Promise<void> {
   // A failed sort is shown on the dump itself; anything else gets a short note.
   if (failure.code === 'daily_limit' && failure.message) showToast(failure.message)
   else if (failure.message && capture?.status !== 'failed' && failure.code !== 'not_supported') showToast(`Couldn't sort that dump: ${failure.message}`)
+}
+
+/**
+ * Saves the words of a voice dump that was kept as audio only (recorded where the
+ * browser couldn't listen along), then asks the sorter to sort it. Shows at once and
+ * goes back to audio only if the server doesn't take it.
+ */
+export async function addTranscript(captureId: string, text: string): Promise<boolean> {
+  const before = state.captures.find((c) => c.id === captureId)
+  const patch = before ? transcriptPatch(before, text) : null
+  if (!before || !patch) return false
+  setState({ captures: state.captures.map((c) => (c.id === captureId ? { ...c, ...patch } : c)) })
+  const { data, error } = await supabase
+    .from('captures')
+    .update(patch)
+    .eq('id', captureId)
+    // Never reopen a dump another device has sorted in the meantime.
+    .neq('status', 'done')
+    .select('*')
+    .single()
+  if (error) {
+    setState({ captures: state.captures.map((c) => (c.id === captureId ? before : c)) })
+    await rollback("Couldn't save those words", error)
+    return false
+  }
+  upsertRow('captures', data as Record<string, unknown>)
+  void sortCapture(captureId)
+  return true
 }
 
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */

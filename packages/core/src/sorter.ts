@@ -38,8 +38,19 @@ const itemFields = {
   priority: z.enum(['low', 'normal', 'high']),
 }
 
+/** Pasted to-do lists from other apps keep their ticked items; those are imported as finished. */
+const doneDescription =
+  'True only when the dump marks this item as already finished, such as a ticked box ("[x]", "☑", "✓") or "done" in a pasted list. The item is saved as finished. False otherwise.'
+
 const itemSchemaFor = (kind: KindDefinition) =>
-  z.object({ ...itemFields, kind: z.literal(kind.id), data: kind.data }).describe(kind.aiHint)
+  z
+    .object({
+      ...itemFields,
+      done: z.boolean().default(false).describe(doneDescription),
+      kind: z.literal(kind.id),
+      data: kind.data,
+    })
+    .describe(kind.aiHint)
 
 const itemSchemas = KINDS.map((k) => itemSchemaFor(k))
 
@@ -130,6 +141,7 @@ export const sorterWireItemSchema = z.object({
     .string()
     .describe('Who it is for or with, e.g. "Aysegul"; "" if nobody in particular.'),
   priority: itemFields.priority,
+  done: z.boolean().describe(doneDescription),
   data: z
     .object(wireDataShape)
     .describe(
@@ -178,6 +190,7 @@ export function fromWire(wire: SorterWireOutput): SorterOutput {
         due_on: calendarDate(noneToNull(item.due_on)),
         person: noneToNull(item.person),
         priority: item.priority,
+        done: item.done,
         data: Object.fromEntries(
           Object.keys(kind.data.shape).map((field) => [field, noneToNull(wireData[wireDataKey(kind.id, field)])]),
         ),

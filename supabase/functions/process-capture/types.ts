@@ -49,6 +49,8 @@ export interface SorterItem {
   due_on: string | null
   person: string | null
   priority: Priority
+  /** Ticked off in the dump (a "[x]" in a pasted list): saved as finished. Missing means false. */
+  done?: boolean
   data: Record<string, unknown>
 }
 
@@ -175,6 +177,8 @@ export interface ItemInsert {
   priority: Priority
   data: Record<string, unknown>
   reviewed: false
+  /** Set when the item is saved already finished. */
+  done_at: string | null
 }
 
 export interface LinkInsert {

@@ -134,6 +134,8 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
 
   try {
     const dump = await dumpInput(claimed, deps.transcribe)
+    // Before the sort slot: a dump that can't fit in one answer shouldn't cost one of today's sorts.
+    checkLength(dump)
     // Every attempt counts, retries included: each one can cost money.
     if (!(await store.takeSortSlot(deps.dailyLimit))) throw dailyLimitError(deps.dailyLimit)
     const categories = await ensureCategories(store, contract)
@@ -180,6 +182,7 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
         categories,
         knownItemIds: new Set(existingItems.map((i) => i.id)),
         newId: deps.newId ?? (() => crypto.randomUUID()),
+        now: now(),
       },
       contract,
     )
@@ -236,6 +239,32 @@ export async function dumpInput(capture: CaptureRow, transcribe?: TranscribeFn):
   if (!text.trim() && !capture.url) throw new ProcessError('This dump is empty.', 422, 'bad_request')
   return { source: capture.source, text, url: capture.url }
 }
+
+/**
+ * The most a dump can hold and still fit in one sort. Each item takes a few hundred tokens of
+ * the sorter's answer (all its fields are always filled in), and the answer, thinking
+ * included, is capped at 32,000 tokens; a pasted list of 150 tasks would not fit. Kept
+ * generous so a normal dump is never turned away; anything that slips past still fails
+ * cleanly when the answer runs out of room.
+ */
+export const DUMP_LIMITS = { lines: 150, chars: 20_000 }
+
+/** Turns away a dump too long to sort in one go, telling the user how to split it. */
+export function checkLength(dump: DumpInput): void {
+  const lines = dump.text.split(/\r?\n/).filter((line) => line.trim()).length
+  const chars = dump.text.trim().length
+  if (lines <= DUMP_LIMITS.lines && chars <= DUMP_LIMITS.chars) return
+  const size = lines > DUMP_LIMITS.lines
+    ? `${lines} lines; one sort takes up to ${DUMP_LIMITS.lines}`
+    : `${thousands(chars)} characters; one sort takes up to ${thousands(DUMP_LIMITS.chars)}`
+  throw new ProcessError(
+    `This dump is too long to sort in one go (${size}). Your dump is saved and no sort was used: split the list into a few smaller dumps and sort each one.`,
+    422,
+    'bad_request',
+  )
+}
+
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 function dailyLimitError(limit: number): ProcessError {
   return new ProcessError(

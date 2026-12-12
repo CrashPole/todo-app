@@ -133,6 +133,35 @@ export function nowItems(
   return { items: ranked.slice(0, limit).map((e) => e.item), more: Math.max(0, ranked.length - limit) }
 }
 
+/** When "Now" holds fewer than this many items, "Next up" tops it up to this total. */
+export const NEXT_UP_TARGET = 5
+
+/**
+ * "Next up": a few open, reviewed, normal-priority tasks so Now isn't empty after a
+ * typical dump. Oldest first so nothing rots. Skips anything already shown.
+ */
+export function nextUpItems(
+  items: readonly ItemRow[],
+  shown: readonly ItemRow[],
+  target = NEXT_UP_TARGET,
+): ItemRow[] {
+  const room = target - shown.length
+  if (room <= 0) return []
+  const shownIds = new Set(shown.map((i) => i.id))
+  return items
+    .filter(
+      (item) =>
+        item.kind === 'task' &&
+        item.reviewed &&
+        item.priority === 'normal' &&
+        item.status !== 'archived' &&
+        !isDone(item) &&
+        !shownIds.has(item.id),
+    )
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+    .slice(0, room)
+}
+
 // ---------------------------------------------------------------------------
 // Grouping for the Categories view.
 // ---------------------------------------------------------------------------
@@ -399,6 +428,19 @@ export function isAudioOnly(capture: CaptureRow): boolean {
   )
 }
 
+/**
+ * The change that gives an audio-only dump the words the user typed in, ready to be
+ * sorted. Null when there is nothing to save (no words, or the dump already has some).
+ */
+export function transcriptPatch(
+  capture: CaptureRow,
+  text: string,
+): Pick<CaptureRow, 'transcript' | 'status' | 'error'> | null {
+  const transcript = text.trim()
+  if (!transcript || !isAudioOnly(capture)) return null
+  return { transcript, status: 'queued', error: null }
+}
+
 export function captureState(
   capture: CaptureRow,
   inFlight: boolean,
@@ -425,6 +467,80 @@ export function captureState(
 /** Why a saved dump is still waiting (the daily limit), in words meant for the user. */
 export function waitingNote(capture: CaptureRow): string | null {
   return capture.status === 'queued' ? capture.error : null
+}
+
+// ---------- Paging back through dumps ----------
+
+/** Dumps are fetched this many at a time, newest first. */
+export const CAPTURE_PAGE = 200
+
+/** A dump's place in the list: newest first, and by id when two share a time (the server's order). */
+export interface CaptureCursor {
+  id: string
+  created_at: Timestamp
+}
+
+/**
+ * A timestamp as microseconds, so "…00.5+00:00" and "…00.500000Z" compare equal.
+ * Postgres keeps microseconds, which `Date.parse` alone would drop.
+ */
+function micros(ts: Timestamp): number {
+  const ms = Date.parse(ts)
+  const fraction = /\.(\d+)/.exec(ts)?.[1] ?? ''
+  return ms * 1000 + Number(fraction.padEnd(6, '0').slice(3, 6))
+}
+
+/** True when `a` comes after `b` in the list, that is, it is older. */
+export function isOlderCapture(a: CaptureCursor, b: CaptureCursor): boolean {
+  const ta = micros(a.created_at)
+  const tb = micros(b.created_at)
+  return ta < tb || (ta === tb && a.id < b.id)
+}
+
+/** The oldest dump loaded: "Load older" carries on after it. */
+export function oldestCapture<T extends CaptureCursor>(captures: readonly T[]): T | null {
+  let oldest: T | null = null
+  for (const c of captures) if (!oldest || isOlderCapture(c, oldest)) oldest = c
+  return oldest
+}
+
+/** A PostgREST `or` filter for the dumps older than `cursor`. */
+export function olderThanFilter(cursor: CaptureCursor): string {
+  const at = `"${cursor.created_at}"`
+  return `created_at.lt.${at},and(created_at.eq.${at},id.lt.${cursor.id})`
+}
+
+/**
+ * How many dumps are still on the server past the last page fetched. `count` is the
+ * server's count of rows matching that page's filter; `kept` how many of them were kept.
+ */
+export function olderLeft(count: number | null, fetched: number, kept: number, pageSize = CAPTURE_PAGE): number {
+  if (fetched < pageSize) return 0
+  // Without a count, assume there is more so the button stays.
+  return count === null ? 1 : Math.max(0, count - kept)
+}
+
+/**
+ * After a refresh: keeps older dumps loaded with "Load older" that the refresh didn't
+ * reach (one finished while it was running), so a refresh never folds the list back.
+ */
+export function keepOlderPages<T extends CaptureCursor>(
+  fresh: T[],
+  older: number,
+  current: readonly T[],
+): { captures: T[]; older: number } {
+  const edge = oldestCapture(fresh)
+  // The server has nothing older, so anything else in memory is gone.
+  if (!edge || older === 0) return { captures: fresh, older }
+  const ids = new Set(fresh.map((c) => c.id))
+  const extra = current.filter((c) => !ids.has(c.id) && isOlderCapture(c, edge))
+  return { captures: [...fresh, ...extra], older: Math.max(0, older - extra.length) }
+}
+
+/** "N so far", counting the dumps not loaded yet. */
+export function dumpCount(loaded: number, older: number): string {
+  const n = loaded + older
+  return n ? `${n} so far` : ''
 }
 
 /** Newest first. */

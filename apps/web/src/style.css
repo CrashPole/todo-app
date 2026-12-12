@@ -870,6 +870,38 @@ a.ghost {
   margin-left: auto;
 }
 
+/* "Add date, person…": opens due date, priority and person for one tray item. */
+.tray-more {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tray-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tray-more svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.tray-more svg.flip {
+  transform: rotate(180deg);
+}
+
+.tray-details {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+/* Due and priority side by side; the person gets the full width. */
+.tray-details > .field:last-child {
+  grid-column: 1 / -1;
+}
+
 /* ---------- Chips and pickers ---------- */
 
 .chips {
@@ -1614,6 +1646,22 @@ a.article-title:hover {
 
 .primary.danger {
   background: var(--warn-text);
+}
+
+.dump-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.dump-words {
+  flex-basis: 100%;
+  display: grid;
+  gap: 8px;
+  margin-left: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
 }
 
 /* ---------- Toasts ---------- */
