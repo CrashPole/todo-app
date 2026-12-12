@@ -6,7 +6,8 @@ import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type 
 import { Link2, Mic, Square, X } from 'lucide-react'
 import { CAPTURE_EVENT } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
-import { addCapture, addVoiceCapture } from '../lib/store.ts'
+import { loadDraft, saveDraft } from '../lib/draft.ts'
+import { addCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
 import {
   composeText,
   formatDuration,
@@ -20,25 +21,6 @@ import {
   type VoiceSession,
 } from '../lib/voice.ts'
 
-const DRAFT_KEY = 'kuteos.draft'
-
-const readDraft = () => {
-  try {
-    return localStorage.getItem(DRAFT_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-const writeDraft = (text: string) => {
-  try {
-    if (text) localStorage.setItem(DRAFT_KEY, text)
-    else localStorage.removeItem(DRAFT_KEY)
-  } catch {
-    // ignore
-  }
-}
-
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
 /** An object URL for a blob, revoked when the blob changes or the component goes. */
@@ -49,7 +31,10 @@ function useObjectUrl(blob: Blob | null | undefined): string | null {
 }
 
 export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
-  const [text, setText] = useState(readDraft)
+  const userId = useAppState().userId
+  const [text, setText] = useState('')
+  // Which account the text in the box belongs to; the draft is only saved once it matches.
+  const [owner, setOwner] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
@@ -65,8 +50,24 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const live = voice.status !== 'idle'
 
   useEffect(() => {
-    writeDraft(text)
-  }, [text])
+    // Show this account's draft (and none at all while nobody is known).
+    let draft = ''
+    try {
+      if (userId) draft = loadDraft(localStorage, userId)
+    } catch {
+      // ignore
+    }
+    setText(draft)
+    setOwner(userId)
+  }, [userId])
+  useEffect(() => {
+    if (!userId || owner !== userId) return
+    try {
+      saveDraft(localStorage, userId, text)
+    } catch {
+      // ignore
+    }
+  }, [text, userId, owner])
   useEffect(() => {
     // Don't pop the keyboard up on phones; do focus on a computer.
     if (autoFocus && window.matchMedia('(hover: hover) and (pointer: fine)').matches) box.current?.focus()
