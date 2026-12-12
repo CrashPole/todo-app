@@ -1,49 +1,206 @@
-// Numbers: a first table of each habit's streaks and this month. Charts and CSV come in K1.
-import { useMemo } from 'react'
-import { habitToday, useAppState } from '../lib/store.ts'
-import { numbersRows } from '../lib/today.ts'
+// Numbers: a bar chart per habit, per life area and for reading, over 7 days, 30 days or
+// 12 months, drawn in plain SVG; and a CSV export of every log. The sums live in lib/numbers.ts.
+import { Download } from 'lucide-react'
+import { useId, useMemo, useState, type CSSProperties } from 'react'
+import {
+  areaCharts,
+  csvFileName,
+  formatNumber,
+  habitChart,
+  isRange,
+  logsCsv,
+  RANGES,
+  totalText,
+  readingCharts,
+  type Chart,
+  type Range,
+} from '../lib/numbers.ts'
+import { getState, habitToday, ownerTimeZone, useAppState } from '../lib/store.ts'
+import { showToast } from '../lib/toast.ts'
+import { activeHabits, numbersRows, plural, type NumbersRow } from '../lib/today.ts'
+
+const RANGE_KEY = 'kuteos.numbers.range'
+
+function savedRange(): Range {
+  try {
+    const v = localStorage.getItem(RANGE_KEY)
+    return isRange(v) ? v : '7d'
+  } catch {
+    return '7d'
+  }
+}
 
 export function NumbersView() {
-  const { habits, habitLogs, ready } = useAppState()
+  const { habits, habitLogs, items, categories, ready } = useAppState()
   const today = habitToday()
-  const rows = useMemo(() => numbersRows(habits, habitLogs, today), [habits, habitLogs, today])
+  const zone = ownerTimeZone()
+  const [range, setRange] = useState<Range>(savedRange)
+
+  const habitCharts = useMemo(
+    () => activeHabits(habits).map((h) => habitChart(h, habitLogs, range, today)),
+    [habits, habitLogs, range, today],
+  )
+  const streaks = useMemo(() => new Map(numbersRows(habits, habitLogs, today).map((r) => [r.id, r])), [habits, habitLogs, today])
+  const areas = useMemo(() => areaCharts(items, categories, range, today, zone), [items, categories, range, today, zone])
+  const reading = useMemo(() => readingCharts(items, range, today, zone), [items, range, today, zone])
+
+  function pick(next: Range) {
+    setRange(next)
+    try {
+      localStorage.setItem(RANGE_KEY, next)
+    } catch {
+      // Private mode: the range just isn't remembered.
+    }
+  }
+
+  function exportCsv() {
+    const s = getState()
+    const csv = logsCsv({
+      habits: s.habits,
+      habitLogs: s.habitLogs,
+      items: s.items,
+      categories: s.categories,
+      gratitude: s.gratitude,
+      journal: s.journal,
+      timeZone: zone,
+    })
+    // The BOM lets spreadsheet apps read the file as UTF-8.
+    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = csvFileName(today)
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    showToast('CSV saved: dates and numbers only, no journal or gratitude text')
+  }
 
   return (
-    <section aria-labelledby="numbers-heading">
-      <div className="section-head">
+    <section className="numbers-view" aria-labelledby="numbers-heading">
+      <div className="section-head numbers-head">
         <h2 id="numbers-heading">Numbers</h2>
-      </div>
-      {rows.length > 0 ? (
-        <div className="numbers-wrap">
-          <table className="numbers-table">
-            <caption className="muted small">Streaks are in days, or in weeks for weekly habits.</caption>
-            <thead>
-              <tr>
-                <th scope="col">Habit</th>
-                <th scope="col">Current</th>
-                <th scope="col">Longest</th>
-                <th scope="col">This month</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <th scope="row">{r.name}</th>
-                  <td>
-                    {r.current} {r.unit === 'week' ? 'wk' : 'd'}
-                  </td>
-                  <td>
-                    {r.longest} {r.unit === 'week' ? 'wk' : 'd'}
-                  </td>
-                  <td>{r.month}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="numbers-actions">
+          <div className="segmented numbers-range" role="group" aria-label="Time range">
+            {RANGES.map((r) => (
+              <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => pick(r.id)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="ghost small numbers-export" onClick={exportCsv} disabled={!ready}>
+            <Download size={16} aria-hidden="true" /> Export CSV
+          </button>
         </div>
-      ) : (
-        ready && <p className="empty">Your habits' numbers show up here.</p>
+      </div>
+
+      {!ready ? null : (
+        <>
+          <ChartGroup title="Habits" charts={habitCharts} streaks={streaks} empty="Your habits' charts show up here." />
+          <ChartGroup title="Areas" charts={areas} />
+          <ChartGroup title="Reading" charts={reading} />
+          <p className="muted small numbers-note">
+            Gratitude and journal count days only; what you wrote stays private and isn't in the CSV.
+          </p>
+        </>
       )}
     </section>
+  )
+}
+
+function ChartGroup({
+  title,
+  charts,
+  streaks,
+  empty,
+}: {
+  title: string
+  charts: Chart[]
+  streaks?: Map<string, NumbersRow>
+  empty?: string
+}) {
+  const id = useId()
+  if (charts.length === 0) return empty ? <p className="empty">{empty}</p> : null
+  return (
+    <section className="numbers-group" aria-labelledby={id}>
+      <h3 id={id} className="numbers-group-title">
+        {title}
+      </h3>
+      <div className="numbers-grid">
+        {charts.map((c) => (
+          <ChartCard key={c.id} chart={c} streak={streaks?.get(c.id.replace(/^habit:/, ''))} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const W = 320
+const H = 130
+const TOP = 16
+const BOTTOM = 18
+
+function ChartCard({ chart, streak }: { chart: Chart; streak?: NumbersRow }) {
+  const id = useId()
+  const n = chart.values.length
+  const max = Math.max(0, ...chart.values)
+  const slot = W / n
+  const gap = n > 12 ? 2 : 6
+  const barW = Math.max(2, slot - gap)
+  const plot = H - TOP - BOTTOM
+  const every = n > 12 ? 5 : 1
+  const style = chart.colour ? ({ '--bar': chart.colour } as CSSProperties) : undefined
+
+  return (
+    <article className="numbers-card" style={style}>
+      <div className="numbers-card-head">
+        <h4 id={`${id}-t`}>{chart.title}</h4>
+        <span className="numbers-total">{totalText(chart)}</span>
+      </div>
+      <svg className="numbers-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${id}-t ${id}-d`}>
+        <desc id={`${id}-d`}>{chart.summary}</desc>
+        <line className="numbers-base" x1={0} x2={W} y1={H - BOTTOM + 0.5} y2={H - BOTTOM + 0.5} />
+        {max > 0 && (
+          <>
+            <line className="numbers-gridline" x1={0} x2={W} y1={TOP + 0.5} y2={TOP + 0.5} />
+            <text className="numbers-max" x={W} y={TOP - 4} textAnchor="end">
+              {formatNumber(max)}
+            </text>
+          </>
+        )}
+        {chart.values.map((v, i) => {
+          const h = max > 0 ? Math.max(v > 0 ? 2 : 0, (v / max) * plot) : 0
+          const x = i * slot + (slot - barW) / 2
+          const last = i === n - 1
+          const b = chart.buckets[i]!
+          return (
+            <g key={b.from}>
+              <rect
+                className={last ? 'numbers-bar now' : 'numbers-bar'}
+                x={x}
+                y={H - BOTTOM - h}
+                width={barW}
+                height={h}
+                rx={Math.min(4, barW / 2)}
+              >
+                <title>{`${b.long}: ${formatNumber(v)} ${v === 1 ? chart.unitOne : chart.unit}`}</title>
+              </rect>
+              {(i % every === 0 || last) && (
+                <text className="numbers-label" x={i * slot + slot / 2} y={H - 4} textAnchor="middle">
+                  {b.label}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </svg>
+      <p className="numbers-summary muted small">{chart.summary}</p>
+      {streak && (
+        <p className="numbers-streak small">
+          Streak {plural(streak.current, streak.unit)} · longest {plural(streak.longest, streak.unit)} · this month{' '}
+          {streak.month}
+        </p>
+      )}
+    </article>
   )
 }
