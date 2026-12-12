@@ -102,6 +102,18 @@ In the evening the order shifts: reminders for gratitude and journal first, the 
   against Open Library or the Apple Podcasts directory (free) so every suggestion is a real title
   with a link. Never invented.
 
+### Rain and weather
+- A tile on Today: will it rain in the next two hours? A bar for every five minutes against light,
+  moderate and heavy lines, and one plain sentence: "Dry until 17:30", "Light rain from 16:25 for
+  20 minutes". Beside it the temperature and the wind (Beaufort). Tap it for the full two hours and
+  the next 24, hour by hour.
+- Where: the device's location when the owner allows it, or a place picked by name; kept on that
+  device, not on the server.
+- Data, free and without a key: Buienradar's five-minute radar forecast for the Netherlands and
+  Belgium (credited as its terms ask), and Open-Meteo elsewhere and for temperature, wind and the
+  24-hour view. Fetched through an Edge Function, which also caches.
+- Later: a "good window for a run" hint beside the Run habit, and a rain warning as a notification (W1).
+
 ### Encouragement
 - One line a day, made from the owner's real numbers and their own quotes. Plain and specific,
   never generic praise. Templates first; the AI only rewrites the wording if the owner wants.
