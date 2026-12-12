@@ -11,6 +11,7 @@ import {
   dueLabel,
   dumpLink,
   groupByKind,
+  isAudioOnly,
   isDone,
   itemUrl,
   jobColumns,
@@ -23,6 +24,7 @@ import {
   readingGroups,
   readingStatus,
   statusPatch,
+  transcriptPatch,
   UNFILED,
   waitingNote,
 } from '../src/lib/logic.ts'
@@ -254,6 +256,42 @@ describe('dump status', () => {
   it('offers a retry when a sort has been stuck for over ten minutes', () => {
     const stuck = capture('sorting', '2026-12-09T11:45:00.000Z')
     expect(captureState(stuck, false, 0, now)).toMatchObject({ tone: 'waiting', canRetry: true })
+  })
+
+  const recording = (status: CaptureRow['status'], transcript: string | null = null): CaptureRow => ({
+    ...capture(status),
+    source: 'voice',
+    raw_text: null,
+    audio_path: 'user/clip.webm',
+    transcript,
+    error: status === 'failed' ? "Voice dumps can't be sorted yet." : null,
+  })
+
+  it('keeps a recording without words as audio only', () => {
+    expect(isAudioOnly(recording('queued'))).toBe(true)
+    expect(isAudioOnly(recording('failed', '   '))).toBe(true)
+    expect(isAudioOnly(recording('queued', 'call mum'))).toBe(false)
+    expect(isAudioOnly(recording('done'))).toBe(false)
+    expect(isAudioOnly(capture('queued'))).toBe(false)
+    expect(captureState(recording('failed'), false, 0, now)).toMatchObject({ label: 'Saved as audio only' })
+  })
+
+  it('turns typed words into a transcript that is sorted again', () => {
+    expect(transcriptPatch(recording('failed'), '  call mum tonight \n')).toEqual({
+      transcript: 'call mum tonight',
+      status: 'queued',
+      error: null,
+    })
+    const typed = { ...recording('failed'), ...transcriptPatch(recording('failed'), 'call mum')! }
+    expect(isAudioOnly(typed)).toBe(false)
+    expect(captureState(typed, false, 0, now)).toMatchObject({ label: 'Waiting to be sorted', canRetry: true })
+  })
+
+  it('saves no words when there are none, or the dump has some already', () => {
+    expect(transcriptPatch(recording('queued'), '   ')).toBeNull()
+    expect(transcriptPatch(recording('queued', 'already said'), 'more')).toBeNull()
+    expect(transcriptPatch(recording('done'), 'late')).toBeNull()
+    expect(transcriptPatch(capture('queued'), 'typed dump')).toBeNull()
   })
 })
 

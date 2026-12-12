@@ -399,6 +399,19 @@ export function isAudioOnly(capture: CaptureRow): boolean {
   )
 }
 
+/**
+ * The change that gives an audio-only dump the words the user typed in, ready to be
+ * sorted. Null when there is nothing to save (no words, or the dump already has some).
+ */
+export function transcriptPatch(
+  capture: CaptureRow,
+  text: string,
+): Pick<CaptureRow, 'transcript' | 'status' | 'error'> | null {
+  const transcript = text.trim()
+  if (!transcript || !isAudioOnly(capture)) return null
+  return { transcript, status: 'queued', error: null }
+}
+
 export function captureState(
   capture: CaptureRow,
   inFlight: boolean,

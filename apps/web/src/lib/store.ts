@@ -12,7 +12,7 @@ import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
 import { embedAll, type EmbedResult } from './embed.ts'
-import { correctionEvents, donePatch, dumpLink, isAudioOnly, ITEM_COLUMNS, type ItemPatch } from './logic.ts'
+import { correctionEvents, donePatch, dumpLink, isAudioOnly, ITEM_COLUMNS, transcriptPatch, type ItemPatch } from './logic.ts'
 import {
   deleteEntry,
   errorMessage,
@@ -638,6 +638,34 @@ export async function sortCapture(captureId: string): Promise<void> {
   // A failed sort is shown on the dump itself; anything else gets a short note.
   if (failure.code === 'daily_limit' && failure.message) showToast(failure.message)
   else if (failure.message && capture?.status !== 'failed' && failure.code !== 'not_supported') showToast(`Couldn't sort that dump: ${failure.message}`)
+}
+
+/**
+ * Saves the words of a voice dump that was kept as audio only (recorded where the
+ * browser couldn't listen along), then asks the sorter to sort it. Shows at once and
+ * goes back to audio only if the server doesn't take it.
+ */
+export async function addTranscript(captureId: string, text: string): Promise<boolean> {
+  const before = state.captures.find((c) => c.id === captureId)
+  const patch = before ? transcriptPatch(before, text) : null
+  if (!before || !patch) return false
+  setState({ captures: state.captures.map((c) => (c.id === captureId ? { ...c, ...patch } : c)) })
+  const { data, error } = await supabase
+    .from('captures')
+    .update(patch)
+    .eq('id', captureId)
+    // Never reopen a dump another device has sorted in the meantime.
+    .neq('status', 'done')
+    .select('*')
+    .single()
+  if (error) {
+    setState({ captures: state.captures.map((c) => (c.id === captureId ? before : c)) })
+    await rollback("Couldn't save those words", error)
+    return false
+  }
+  upsertRow('captures', data as Record<string, unknown>)
+  void sortCapture(captureId)
+  return true
 }
 
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */

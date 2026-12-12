@@ -1,9 +1,9 @@
 import type { CaptureRow } from '@kuteos/core'
-import { Play, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Keyboard, Play, Trash2 } from 'lucide-react'
+import { type FormEvent, useMemo, useState } from 'react'
 import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
-import { byNewest, whenLabel } from '../lib/logic.ts'
-import { deleteCapture, recordingUrl, useAppState } from '../lib/store.ts'
+import { byNewest, isAudioOnly, whenLabel } from '../lib/logic.ts'
+import { addTranscript, deleteCapture, recordingUrl, useAppState } from '../lib/store.ts'
 
 /** Plays a voice dump's recording. The signed URL is fetched only when asked for. */
 function RecordingPlayer({ path }: { path: string }) {
@@ -89,6 +89,57 @@ function DeleteDump({ capture, unreviewed }: { capture: CaptureRow; unreviewed: 
   )
 }
 
+/**
+ * A recording kept without words (the browser couldn't listen along): play it, type
+ * what was said, and it is sorted like any other dump.
+ */
+function AddWords({ capture }: { capture: CaptureRow }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (!open) {
+    return (
+      <button type="button" className="ghost small" onClick={() => setOpen(true)}>
+        <Keyboard size={14} />
+        Type what you said
+      </button>
+    )
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    const saved = await addTranscript(capture.id, text)
+    // Once saved the dump has words, so this form goes away with it.
+    if (!saved) setBusy(false)
+  }
+
+  return (
+    <form className="dump-words" onSubmit={(e) => void save(e)}>
+      <label className="field">
+        <span>What you said</span>
+        <textarea
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Play the recording and type it here"
+          disabled={busy}
+          autoFocus
+        />
+      </label>
+      <div className="dump-delete-actions">
+        <button type="button" className="ghost small" onClick={() => setOpen(false)} disabled={busy}>
+          Cancel
+        </button>
+        <button type="submit" className="primary" disabled={busy || !text.trim()}>
+          {busy ? 'Saving…' : 'Save and sort'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function DumpRaw({ capture }: { capture: CaptureRow }) {
   const href = capture.url && /^https?:\/\//.test(capture.url) ? capture.url : null
   const note = capture.raw_text ?? capture.transcript ?? ''
@@ -118,6 +169,7 @@ function DumpCard({
   const spoken = capture.source === 'voice'
   const isLink = capture.source === 'link' || capture.source === 'share'
   const hasRaw = Boolean(capture.raw_text || capture.transcript || capture.url)
+  const audioOnly = isAudioOnly(capture)
   return (
     <article className="dump-card">
       <header>
@@ -139,10 +191,12 @@ function DumpCard({
       ) : spoken ? (
         <p className="muted small">No words, just the recording.</p>
       ) : null}
-      <CaptureError capture={capture} />
+      {/* An audio-only dump's old error ("can't be sorted yet") is answered by typing the words. */}
+      {audioOnly ? null : <CaptureError capture={capture} />}
       <div className="dump-card-foot">
         <RetryButton capture={capture} />
         {capture.audio_path ? <RecordingPlayer path={capture.audio_path} /> : null}
+        {audioOnly ? <AddWords capture={capture} /> : null}
         <DeleteDump capture={capture} unreviewed={unreviewed} />
       </div>
     </article>
