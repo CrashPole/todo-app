@@ -418,6 +418,51 @@ describe('profiles', () => {
   })
 })
 
+describe('shelf picks', () => {
+  const pick = (week: string, title = 'Dune', extra: Record<string, unknown> = {}) => ({
+    week, format: 'book', title, creator: 'Frank Herbert', reason: 'You finished Children of Dune.',
+    source: 'openlibrary', url: 'https://openlibrary.org/works/OL893415W', cover_url: null, ...extra,
+  })
+  const add = (user: string | null, row: Record<string, unknown>) => {
+    const cols = Object.keys(row)
+    return as<{ id: string; user_id: string }>(user,
+      `insert into shelf_picks (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})
+       returning id, user_id`, Object.values(row))
+  }
+
+  it('saves one suggestion per user per week, starting on a Monday', async () => {
+    const [row] = await add(A, pick('2026-12-07'))
+    expect(row.user_id).toBe(A)
+    await expect(add(A, pick('2026-12-07', 'Another'))).rejects.toThrow(/duplicate key/)
+    await add(B, pick('2026-12-07'))
+    await expect(add(A, pick('2026-12-08'))).rejects.toThrow(/check constraint/)
+  })
+
+  it('refuses unknown formats and sources, blank titles and reasons, and links that are not https', async () => {
+    await expect(add(A, pick('2026-11-30', 'X', { format: 'film' }))).rejects.toThrow(/check constraint/)
+    await expect(add(A, pick('2026-11-30', 'X', { source: 'amazon' }))).rejects.toThrow(/check constraint/)
+    await expect(add(A, pick('2026-11-30', '  '))).rejects.toThrow(/check constraint/)
+    await expect(add(A, pick('2026-11-30', 'X', { reason: '' }))).rejects.toThrow(/check constraint/)
+    await expect(add(A, pick('2026-11-30', 'X', { url: 'http://example.com' }))).rejects.toThrow(/check constraint/)
+    await expect(add(A, pick('2026-11-30', 'X', { cover_url: 'javascript:alert(1)' }))).rejects.toThrow(/check constraint/)
+    await add(A, pick('2026-11-30', 'The Daily', { format: 'podcast', source: 'itunes', url: 'https://podcasts.apple.com/x' }))
+  })
+
+  it("keeps one user's picks from another and from anon, and allows no edits", async () => {
+    expect(await as(B, 'select * from shelf_picks')).toHaveLength(1)
+    await expect(as(null, 'select * from shelf_picks')).rejects.toThrow(/permission denied/)
+    expect(await as(B, 'delete from shelf_picks where user_id = $1 returning id', [A])).toHaveLength(0)
+    await expect(add(B, { ...pick('2026-11-23'), user_id: A })).rejects.toThrow(/row-level security/)
+    await expect(as(A, `update shelf_picks set title = 'Changed'`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('lets the owner replace a suggestion by removing it first', async () => {
+    expect(await as(A, `delete from shelf_picks where week = '2026-12-07' returning id`)).toHaveLength(1)
+    await add(A, pick('2026-12-07', 'Children of Time'))
+    expect(await as(A, 'select * from shelf_picks')).toHaveLength(2)
+  })
+})
+
 describe('paper picks', () => {
   const pick = (user: string | null, date: string, sourceId: string, extra: Record<string, unknown> = {}) => {
     const row = {
