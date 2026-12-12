@@ -25,6 +25,7 @@ export type PapersAnswer =
   | { status: 'ok'; pick: PaperPick }
   | { status: 'no-interests' }
   | { status: 'none-found' }
+  | { status: 'unreachable' }
 
 export const SNIPPET_CHARS = 320
 export const SOURCE_LABEL: Record<PaperPick['source'], string> = { openalex: 'OpenAlex', arxiv: 'arXiv' }
@@ -46,7 +47,7 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ?
 /** The function's answer, checked; null when it isn't one the page understands. */
 export function readAnswer(data: unknown): PapersAnswer | null {
   const d = data as { status?: unknown; pick?: Record<string, unknown> } | null
-  if (d?.status === 'no-interests' || d?.status === 'none-found') return { status: d.status }
+  if (d?.status === 'no-interests' || d?.status === 'none-found' || d?.status === 'unreachable') return { status: d.status }
   if (d?.status !== 'ok' || !d.pick || typeof d.pick !== 'object') return null
   const p = d.pick
   const title = text(p.title)

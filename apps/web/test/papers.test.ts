@@ -31,6 +31,8 @@ describe('papers', () => {
   it('reads the function answer and keeps only what it understands', () => {
     expect(readAnswer({ status: 'no-interests' })).toEqual({ status: 'no-interests' })
     expect(readAnswer({ status: 'none-found' })).toEqual({ status: 'none-found' })
+    expect(readAnswer({ status: 'unreachable' })).toEqual({ status: 'unreachable' })
+    expect(readAnswer({ status: 'sideways' })).toBeNull()
     const answer = readAnswer({ status: 'ok', pick: pick({ authors: ['A', 7, ' '], feedback: 'love', extra: 'x' }) })
     expect(answer?.status).toBe('ok')
     if (answer?.status !== 'ok') return

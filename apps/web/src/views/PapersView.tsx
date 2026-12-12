@@ -22,6 +22,7 @@ type Status =
   | { kind: 'loading' }
   | { kind: 'no-interests' }
   | { kind: 'none-found' }
+  | { kind: 'unreachable' }
   | { kind: 'failed'; offline: boolean }
   | { kind: 'ok'; pick: PaperPick }
 
@@ -178,12 +179,18 @@ export function PapersView() {
         </p>
       ) : status.kind === 'none-found' ? (
         <p className="empty">
-          No new papers on your interests in the last month. Try broader words in{' '}
+          No new papers on your interests in the last six months. Try broader words in{' '}
           <a href="#settings">Settings</a>.
         </p>
-      ) : status.kind === 'failed' ? (
+      ) : status.kind === 'failed' || status.kind === 'unreachable' ? (
         <div className="empty">
-          <p>{status.offline ? "You're offline. Today's paper will show when you're back." : "Couldn't find today's paper right now."}</p>
+          <p>
+            {status.kind === 'unreachable'
+              ? "Couldn't reach OpenAlex or arXiv just now, so today's paper isn't picked yet."
+              : status.offline
+                ? "You're offline. Today's paper will show when you're back."
+                : "Couldn't find today's paper right now."}
+          </p>
           <p>
             <button type="button" className="ghost small" onClick={() => void load()}>
               <RefreshCw size={14} />
