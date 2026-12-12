@@ -1,8 +1,17 @@
-# Builds the Windows and Mac installers (apps/desktop). Only runs when started by hand.
+# Builds the Windows and Mac installers (apps/desktop): by hand, or when a push to
+# kuteos-2 or desktop-ci changes the app.
 name: Desktop installers
 
 on:
   workflow_dispatch:
+  push:
+    branches: [kuteos-2, desktop-ci]
+    paths:
+      - apps/desktop/**
+      - apps/web/**
+      - packages/**
+      - package-lock.json
+      - .github/workflows/desktop.yml
 
 permissions:
   contents: read
@@ -51,4 +60,11 @@ jobs:
           name: kuteos-${{ matrix.name }}
           path: ${{ matrix.installer }}
           if-no-files-found: error
+          retention-days: 14
+      - name: Keep Cargo.lock
+        if: always() && matrix.name == 'windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cargo-lock
+          path: apps/desktop/src-tauri/Cargo.lock
           retention-days: 14
