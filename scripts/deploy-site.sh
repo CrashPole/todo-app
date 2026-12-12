@@ -8,7 +8,9 @@ set -euo pipefail
 # Git Bash on Windows would turn "/" and "/classic/" into Windows paths.
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" MSYS2_ENV_CONV_EXCL="KUTEOS_WEB_BASE;KUTEOS_CLASSIC_BASE"
 cd "$(dirname "$0")/.."
-out="$(mktemp -d)"
+# Inside the repo (git-ignored): a /tmp path would reach gh-pages unconverted on Windows.
+out=".site-out"
+rm -rf "$out" && mkdir -p "$out"
 KUTEOS_WEB_BASE=/ npm run build -w @kuteos/web
 KUTEOS_CLASSIC_BASE=/classic/ npm run build -w kuteos-classic
 cp -R apps/web/dist/. "$out/"
