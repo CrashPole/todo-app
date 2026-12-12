@@ -19,7 +19,7 @@ Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY
 | `apps/desktop/` | The Mac and Windows app: a Tauri wrapper around `apps/web`. Its [README](apps/desktop/README.md) explains how to build the installers. |
 | `packages/core/` | The shared contract: item kinds (`src/kinds/`), default categories, row types, and the AI sorter's output schema. |
 | `supabase/migrations/` | Database tables, Row Level Security, the private `voice` bucket, the daily sorting limit and the "related items" search. |
-| `supabase/functions/` | Edge Functions. `process-capture/` is the AI sorter (see its [README](supabase/functions/process-capture/README.md)); `embed/` prepares items for "related" search with Supabase's free built-in model. Shared code in `_shared/`: `sorter-contract.json` (generated from `packages/core`), `link-reader/` (reads web pages for saved links) and `embedding/`. |
+| `supabase/functions/` | Edge Functions. `process-capture/` is the AI sorter (see its [README](supabase/functions/process-capture/README.md)); `embed/` prepares items for "related" search with Supabase's free built-in model; `weather/` gives the Today weather tile; `papers/` picks the day's research paper from OpenAlex and arXiv; `shelf-suggest/` finds the Shelf's suggestion of the week, checked in Open Library or Apple Podcasts. Shared code in `_shared/`: `sorter-contract.json` (generated from `packages/core`), `link-reader/` (reads web pages for saved links) and `embedding/`. |
 | `supabase/tests/` | Applies the migrations to an in-memory Postgres and checks that users only see their own data. |
 | `supabase/policies/` | SQL for the classic app's shared grocery and guest lists. |
 | `classic/` | The classic Kuteos app (plain JS), unchanged. |

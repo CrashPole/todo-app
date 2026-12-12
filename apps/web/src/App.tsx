@@ -28,9 +28,11 @@ import { MeditateView } from './views/MeditateView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { NumbersView } from './views/NumbersView.tsx'
 import { PracticeView } from './views/PracticeView.tsx'
+import { PapersView } from './views/PapersView.tsx'
 import { QuotesView } from './views/QuotesView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
+import { ShelfView } from './views/ShelfView.tsx'
 import { TodayView } from './views/TodayView.tsx'
 import { WeatherView } from './components/Weather.tsx'
 
@@ -105,6 +107,8 @@ const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
 const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
   reading: 'Reading list',
   quotes: 'Quotes',
+  papers: 'Papers',
+  shelf: 'Shelf',
 }
 
 const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
@@ -208,7 +212,7 @@ function Shell({ email }: { email: string }) {
           </>
         ) : route.tab === 'read' ? (
           <>
-            {/* News, Papers and Shelf join Reading and Quotes here as sub-tabs later. */}
+            {/* News joins these as a sub-tab later. */}
             <nav className="subtabs" aria-label="Read">
               {READ_PAGES.map((page) => (
                 <a
@@ -221,8 +225,12 @@ function Shell({ email }: { email: string }) {
                 </a>
               ))}
             </nav>
-            {route.page === 'quotes' ? (
+            {route.page === 'papers' ? (
+              <PapersView />
+            ) : route.page === 'quotes' ? (
               <QuotesView />
+            ) : route.page === 'shelf' ? (
+              <ShelfView />
             ) : (
               <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
             )}

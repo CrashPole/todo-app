@@ -1,7 +1,7 @@
 // The five tabs and the pages inside them, and how a `#` link maps onto them.
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
-// #quotes opens the Quotes page in Read. #weather opens the weather detail from Today.
+// #quotes, #papers and #shelf open those pages in Read. #weather opens the weather detail from Today.
 
 export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
 
@@ -9,8 +9,8 @@ export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
 export const DO_PAGES = ['now', 'categories', 'jobs', 'dumps'] as const
 export type DoPage = (typeof DO_PAGES)[number] | 'ideas'
 
-/** The pages inside the Read tab, in the order of its sub-tabs. News, Papers and Shelf come later. */
-export const READ_PAGES = ['reading', 'quotes'] as const
+/** The pages inside the Read tab, in the order of its sub-tabs. News comes later. */
+export const READ_PAGES = ['reading', 'quotes', 'papers', 'shelf'] as const
 export type ReadPage = (typeof READ_PAGES)[number]
 
 /** The pages inside the Practice tab. */
@@ -76,10 +76,12 @@ export function parseRoute(hash: string): Route {
     case 'dumps':
       return doRoute(first, rest[0])
     case 'read':
-      if (rest[0] === 'quotes') return { tab: 'read', page: 'quotes', sub: null }
+      if (rest[0] === 'quotes' || rest[0] === 'papers' || rest[0] === 'shelf') return { tab: 'read', page: rest[0], sub: null }
       return { tab: 'read', page: 'reading', sub: rest[0] === 'reading' ? decode(rest[1]) : null }
     case 'quotes':
-      return { tab: 'read', page: 'quotes', sub: null }
+    case 'papers':
+    case 'shelf':
+      return { tab: 'read', page: first, sub: null }
     case 'reading':
       return { tab: 'read', page: 'reading', sub: decode(rest[0]) }
     default:

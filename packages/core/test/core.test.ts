@@ -50,6 +50,22 @@ describe('kind registry', () => {
     expect(() => quote!.data.parse({ author: null, source: null, url: null })).not.toThrow()
   })
 
+  it('has a book kind for the Shelf: books, podcasts and audiobooks, want, reading, done', () => {
+    const book = getKind('book')
+    expect(book?.scope).toBe('reading')
+    expect(book?.plural).toBe('Shelf')
+    expect(book?.statuses).toEqual(['want', 'reading', 'done'])
+    expect(isDoneStatus('book', 'done')).toBe(true)
+    expect(isDoneStatus('book', 'reading')).toBe(false)
+    expect(Object.keys(book!.data.shape)).toEqual(['format', 'author', 'url'])
+    expect(sorterDataFields(book!)).toEqual(['format', 'author', 'url'])
+    expect(book!.data.parse({ format: 'podcast', author: 'Tim Ferriss', url: null }).format).toBe('podcast')
+    expect(() => book!.data.parse({ format: 'film', author: null, url: null })).toThrow()
+    expect(() => book!.data.parse({ format: null, author: null, url: null })).not.toThrow()
+    expect(book!.aiHint).toMatch(/podcast episode/)
+    expect(getKind('article')!.aiHint).toMatch(/podcast show is a book/)
+  })
+
   it('looks kinds up and knows finished statuses', () => {
     expect(getKind('job')?.label).toBe('Job')
     expect(getKind('nope')).toBeUndefined()
