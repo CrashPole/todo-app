@@ -1,9 +1,10 @@
-// Settings: time zone, morning and evening times, research interests and news feeds.
+// Settings: time zone, morning and evening times, reminders, research interests and news feeds.
 // Each field saves on its own (the select and the feed list at once, text when you
 // leave the field), so there is no Save button to forget.
 import { Plus, X } from 'lucide-react'
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { FeedSuggestions } from '../components/News.tsx'
+import { Reminders } from '../components/Reminders.tsx'
 import { suggestionName } from '../lib/news.ts'
 import {
   addFeed,
@@ -99,6 +100,8 @@ function SettingsForm() {
           <input type="time" required {...evening} />
         </label>
       </div>
+
+      <Reminders morningTime={profile.morning_time} eveningTime={profile.evening_time} />
 
       <div className="settings-group">
         <label className="field">

@@ -46,6 +46,8 @@ export default defineConfig({
         // At the site root, /classic/ is the classic app: never answer it with this one.
         navigateFallbackDenylist: [/^\/classic(\/|$)/],
         cleanupOutdatedCaches: true,
+        // Reminders: the push and notificationclick handlers (public/push-sw.js).
+        importScripts: ['push-sw.js'],
       },
     }),
   ],
