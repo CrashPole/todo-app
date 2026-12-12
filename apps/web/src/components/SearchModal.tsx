@@ -2,10 +2,10 @@
 // items, categories, pages and dumps. Journal and gratitude stay private on their own pages.
 import { ArrowRight, Check, Compass, ExternalLink, FileText, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { searchShortcut } from '../lib/keys.ts'
 import { whenLabel } from '../lib/logic.ts'
 import { searchAll, type CaptureHit, type CategoryHit, type ItemHit, type QuickPage } from '../lib/search.ts'
 import { setDone, useAppState } from '../lib/store.ts'
-import { searchShortcut } from '../lib/keys.ts'
 
 type Entry =
   | { id: string; group: 'items'; hit: ItemHit }

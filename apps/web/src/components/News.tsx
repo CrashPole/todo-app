@@ -169,41 +169,63 @@ function HeadlineRow({ headline, saved, now, zone, withSummary }: {
   zone: string
   withSummary?: boolean
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const age = ageText(headline.published, now, zone)
+  const showThumb = Boolean(headline.image && failedSrc !== headline.image)
   return (
-    <li className="news-item">
-      <a className="news-title" href={headline.url} target="_blank" rel="noreferrer noopener">
-        {headline.title}
-      </a>
-      <div className="news-meta muted small">
-        <span>{headline.source}</span>
-        {age && <span>{age}</span>}
-        <SaveButton headline={headline} saved={saved} />
+    <li className={showThumb ? 'news-item has-thumb' : 'news-item'}>
+      <div className="news-item-body">
+        <a className="news-title" href={headline.url} target="_blank" rel="noreferrer noopener">
+          {headline.title}
+        </a>
+        <div className="news-meta muted small">
+          <span>{headline.source}</span>
+          {age && <span>{age}</span>}
+          <SaveButton headline={headline} saved={saved} />
+        </div>
+        {withSummary && headline.summary && <p className="news-summary">{headline.summary}</p>}
       </div>
-      {withSummary && headline.summary && <p className="news-summary">{headline.summary}</p>}
+      {showThumb && (
+        <a className="news-thumb-link" href={headline.url} target="_blank" rel="noreferrer noopener" tabIndex={-1} aria-hidden="true">
+          <img
+            className="news-thumb"
+            src={headline.image!}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setFailedSrc(headline.image)}
+          />
+        </a>
+      )}
     </li>
   )
 }
 
-/** The newest few headlines on Today. Nothing at all until feeds are chosen. */
+/** The newest few headlines on Today, with thumbnails when available. */
 export function NewsTile() {
-  const { items, profile } = useAppState()
+  const { items, profile, ready } = useAppState()
   const { feeds, followed, status } = useNews()
   const now = new Date()
   const zone = profile?.time_zone ?? deviceTimeZone()
   const list = useMemo(() => headlines(feeds, followed, TODAY_HEADLINES), [feeds, followed])
   const saved = useMemo(() => savedLinks(items), [items])
-  if (followed.length === 0) return null
   const note = quietNote(status, list.length > 0)
   return (
-    <section className="news-tile" aria-labelledby="today-news-heading">
+    <section className="today-panel news-tile" aria-labelledby="today-news-heading">
       <div className="section-head">
         <h2 id="today-news-heading">News</h2>
         <a className="muted small" href="#news">
           All news
         </a>
       </div>
-      {list.length > 0 ? (
+      {followed.length === 0 ? (
+        ready && (
+          <p className="empty">
+            No news feeds yet. <a href="#news">Choose publishers</a> to see headlines here.
+          </p>
+        )
+      ) : list.length > 0 ? (
         <ul className="news-list">
           {list.map((h) => (
             <HeadlineRow key={h.url} headline={h} saved={saved.has(h.url)} now={now} zone={zone} />
@@ -212,7 +234,7 @@ export function NewsTile() {
       ) : (
         status === 'loading' && <p className="muted small">Fetching headlines…</p>
       )}
-      {note && <p className="muted small">{note}</p>}
+      {followed.length > 0 && note && <p className="muted small">{note}</p>}
     </section>
   )
 }

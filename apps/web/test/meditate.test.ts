@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   activeMs,
   bellSchedule,
+  buildIntervalTimes,
   dueBell,
   formatClock,
   makeConfig,
   monthEnd,
   monthGrid,
+  nextBell,
   parseSession,
   pauseSession,
   resumeSession,
@@ -98,6 +100,23 @@ describe('bells', () => {
     const c = makeConfig(10, 10, 1)
     expect(dueBell(c, 0, 10_000 + 5.5 * M)).toBe('interval')
     expect(dueBell(c, 0, 60 * M)).toBe('end')
+  })
+
+  it('supports halfway and random mindfulness intervals and reports nextBell', () => {
+    const half = buildIntervalTimes(10 * M, 'halfway')
+    expect(half).toEqual([5 * M])
+    const halfCfg = makeConfig(10, 10, 0, half)
+    expect(bellSchedule(halfCfg)).toEqual([
+      { kind: 'start', at: 10_000 },
+      { kind: 'interval', at: 10_000 + 5 * M },
+      { kind: 'end', at: 10_000 + 10 * M },
+    ])
+    expect(nextBell(halfCfg, 10_000 + 2 * M)).toEqual({ kind: 'interval', inMs: 3 * M })
+
+    const rand = buildIntervalTimes(20 * M, 'random', () => 0.5)
+    expect(rand).toHaveLength(3)
+    expect(rand!.every((t) => t >= M && t <= 19 * M)).toBe(true)
+    expect(rand![0]! < rand![1]! && rand![1]! < rand![2]!).toBe(true)
   })
 })
 

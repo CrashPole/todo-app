@@ -11,6 +11,8 @@ export interface Headline {
   published: string | null
   /** A short plain-text summary, or null. */
   summary: string | null
+  /** An http(s) thumbnail URL from the feed (or article metadata), or null. */
+  image: string | null
 }
 
 export interface ParsedFeed {
@@ -256,6 +258,122 @@ function finish(feed: { title: string | null; site: string | null; items: (Headl
   return { title: feed.title, site: feed.site, items }
 }
 
+const IMAGE_EXT = /\.(?:jpe?g|png|webp|gif|avif)(?:[?#]|$)/i
+const TRACKER_IMG = /(?:feedburner\.com\/~|doubleclick\.net|pixel\.|1x1|spacer\.gif|blank\.gif|clear\.gif|\/tracker)/i
+
+function isImageType(type: string | undefined, url: string): boolean {
+  if (type) return /^image\//i.test(type) && !/^image\/svg/i.test(type)
+  return IMAGE_EXT.test(url)
+}
+
+function pickBestMedia(nodes: XmlNode[], base: string): string | null {
+  let bestUrl: string | null = null
+  let bestWidth = -1
+  for (const n of nodes) {
+    const rawUrl = n.attrs.url || n.attrs.href
+    if (!rawUrl) continue
+    if (n.name === 'media:content') {
+      const medium = (n.attrs.medium ?? '').toLowerCase()
+      if (medium && medium !== 'image') continue
+      if (!medium && !isImageType(n.attrs.type, rawUrl)) continue
+    }
+    const url = safeLink(rawUrl, base)
+    if (!url || TRACKER_IMG.test(url)) continue
+    const w = Number.parseInt(n.attrs.width ?? '', 10)
+    const width = Number.isFinite(w) ? w : 0
+    if (bestUrl === null || width > bestWidth) {
+      bestUrl = url
+      bestWidth = width
+    }
+  }
+  return bestUrl
+}
+
+function firstHtmlImage(rawHtmlFields: readonly string[], base: string): string | null {
+  for (const raw of rawHtmlFields) {
+    if (!raw) continue
+    const decoded = raw.includes('&lt;') ? decodeEntities(raw) : raw
+    for (const m of decoded.matchAll(/<img\b([^>]*)>/gi)) {
+      const attrs = readAttrs(m[1])
+      const w = Number.parseInt(attrs.width ?? '', 10)
+      const h = Number.parseInt(attrs.height ?? '', 10)
+      if ((Number.isFinite(w) && w <= 2) || (Number.isFinite(h) && h <= 2)) continue
+      const candidate = attrs.src || attrs['data-src'] || ''
+      if (!candidate || /\.svg(?:[?#]|$)/i.test(candidate) || TRACKER_IMG.test(candidate)) continue
+      const url = safeLink(candidate, base)
+      if (url) return url
+    }
+  }
+  return null
+}
+
+/** Extracts a safe thumbnail URL from RSS/Atom media elements, enclosures, or embedded <img>. */
+export function extractImage(node: XmlNode, base: string, rawHtmlFields: readonly string[]): string | null {
+  const groups = kids(node, 'media:group')
+  const media = [...kids(node, 'media:content'), ...groups.flatMap((g) => kids(g, 'media:content'))]
+  const thumbs = [
+    ...kids(node, 'media:thumbnail'),
+    ...groups.flatMap((g) => kids(g, 'media:thumbnail')),
+    ...media.flatMap((m) => kids(m, 'media:thumbnail')),
+  ]
+  const fromThumb = pickBestMedia(thumbs, base)
+  if (fromThumb) return fromThumb
+
+  const fromMedia = pickBestMedia(media, base)
+  if (fromMedia) return fromMedia
+
+  for (const enc of kids(node, 'enclosure')) {
+    const rawUrl = enc.attrs.url
+    if (rawUrl && isImageType(enc.attrs.type, rawUrl)) {
+      const url = safeLink(rawUrl, base)
+      if (url && !TRACKER_IMG.test(url)) return url
+    }
+  }
+
+  for (const link of localKids(node, 'link')) {
+    const rel = (link.attrs.rel ?? '').toLowerCase()
+    const rawUrl = link.attrs.href
+    if (rel === 'enclosure' && rawUrl && isImageType(link.attrs.type, rawUrl)) {
+      const url = safeLink(rawUrl, base)
+      if (url && !TRACKER_IMG.test(url)) return url
+    }
+  }
+
+  const itunes = kid(node, 'itunes:image')
+  if (itunes?.attrs.href) {
+    const url = safeLink(itunes.attrs.href, base)
+    if (url) return url
+  }
+
+  const imageNode = kid(node, 'image')
+  if (imageNode) {
+    const url = safeLink(imageNode.attrs.url || textOf(kid(imageNode, 'url')) || textOf(imageNode), base)
+    if (url) return url
+  }
+
+  return firstHtmlImage(rawHtmlFields, base)
+}
+
+/** Extracts og:image or twitter:image from an article's HTML <head>, or null. */
+export function extractMetaImage(html: string, pageUrl: string): string | null {
+  const head = html.slice(0, 48_000)
+  for (const m of head.matchAll(/<meta\b([^>]*)>/gi)) {
+    const attrs = readAttrs(m[1])
+    const key = (attrs.property || attrs.name || '').toLowerCase()
+    if (
+      key === 'og:image' ||
+      key === 'og:image:url' ||
+      key === 'og:image:secure_url' ||
+      key === 'twitter:image' ||
+      key === 'twitter:image:src'
+    ) {
+      const url = safeLink(attrs.content, pageUrl)
+      if (url && !TRACKER_IMG.test(url)) return url
+    }
+  }
+  return null
+}
+
 function rssItem(item: XmlNode, base: string): Headline | null {
   const title = plainText(textOf(kid(item, 'title')), MAX_TITLE)
   const guid = kid(item, 'guid')
@@ -264,8 +382,11 @@ function rssItem(item: XmlNode, base: string): Headline | null {
   const url = safeLink(textOf(kid(item, 'link')), base) ?? permalink ?? safeLink(atom?.attrs.href, base)
   if (!title || !url) return null
   const date = textOf(kid(item, 'pubdate', 'dc:date', 'atom:updated', 'atom:published'))
-  const summary = plainText(textOf(kid(item, 'description', 'content:encoded')), MAX_SUMMARY)
-  return { title, url, published: readDate(date), summary: optional(summary) }
+  const descRaw = textOf(kid(item, 'description'))
+  const encodedRaw = textOf(kid(item, 'content:encoded'))
+  const summary = plainText(descRaw || encodedRaw, MAX_SUMMARY)
+  const image = extractImage(item, url, [descRaw, encodedRaw])
+  return { title, url, published: readDate(date), summary: optional(summary), image }
 }
 
 /** An Atom element's page link: rel="alternate" (or no rel), HTML first. */
@@ -280,8 +401,11 @@ function atomEntry(entry: XmlNode, base: string): Headline | null {
   const url = atomLink(entry, base)
   if (!title || !url) return null
   const date = textOf(localKid(entry, 'published', 'updated', 'issued', 'modified'))
-  const summary = plainText(textOf(localKid(entry, 'summary', 'content')), MAX_SUMMARY)
-  return { title, url, published: readDate(date), summary: optional(summary) }
+  const summaryRaw = textOf(localKid(entry, 'summary'))
+  const contentRaw = textOf(localKid(entry, 'content'))
+  const summary = plainText(summaryRaw || contentRaw, MAX_SUMMARY)
+  const image = extractImage(entry, url, [contentRaw, summaryRaw])
+  return { title, url, published: readDate(date), summary: optional(summary), image }
 }
 
 /**

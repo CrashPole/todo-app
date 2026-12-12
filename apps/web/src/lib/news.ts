@@ -8,6 +8,7 @@ export interface Headline {
   url: string
   published: string | null
   summary: string | null
+  image: string | null
 }
 
 export interface NewsFeed {
@@ -37,7 +38,7 @@ export const SUGGESTED_FEEDS: readonly { name: string; url: string }[] = [
 
 /** How often the app asks again; the server reads each feed at most every few hours. */
 export const NEWS_REFRESH_MS = 30 * 60_000
-export const NEWS_KEY = 'kuteos.news.last'
+export const NEWS_KEY = 'kuteos.news.v2'
 export const TODAY_HEADLINES = 5
 
 /** An http(s) address, or null for anything else (javascript:, data:, broken). */
@@ -61,7 +62,7 @@ function readHeadline(value: unknown): Headline | null {
   const url = webLink(v.url)
   if (!title || !url) return null
   const published = typeof v.published === 'string' && Number.isFinite(Date.parse(v.published)) ? v.published : null
-  return { title, url, published, summary: text(v.summary, 300) }
+  return { title, url, published, summary: text(v.summary, 300), image: webLink(v.image) }
 }
 
 /** Feed rows as sent by the function or read from news_feed_cache; anything malformed is dropped. */

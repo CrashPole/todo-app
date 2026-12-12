@@ -38,7 +38,6 @@ import {
   type VoiceSession,
 } from '../lib/voice.ts'
 
-
 /** An object URL for a blob, revoked when the blob changes or the component goes. */
 function useObjectUrl(blob: Blob | null | undefined): string | null {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
@@ -63,7 +62,15 @@ function PhotoThumb({ photo, n, onRemove }: { photo: Photo; n: number; onRemove:
   )
 }
 
-export function DumpBox({ autoFocus, compact = false }: { autoFocus?: boolean; compact?: boolean }) {
+export function DumpBox({
+  autoFocus,
+  compact = false,
+  onSubmitted,
+}: {
+  autoFocus?: boolean
+  compact?: boolean
+  onSubmitted?: (result: { queued: boolean }) => void
+}) {
   const userId = useAppState().userId
   const [open, setOpen] = useState(!compact)
   const [text, setText] = useState('')
@@ -179,7 +186,10 @@ export function DumpBox({ autoFocus, compact = false }: { autoFocus?: boolean; c
       if (!photoMenuRef.current?.contains(e.target as Node)) setPhotoMenuOpen(false)
     }
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setPhotoMenuOpen(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setPhotoMenuOpen(false)
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -298,6 +308,7 @@ export function DumpBox({ autoFocus, compact = false }: { autoFocus?: boolean; c
       setPhotos([])
       setPhotoNote(null)
       dispatch({ type: 'dismiss' })
+      onSubmitted?.({ queued })
     } catch (err) {
       console.warn('Kuteos: could not save dump', err)
       setError("Couldn't save this dump. It's still here; try again when you're back online.")

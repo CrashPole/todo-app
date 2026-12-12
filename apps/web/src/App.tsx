@@ -1,6 +1,7 @@
-import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Search, Settings, Sprout, Sun } from 'lucide-react'
+import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Plus, Search, Settings, Sprout, Sun } from 'lucide-react'
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
+import { DumpModal } from './components/DumpModal.tsx'
 import { SearchModal } from './components/SearchModal.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
@@ -173,6 +174,7 @@ const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
 function Shell({ email }: { email: string }) {
   const { items, categories, setupError, sync } = useAppState()
   const [searchOpen, setSearchOpen] = useState(false)
+  const [dumpOpen, setDumpOpen] = useState(false)
   const route = parseRoute(useHash())
   const key = routeKey(route)
   useEffect(() => {
@@ -183,7 +185,8 @@ function Shell({ email }: { email: string }) {
 
   useEffect(() => {
     const onCapture = () => {
-      window.location.hash = '#now'
+      setSearchOpen(false)
+      setDumpOpen(true)
     }
     window.addEventListener(CAPTURE_EVENT, onCapture)
     return () => window.removeEventListener(CAPTURE_EVENT, onCapture)
@@ -193,6 +196,7 @@ function Shell({ email }: { email: string }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setDumpOpen(false)
         setSearchOpen((v) => !v)
         return
       }
@@ -206,6 +210,7 @@ function Shell({ email }: { email: string }) {
             el.isContentEditable)
         if (!typing) {
           e.preventDefault()
+          setDumpOpen(false)
           setSearchOpen(true)
         }
       }
@@ -253,10 +258,25 @@ function Shell({ email }: { email: string }) {
         <div className="top-actions">
           <button
             type="button"
+            className="new-dump-btn"
+            aria-label="New dump"
+            title="New dump"
+            onClick={() => {
+              setSearchOpen(false)
+              setDumpOpen(true)
+            }}
+          >
+            <Plus size={19} strokeWidth={2.3} />
+          </button>
+          <button
+            type="button"
             className="search-btn"
             aria-label={`Search (${searchShortcut()})`}
             title={`Search (${searchShortcut()})`}
-            onClick={() => setSearchOpen(true)}
+            onClick={() => {
+              setDumpOpen(false)
+              setSearchOpen(true)
+            }}
           >
             <Search size={18} strokeWidth={1.8} />
             <kbd className="search-kbd">{searchShortcut()}</kbd>
@@ -374,6 +394,7 @@ function Shell({ email }: { email: string }) {
           </ViewBoundary>
         )}
       </main>
+      <DumpModal open={dumpOpen} onClose={() => setDumpOpen(false)} />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <Toasts />
     </div>

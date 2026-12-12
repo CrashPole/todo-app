@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   barShare,
+  currentTemp,
   geocodeUrl,
   intensity,
   labelSteps,
   loadPlace,
+  nextHourRain,
   nextHours,
   nowShare,
   nowText,
@@ -82,6 +84,54 @@ describe('rainSentence', () => {
   it('works on Open-Meteo quarter hours too', () => {
     const v = [0, 0, 0.8, 0, 0, 0, 0, 0, 0]
     expect(rainSentence(steps(v, START, 15), NOW, Z)).toBe('Light rain from 16:30 for about 15 minutes')
+  })
+})
+
+describe('nextHourRain and currentTemp', () => {
+  it('summarises rain within the next hour for the Today greeting chip', () => {
+    expect(nextHourRain(steps(dry(24)), NOW, Z)).toEqual({
+      willRain: false,
+      rainingNow: false,
+      text: 'Dry next hour',
+    })
+    // Dry for the first hour, rain starts after 75 min: still dry next hour!
+    expect(nextHourRain(steps([...dry(15), 2, 2]), NOW, Z)?.willRain).toBe(false)
+    // Rain starts at +25 min (16:25 from 16:02 = 23 min -> rounds to 25 min).
+    expect(nextHourRain(steps([...dry(5), 0.6, 0.8, ...dry(17)]), NOW, Z)).toEqual({
+      willRain: true,
+      rainingNow: false,
+      text: 'Rain in 25 min',
+    })
+    // Raining right now, clears at 16:20.
+    expect(nextHourRain(steps([1.2, 0.8, 0.4, 0.2, 0, ...dry(19)]), NOW, Z)).toEqual({
+      willRain: true,
+      rainingNow: true,
+      text: 'Rain until 16:20',
+    })
+    // Raining all hour.
+    expect(nextHourRain(steps(Array(12).fill(1.5)), NOW, Z)).toEqual({
+      willRain: true,
+      rainingNow: true,
+      text: 'Rain next hour',
+    })
+  })
+
+  it('reads current temperature from now or nearest hour', () => {
+    expect(
+      currentTemp({ source: 'buienradar', attribution: '', now: { temp: 10.6, windBft: 2, windDir: 'W' }, rain: [], hours: [] }, NOW),
+    ).toBe(11)
+    expect(
+      currentTemp(
+        {
+          source: 'open-meteo',
+          attribution: '',
+          now: null,
+          rain: [],
+          hours: [{ time: new Date(START).toISOString(), temp: 8.2, mm: 0, prob: 0 }],
+        },
+        NOW,
+      ),
+    ).toBe(8)
   })
 })
 

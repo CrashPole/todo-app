@@ -1,14 +1,16 @@
 // The meditation timer as plain data: a session is a start time plus paused time, so the
 // elapsed time is always worked out from the clock (a locked phone loses nothing), and the
-// bells are a schedule checked against it. No DOM, no audio: those live in MeditateView.
+// bells are a schedule checked against it. No DOM, no audio: those live in MeditateView & bells.ts.
 // The calendar helpers (month grid, shading) are here too.
 
 import { addDays, dayNumber, fromDayNumber, isoWeekday, type DateOnly } from '@kuteos/core'
 
 export const MINUTE_MS = 60_000
-export const PRESET_MINUTES = [5, 10, 20] as const
+export const PRESET_MINUTES = [5, 10, 15, 20, 30] as const
 export const MAX_MINUTES = 240
 export const MAX_WARMUP_S = 120
+
+export type IntervalMode = 'none' | 'every' | 'halfway' | 'random'
 
 export interface TimerConfig {
   /** Length of the sit itself, warm-up not included. */
@@ -17,6 +19,8 @@ export interface TimerConfig {
   warmupMs: number
   /** A bell every this often during the sit; 0 for none. */
   intervalMs: number
+  /** Optional explicit interval bell offsets (ms inside the sit), used for halfway or random intervals. */
+  intervalTimes?: number[]
 }
 
 export interface TimerSession {
@@ -47,11 +51,60 @@ export interface TimerView {
 }
 
 /** A config with every value in range; minutes and seconds as the owner types them. */
-export function makeConfig(minutes: number, warmupSeconds = 0, intervalMinutes = 0): TimerConfig {
+export function makeConfig(
+  minutes: number,
+  warmupSeconds = 0,
+  intervalMinutes = 0,
+  intervalTimes?: number[],
+): TimerConfig {
   const m = clampInt(minutes, 1, MAX_MINUTES)
   const w = clampInt(warmupSeconds, 0, MAX_WARMUP_S)
   const i = clampInt(intervalMinutes, 0, MAX_MINUTES)
-  return { durationMs: m * MINUTE_MS, warmupMs: w * 1000, intervalMs: i > 0 && i < m ? i * MINUTE_MS : 0 }
+  const durationMs = m * MINUTE_MS
+  const cleanedTimes = intervalTimes
+    ? [...new Set(intervalTimes.map((t) => Math.round(t)).filter((t) => Number.isFinite(t) && t > 0 && t < durationMs))].sort(
+        (a, b) => a - b,
+      )
+    : undefined
+  const base: TimerConfig = {
+    durationMs,
+    warmupMs: w * 1000,
+    intervalMs: !cleanedTimes && i > 0 && i < m ? i * MINUTE_MS : 0,
+  }
+  if (cleanedTimes && cleanedTimes.length > 0) base.intervalTimes = cleanedTimes
+  return base
+}
+
+/**
+ * Generates well-spaced interval offsets (ms from sit start) for 'halfway' or 'random'
+ * Insight Timer-style intervals. Returns undefined for 'none' or 'every'.
+ */
+export function buildIntervalTimes(
+  durationMs: number,
+  mode: IntervalMode,
+  random: () => number = Math.random,
+): number[] | undefined {
+  if (mode === 'halfway') {
+    return durationMs >= 2 * MINUTE_MS ? [Math.round(durationMs / 2)] : []
+  }
+  if (mode === 'random') {
+    // At least 1 random mindfulness bell for 3+ min sits, up to 3 for longer sits,
+    // never within 60s of the start or end, and evenly partitioned so bells never clump.
+    if (durationMs < 3 * MINUTE_MS) return []
+    const count = durationMs >= 20 * MINUTE_MS ? 3 : durationMs >= 10 * MINUTE_MS ? 2 : 1
+    const margin = MINUTE_MS
+    const usable = durationMs - margin * 2
+    if (usable <= 0) return []
+    const slot = usable / count
+    const out: number[] = []
+    for (let k = 0; k < count; k++) {
+      const start = margin + k * slot + slot * 0.15
+      const span = slot * 0.7
+      out.push(Math.round(start + random() * span))
+    }
+    return out
+  }
+  return undefined
 }
 
 function clampInt(n: number, lo: number, hi: number): number {
@@ -117,9 +170,13 @@ export interface Bell {
 
 /** Every bell of a session, in order: start, the interval bells, end. */
 export function bellSchedule(config: TimerConfig): Bell[] {
-  const { warmupMs, durationMs, intervalMs } = config
+  const { warmupMs, durationMs, intervalMs, intervalTimes } = config
   const out: Bell[] = [{ kind: 'start', at: warmupMs }]
-  if (intervalMs > 0) {
+  if (intervalTimes && intervalTimes.length > 0) {
+    for (const t of intervalTimes) {
+      if (t > 0 && t < durationMs) out.push({ kind: 'interval', at: warmupMs + t })
+    }
+  } else if (intervalMs > 0) {
     for (let t = intervalMs; t < durationMs; t += intervalMs) out.push({ kind: 'interval', at: warmupMs + t })
   }
   out.push({ kind: 'end', at: warmupMs + durationMs })
@@ -136,7 +193,13 @@ export function dueBell(config: TimerConfig, fromMs: number, toMs: number): Bell
   if (toMs <= fromMs) return null
   const passed = bellSchedule(config).filter((b) => b.at > fromMs && b.at <= toMs)
   if (!passed.length) return null
-  return passed.some((b) => b.kind === 'end') ? 'end' : passed[passed.length - 1].kind
+  return passed.some((b) => b.kind === 'end') ? 'end' : passed[passed.length - 1]!.kind
+}
+
+/** The next upcoming bell from `activeNowMs`, or null if none left. */
+export function nextBell(config: TimerConfig, activeNowMs: number): { kind: BellKind; inMs: number } | null {
+  const upcoming = bellSchedule(config).find((b) => b.at > activeNowMs)
+  return upcoming ? { kind: upcoming.kind, inMs: upcoming.at - activeNowMs } : null
 }
 
 // ---------------------------------------------------------------------------
@@ -155,9 +218,17 @@ export function parseSession(raw: string | null): TimerSession | null {
     if (!c || !num(c.durationMs) || c.durationMs <= 0 || !num(c.warmupMs) || !num(c.intervalMs)) return null
     if (!num(v.startedAt) || !num(v.pausedMs) || !(v.pausedAt === null || num(v.pausedAt))) return null
     dayNumber(v.localDate)
+    const config: TimerConfig = {
+      durationMs: c.durationMs,
+      warmupMs: Math.max(0, c.warmupMs),
+      intervalMs: Math.max(0, c.intervalMs),
+    }
+    if (Array.isArray(c.intervalTimes) && c.intervalTimes.every(num) && c.intervalTimes.length > 0) {
+      config.intervalTimes = c.intervalTimes
+    }
     return {
       id: v.id,
-      config: { durationMs: c.durationMs, warmupMs: Math.max(0, c.warmupMs), intervalMs: Math.max(0, c.intervalMs) },
+      config,
       startedAt: v.startedAt,
       pausedMs: Math.max(0, v.pausedMs),
       pausedAt: v.pausedAt,
@@ -185,7 +256,7 @@ export function formatClock(ms: number): string {
 /** "2026-12" moved by `by` months. */
 export function shiftMonth(month: string, by: number): string {
   const [y, m] = month.split('-').map(Number)
-  const i = y * 12 + (m - 1) + by
+  const i = y! * 12 + (m! - 1) + by
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`
 }
 

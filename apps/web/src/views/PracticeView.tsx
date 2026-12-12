@@ -34,7 +34,7 @@ export function PracticeView() {
       <section aria-labelledby="practice-heading">
         <div className="section-head">
           <h1 id="practice-heading" className="page-title">Habits and routines</h1>
-          <span className="muted small">Tick the ones you do by hand</span>
+          <span className="muted small">Tap any circle to tick for today</span>
         </div>
         {list.length === 0 && ready && <p className="empty">No habits yet.</p>}
         {ROUTINE_CHOICES.map((choice) => {

@@ -5,7 +5,7 @@
 
 import { fetchPage, type FetchOptions } from '../_shared/link-reader/fetch-page.ts'
 import { LinkError } from '../_shared/link-reader/types.ts'
-import { discoverFeed, type Headline, looksLikeHtml, MAX_URL, parseFeed, type ParsedFeed } from './feed.ts'
+import { discoverFeed, extractMetaImage, type Headline, looksLikeHtml, MAX_URL, parseFeed, type ParsedFeed } from './feed.ts'
 
 /** A row of `news_feed_cache`. */
 export interface CachedFeed {
@@ -28,6 +28,14 @@ export const MAX_FEEDS = 20
 export const FEED_TIMEOUT_MS = 8_000
 export const FEED_MAX_BYTES = 1_500_000
 const CONCURRENCY = 4
+const OG_FALLBACK_ITEMS = 6
+const OG_TIMEOUT_MS = 2_500
+const OG_MAX_BYTES = 48_000
+
+export interface ReadFeedOptions extends FetchOptions {
+  /** When true, fetches og:image for the top few headlines missing an RSS thumbnail. */
+  enrichThumbnails?: boolean
+}
 
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
 // Feeds come with all sorts of content types; images, video and the like are refused.
@@ -64,11 +72,12 @@ export function feedUrls(value: unknown): string[] {
 }
 
 /** Reads one feed. A publisher's web page is followed to the feed it names, once. */
-export async function readFeed(url: string, options: FetchOptions = {}): Promise<ParsedFeed> {
+export async function readFeed(url: string, options: ReadFeedOptions = {}): Promise<ParsedFeed> {
+  const { enrichThumbnails = false, ...rest } = options
   const fetchOptions: FetchOptions = {
     timeoutMs: FEED_TIMEOUT_MS,
     maxBytes: FEED_MAX_BYTES,
-    ...options,
+    ...rest,
     accept: ACCEPT,
     types: TYPES,
   }
@@ -82,6 +91,9 @@ export async function readFeed(url: string, options: FetchOptions = {}): Promise
       feed = parseFeed(page.html, page.finalUrl)
     }
     if (!feed) throw new FeedError("That address isn't an RSS or Atom feed.")
+    if (enrichThumbnails) {
+      await enrichMissingImages(feed.items, rest)
+    }
     return feed
   } catch (error) {
     if (error instanceof FeedError) throw error
@@ -94,9 +106,27 @@ export async function readFeed(url: string, options: FetchOptions = {}): Promise
   }
 }
 
+async function enrichMissingImages(items: Headline[], options: FetchOptions): Promise<void> {
+  const missing = items.filter((i) => !i.image).slice(0, OG_FALLBACK_ITEMS)
+  if (missing.length === 0) return
+  await pool(missing, 3, async (item) => {
+    try {
+      const page = await fetchPage(item.url, {
+        ...options,
+        timeoutMs: OG_TIMEOUT_MS,
+        maxBytes: OG_MAX_BYTES,
+      })
+      item.image = extractMetaImage(page.html, page.finalUrl)
+    } catch {
+      // Missing thumbnail is fine; never fail the feed.
+    }
+  })
+}
+
 /** True when a cached copy should be read again. */
 export function isStale(row: CachedFeed | undefined, now: Date): boolean {
   if (!row) return true
+  if (row.items.length > 0 && !('image' in row.items[0])) return true
   const age = now.getTime() - Date.parse(row.fetched_at)
   if (!Number.isFinite(age)) return true
   return age >= (row.error ? ERROR_RETRY_MS : STALE_MS)
@@ -109,7 +139,7 @@ export function isStale(row: CachedFeed | undefined, now: Date): boolean {
 export async function freshFeeds(
   urls: string[],
   store: FeedStore,
-  options: FetchOptions = {},
+  options: ReadFeedOptions = {},
   now: Date = new Date(),
 ): Promise<CachedFeed[]> {
   const wanted = feedUrls(urls)

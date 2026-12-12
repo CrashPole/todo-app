@@ -100,7 +100,48 @@ Deno.test('Atom entries use their alternate link, published date and text-only t
     url: 'https://blog.example.org/posts/1',
     published: '2026-12-10T08:00:00.000Z',
     summary: 'First post.',
+    image: null,
   })
+})
+
+Deno.test('extracts thumbnails from media:thumbnail, media:content, enclosure, and HTML img', () => {
+  const xml = `<?xml version="1.0"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Visual News</title>
+    <item>
+      <title>Guardian sizes</title>
+      <link>https://news.example.com/1</link>
+      <media:content width="140" url="https://img.example.com/small.jpg" medium="image"/>
+      <media:content width="460" url="https://img.example.com/large.jpg" medium="image"/>
+    </item>
+    <item>
+      <title>BBC thumb</title>
+      <link>https://news.example.com/2</link>
+      <media:thumbnail url="https://img.example.com/bbc.jpg" width="240"/>
+    </item>
+    <item>
+      <title>NOS enclosure</title>
+      <link>https://news.example.com/3</link>
+      <enclosure url="https://img.example.com/nos.jpg" type="image/jpeg"/>
+    </item>
+    <item>
+      <title>HTML image skipping pixel</title>
+      <link>https://news.example.com/4</link>
+      <description>&lt;img src="https://img.example.com/p.gif" width="1" height="1"/&gt;&lt;img src="/photo.webp"/&gt;</description>
+    </item>
+  </channel>
+</rss>`
+  const feed = parseFeed(xml, FEED)!
+  assert.deepEqual(
+    feed.items.map((i) => i.image),
+    [
+      'https://img.example.com/large.jpg',
+      'https://img.example.com/bbc.jpg',
+      'https://img.example.com/nos.jpg',
+      'https://news.example.com/photo.webp',
+    ],
+  )
 })
 
 Deno.test('RSS 1.0 (RDF) feeds are read too', () => {
@@ -297,7 +338,7 @@ const row = (url: string, fetched: string, error: string | null = null): CachedF
   url,
   title: 'Old',
   site: null,
-  items: [{ title: 'Old headline', url: `${url}#old`, published: null, summary: null }],
+  items: [{ title: 'Old headline', url: `${url}#old`, published: null, summary: null, image: null }],
   fetched_at: fetched,
   error,
 })

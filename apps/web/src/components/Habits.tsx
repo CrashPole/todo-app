@@ -1,18 +1,26 @@
-// A habit as a row: a tick for habits logged by hand, a quiet state for ones that fill
-// in by themselves (timer, entries, Strava), and the streak beside it. On Practice each
-// row also has a picker for its routine (morning, evening, any time).
+// A habit as a row: every habit (built-in or custom) can be ticked by tapping its circle,
+// while built-ins also fill in automatically from the timer, entries, or reading list.
+// On Practice each row also has a picker for its routine (morning, evening, any time).
 import type { DateOnly, HabitLogRow, HabitRow } from '@kuteos/core'
 import { Check } from 'lucide-react'
+import { useState } from 'react'
 import { logHabit, unlogHabit, updateHabit } from '../lib/store.ts'
+import { showToast } from '../lib/toast.ts'
 import { habitStatus, ROUTINE_CHOICES, streakText, streakUnit } from '../lib/today.ts'
 import { ChipSelect } from './Item.tsx'
 
 const AUTO_HINT: Record<string, string> = {
-  meditate: 'From the meditation timer',
-  gratitude: 'From a gratitude entry',
-  journal: 'From a journal entry',
-  run: 'From Strava',
-  read: 'From the reading list',
+  meditate: 'Tap to tick · or from timer',
+  gratitude: 'Tap to tick · or from Gratitude',
+  journal: 'Tap to tick · or from Journal',
+  run: 'Tap to tick · or from Strava',
+  read: 'Tap to tick · or from Read',
+}
+
+const AUTO_SOURCE_PAGE: Record<string, string> = {
+  meditation: 'Meditate',
+  gratitude: 'Gratitude',
+  journal: 'Journal',
 }
 
 export function HabitList({
@@ -47,6 +55,7 @@ function HabitRowView({
   today: DateOnly
   routinePicker: boolean
 }) {
+  const [busy, setBusy] = useState(false)
   const s = habitStatus(habit, logs, today)
   const manual = habit.source === 'manual'
   const state = s.week
@@ -55,26 +64,49 @@ function HabitRowView({
       ? 'Done today'
       : manual
         ? 'Not yet today'
-        : (habit.key && AUTO_HINT[habit.key]) || 'Fills in by itself'
+        : (habit.key && AUTO_HINT[habit.key]) || 'Tap to tick'
+
+  const toggle = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      if (!s.loggedToday) {
+        await logHabit(habit.id)
+        return
+      }
+      const todays = logs.filter((l) => l.habit_id === habit.id && l.local_date === today && l.source !== 'rest')
+      const manualLogs = todays.filter((l) => l.source === 'manual')
+      if (manualLogs.length > 0) {
+        for (const l of manualLogs) await unlogHabit(habit.id, { logId: l.id })
+        return
+      }
+      const autoSource = todays[0]?.source
+      const where = autoSource && AUTO_SOURCE_PAGE[autoSource]
+      if (where) {
+        showToast(`Logged from ${where} — edit or delete it there to undo.`)
+      } else {
+        await unlogHabit(habit.id, { date: today })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const checked = s.loggedToday
 
   return (
-    <li className="item habit-row">
+    <li className={checked ? 'item habit-row done' : 'item habit-row'}>
       <div className="item-line">
-        {manual ? (
-          <button
-            type="button"
-            className={s.loggedToday ? 'check checked' : 'check'}
-            aria-label={s.loggedToday ? `Untick ${habit.name} for today` : `Tick ${habit.name} for today`}
-            aria-pressed={s.loggedToday}
-            onClick={() => void (s.loggedToday ? unlogHabit(habit.id) : logHabit(habit.id))}
-          >
-            {s.loggedToday && <Check size={14} strokeWidth={2.6} />}
-          </button>
-        ) : (
-          <span className={s.done ? 'check checked habit-auto' : 'check habit-auto'} aria-hidden="true">
-            {s.done && <Check size={14} strokeWidth={2.6} />}
-          </span>
-        )}
+        <button
+          type="button"
+          className={checked ? 'check checked' : 'check'}
+          disabled={busy}
+          aria-label={s.loggedToday ? `Untick ${habit.name} for today` : `Tick ${habit.name} for today`}
+          aria-pressed={checked}
+          onClick={() => void toggle()}
+        >
+          {checked && <Check size={14} strokeWidth={2.6} />}
+        </button>
         <div className="item-main">
           <span className="habit-name">{habit.name}</span>
           <span className="muted small habit-state">{state}</span>

@@ -1,16 +1,18 @@
 // Rain and weather: the Today tile, its detail view (#weather), and the place picker.
 // The place stays on this device. Failures and being offline get one quiet line, never an error wall.
-import { LocateFixed, Search } from 'lucide-react'
+import { CloudRain, LocateFixed, Moon, Search, Sun } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.ts'
 import {
   barShare,
   clock,
+  currentTemp,
   geocodeUrl,
   labelSteps,
   LIGHT_BELOW,
   loadPlace,
   MODERATE_BELOW,
+  nextHourRain,
   nextHours,
   nowShare,
   nowText,
@@ -301,6 +303,42 @@ export function PlacePicker({ onPick }: { onPick: (p: Place) => void }) {
         </p>
       )}
     </div>
+  )
+}
+
+// ---------- Compact greeting chip ----------
+
+/** Compact weather + next-hour rain chip for Today's greeting; tap to open the full rain graph. */
+export function WeatherChip({ evening = false, zone }: { evening?: boolean; zone?: string }) {
+  const [place] = usePlace()
+  const { report, status } = useWeather(place)
+  const now = useNow()
+
+  if (!place) {
+    return (
+      <a className="wx-chip wx-chip-empty" href="#weather" aria-label="Set location for weather and rain">
+        <CloudRain size={15} aria-hidden="true" />
+        <span>Weather</span>
+      </a>
+    )
+  }
+
+  const rain = report ? nextHourRain(report.rain, now, zone) : null
+  const temp = currentTemp(report, now)
+  const wet = rain?.willRain ?? false
+  const label = rain?.text ?? (status === 'offline' ? 'Offline' : status === 'failed' ? place.name : 'Checking rain…')
+  const Icon = wet ? CloudRain : evening ? Moon : Sun
+
+  return (
+    <a
+      className={wet ? 'wx-chip wx-chip-rain' : 'wx-chip'}
+      href="#weather"
+      title={`${place.name} — tap for rain graph`}
+    >
+      <Icon size={15} className="wx-chip-icon" aria-hidden="true" />
+      {temp !== null && <span className="wx-chip-temp">{temp}°</span>}
+      <span className="wx-chip-rain-text">{label}</span>
+    </a>
   )
 }
 

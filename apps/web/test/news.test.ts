@@ -21,7 +21,7 @@ const feed = (url: string, items: Partial<NewsFeed['items'][number]>[], extra: P
   site: null,
   fetched_at: '2026-12-12T10:00:00Z',
   error: null,
-  items: items.map((i, n) => ({ title: `T${n}`, url: `${url}#${n}`, published: null, summary: null, ...i })),
+  items: items.map((i, n) => ({ title: `T${n}`, url: `${url}#${n}`, published: null, summary: null, image: null, ...i })),
   ...extra,
 })
 
@@ -47,10 +47,10 @@ describe('readNews', () => {
           fetched_at: '2026-12-12T10:00:00Z',
           error: null,
           items: [
-            { title: 'Good', url: 'https://a.example.com/1', published: '2026-12-12T09:00:00Z', summary: 'S' },
+            { title: 'Good', url: 'https://a.example.com/1', published: '2026-12-12T09:00:00Z', summary: 'S', image: 'https://a.example.com/thumb.jpg' },
             { title: 'Bad link', url: 'javascript:alert(1)' },
             { title: '', url: 'https://a.example.com/2' },
-            { title: 'Bad date', url: 'https://a.example.com/3', published: 'soon' },
+            { title: 'Bad date', url: 'https://a.example.com/3', published: 'soon', image: 'javascript:alert(1)' },
             null,
           ],
         },
@@ -62,6 +62,8 @@ describe('readNews', () => {
     expect(feeds[0].title).toBe('A')
     expect(feeds[0].site).toBeNull()
     expect(feeds[0].items.map((i) => i.title)).toEqual(['Good', 'Bad date'])
+    expect(feeds[0].items[0].image).toBe('https://a.example.com/thumb.jpg')
+    expect(feeds[0].items[1].image).toBeNull()
     expect(feeds[0].items[1].published).toBeNull()
   })
 

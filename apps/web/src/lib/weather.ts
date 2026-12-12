@@ -138,6 +138,46 @@ export function nowText(now: WeatherReport['now']): string | null {
   return `${Math.round(now.temp)}°, wind ${now.windBft} Bft${now.windDir ? ` ${now.windDir}` : ''}`
 }
 
+export interface NextHourRain {
+  willRain: boolean
+  rainingNow: boolean
+  text: string
+}
+
+/**
+ * Compact forecast for the next 60 minutes, for the Weather chip beside Today's greeting:
+ * "Dry next hour", "Rain in 20 min", "Rain now", "Rain until 18:15". Null without data.
+ */
+export function nextHourRain(rain: RainStep[], now: Date, zone?: string): NextHourRain | null {
+  const steps = rainWindow(rain, now, 3_600_000)
+  if (steps.length === 0) return null
+  if (wet(steps[0])) {
+    const dry = steps.findIndex((s) => !wet(s))
+    return {
+      willRain: true,
+      rainingNow: true,
+      text: dry === -1 ? 'Rain next hour' : `Rain until ${clock(steps[dry].time, zone)}`,
+    }
+  }
+  const first = steps.findIndex(wet)
+  if (first === -1) return { willRain: false, rainingNow: false, text: 'Dry next hour' }
+  const diffMin = Math.max(5, Math.round((at(steps[first]) - now.getTime()) / 300_000) * 5)
+  return {
+    willRain: true,
+    rainingNow: false,
+    text: diffMin <= 55 ? `Rain in ${diffMin} min` : `Rain at ${clock(steps[first].time, zone)}`,
+  }
+}
+
+/** Current temperature in °C (from `report.now`, falling back to the nearest hour). */
+export function currentTemp(report: WeatherReport | null, now: Date): number | null {
+  if (!report) return null
+  if (report.now && Number.isFinite(report.now.temp)) return Math.round(report.now.temp)
+  const upcoming = nextHours(report.hours, now)
+  const t = upcoming[0]?.temp
+  return typeof t === 'number' && Number.isFinite(t) ? Math.round(t) : null
+}
+
 /** The next 24 hours, from the hour under way now. */
 export function nextHours(hours: HourStep[], now: Date): HourStep[] {
   const t = now.getTime() - 3_600_000

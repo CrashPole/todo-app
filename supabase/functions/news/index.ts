@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
         if (error) throw error
       },
     }
-    const feeds = await freshFeeds(urls, store)
+    const feeds = await freshFeeds(urls, store, { enrichThumbnails: true })
     // Counts only, never the addresses.
     console.log(JSON.stringify({ fn: 'news', feeds: feeds.length, failing: feeds.filter((f) => f.error).length }))
     return json({ feeds }, 200)
