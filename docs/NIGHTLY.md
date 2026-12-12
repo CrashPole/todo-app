@@ -258,7 +258,7 @@ The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a
 ### From using the live app (12 December)
 Claude went through every screen signed in, at desktop and phone width, after the switch-over. These are in order of how much they get in the way. Don't change what the sorter does or the database unless the chunk says so.
 
-- **U1 · `todo` · Tasks count straight away.** The owner has 34 tasks waiting in "Just sorted" and none kept. `todoSections` and `isUrgent` (`lib/logic.ts`) only take reviewed items, so To do says "Nothing here yet" under Urgent and Today's "Next" says "Nothing pressing", while the real list sits unreviewed. Reviewing is optional from now on:
+- **U1 · `doing` (daytime thread, skip) · Tasks count straight away.** The owner has 34 tasks waiting in "Just sorted" and none kept. `todoSections` and `isUrgent` (`lib/logic.ts`) only take reviewed items, so To do says "Nothing here yet" under Urgent and Today's "Next" says "Nothing pressing", while the real list sits unreviewed. Reviewing is optional from now on:
   - Open, unarchived tasks count whether reviewed or not: in Urgent, in the category groups, in Today's "Next" and in the category views. An unreviewed one has a small "New" mark and its Keep button stays on the row; editing it, ticking it done or moving it keeps it too.
   - The tray becomes a compact strip at the top of To do: "34 new from your dumps", the newest five with Keep and Remove, "Show all" and "Keep all". Ideas, notes, articles, quotes, books and jobs still wait there as now, since they don't belong in the task list.
   - On a phone a tray row is about 260 px tall (category, kind and details each on their own line); make the strip's rows one line plus a details toggle.
