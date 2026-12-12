@@ -60,6 +60,7 @@ import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
 import { quoteFields } from './quotes.ts'
+import type { BookFormat, ShelfStatus } from './shelf.ts'
 import { showToast } from './toast.ts'
 
 export type SyncState = 'idle' | 'connecting' | 'live' | 'offline'
@@ -1194,6 +1195,68 @@ export async function addQuote(input: NewQuote): Promise<string | null> {
 /** Marks a quote as a favourite, or not. */
 export function setFavourite(item: ItemRow, favourite: boolean): Promise<void> {
   return updateItem(item.id, { data: { ...item.data, favourite } })
+}
+
+// ---------------------------------------------------------------------------
+// Shelf: books, podcasts and audiobooks
+// ---------------------------------------------------------------------------
+
+export interface NewBook {
+  title: string
+  author?: string | null
+  format: BookFormat
+  status?: ShelfStatus
+  url?: string | null
+}
+
+/** Puts a book, podcast or audiobook on the Shelf, already accepted. */
+export async function addBook(input: NewBook): Promise<string | null> {
+  if (!state.userId) return null
+  const title = input.title.replace(/\s+/g, ' ').trim()
+  if (!title) return null
+  const status = input.status ?? 'want'
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'book',
+    title,
+    body: null,
+    category_id: null,
+    status,
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: { format: input.format, author: input.author?.trim() || null, url: input.url?.trim() || null },
+    reviewed: true,
+    pinned: false,
+    created_at: now,
+    // Empty so the server's copy (and its own timestamps) always replaces this one.
+    updated_at: '',
+    done_at: status === 'done' ? now : null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      status: row.status,
+      data: row.data,
+      done_at: row.done_at,
+      reviewed: true,
+    })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't put that on the shelf", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  return row.id
 }
 
 // ---------------------------------------------------------------------------
