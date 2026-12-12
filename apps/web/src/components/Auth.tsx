@@ -10,7 +10,7 @@ type Mode = 'signin' | 'signup' | 'reset'
 
 /** Where links in emails lead. They open in a browser, so from the desktop app that is the website. */
 const appUrl = () =>
-  isDesktop ? 'https://kuteos.com/next/' : new URL(import.meta.env.BASE_URL, window.location.origin).toString()
+  isDesktop ? 'https://kuteos.com/' : new URL(import.meta.env.BASE_URL, window.location.origin).toString()
 
 export function Auth() {
   const [mode, setMode] = useState<Mode>('signin')

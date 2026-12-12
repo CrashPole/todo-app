@@ -20,6 +20,6 @@ If the queue has no `gemini` or `todo` chunk you can build, change nothing, rele
 ## Never
 This computer is signed in to GitHub and to the live Supabase project, so commands here can change the real app. Never:
 - merge a pull request, or push to any branch except `nightly`
-- run any `supabase` command, or anything that publishes (`deploy:next`, `deploy:classic`, `gh-pages`)
+- run any `supabase` command, or anything that publishes (`deploy:site`, `gh-pages`)
 - delete branches, force-push, or discard work you didn't make
 - work without holding the lock, even for a small change

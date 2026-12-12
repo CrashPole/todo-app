@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // While Kuteos 2 is being built it is published as a preview at kuteos.com/next/.
 // At switch-over, build with KUTEOS_WEB_BASE=/ to serve it from the site root.
-const base = process.env.KUTEOS_WEB_BASE || '/next/'
+const base = process.env.KUTEOS_WEB_BASE || '/'
 
 export default defineConfig({
   base,
@@ -59,8 +59,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: 'index.html',
-        // At the site root, /classic/ is the classic app: never answer it with this one.
-        navigateFallbackDenylist: [/^\/classic(\/|$)/],
+        // At the site root, /classic/ is the classic app and /next/ the old preview's redirect:
+        // never answer them with this one.
+        navigateFallbackDenylist: [/^\/classic(\/|$)/, /^\/next(\/|$)/],
         cleanupOutdatedCaches: true,
         // Reminders: the push and notificationclick handlers (public/push-sw.js).
         importScripts: ['push-sw.js'],
