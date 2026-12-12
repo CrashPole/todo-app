@@ -1101,6 +1101,12 @@ a.article-title:hover {
   max-width: 1240px;
 }
 
+/* The board and the map get the room, but the header keeps the width it has on every
+   other view, so the tabs don't jump when you switch to Jobs or Ideas. */
+.app.wide > .top {
+  padding-inline: max(16px, calc((100% - 648px) / 2));
+}
+
 .board {
   display: flex;
   align-items: flex-start;

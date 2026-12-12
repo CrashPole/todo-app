@@ -1,5 +1,5 @@
 import { BookOpen, Briefcase, CircleUser, Inbox, Layers, LogOut, Sun } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
@@ -186,8 +186,31 @@ const SYNC_TEXT: Record<SyncState, string> = {
 }
 
 function Account({ email, sync }: { email: string; sync: SyncState }) {
+  const ref = useRef<HTMLDetailsElement>(null)
+
+  // A <details> only closes from its own button: also close it on a click or tap
+  // anywhere else, and on Escape (focus goes back to the button).
+  useEffect(() => {
+    const onPointer = (e: PointerEvent) => {
+      const el = ref.current
+      if (el?.open && !el.contains(e.target as Node)) el.open = false
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const el = ref.current
+      if (e.key !== 'Escape' || !el?.open) return
+      el.open = false
+      el.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
   return (
-    <details className="account">
+    <details className="account" ref={ref}>
       <summary aria-label="Account">
         <CircleUser size={22} strokeWidth={1.7} />
         <span className={`sync-dot sync-${sync}`} title={SYNC_TEXT[sync]} />
