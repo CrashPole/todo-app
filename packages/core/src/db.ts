@@ -166,3 +166,18 @@ export interface HabitLogRow {
   note: string | null
   created_at: Timestamp
 }
+
+// ---------------------------------------------------------------------------
+// Gratitude (supabase/migrations/*_gratitude.sql). Private: never sent to the sorter.
+// ---------------------------------------------------------------------------
+
+export interface GratitudeRow {
+  id: Uuid
+  user_id: Uuid
+  /** The owner's own calendar day; one entry per day. */
+  local_date: DateOnly
+  /** One to three non-empty lines, each at most 280 characters. */
+  lines: string[]
+  created_at: Timestamp
+  updated_at: Timestamp
+}

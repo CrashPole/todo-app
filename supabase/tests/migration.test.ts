@@ -169,7 +169,7 @@ describe('Kuteos 2 migration', () => {
     const rows = (await db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows
     expect(rows.map((r) => r.tablename)).toEqual(
-      ['captures', 'categories', 'habit_logs', 'habits', 'item_links', 'items', 'profiles'])
+      ['captures', 'categories', 'gratitude_entries', 'habit_logs', 'habits', 'item_links', 'items', 'profiles'])
   })
 })
 
@@ -287,6 +287,48 @@ describe('habits and habit logs', () => {
     expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
     await as(A, 'delete from habits where id = $1', [meditate])
     expect(await as(A, 'select * from habit_logs where habit_id = $1', [meditate])).toHaveLength(0)
+  })
+})
+
+describe('gratitude entries', () => {
+  const add = (user: string | null, date: string, lines: unknown) =>
+    as(user, `insert into gratitude_entries (local_date, lines) values ($1, $2) returning id, user_id`, [date, lines])
+
+  it('saves one to three lines for the signed-in user', async () => {
+    const [row] = await add(A, '2026-12-12', ['Coffee', 'A long walk'])
+    expect(row.user_id).toBe(A)
+    await add(A, '2026-12-11', ['One', 'Two', 'Three'])
+  })
+
+  it('keeps one entry per user per day', async () => {
+    await expect(add(A, '2026-12-12', ['Again'])).rejects.toThrow(/duplicate key/)
+    await add(B, '2026-12-12', ['Mine'])
+  })
+
+  it('refuses no lines, empty lines, too many and too long', async () => {
+    await expect(add(A, '2026-12-01', [])).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', ['ok', '  '])).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', ['a', 'b', 'c', 'd'])).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', ['x'.repeat(281)])).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', ['ok', null])).rejects.toThrow(/check constraint/)
+    await add(A, '2026-12-01', ['x'.repeat(280)])
+  })
+
+  it("hides one user's entries from another user and from anon", async () => {
+    expect(await as(B, 'select * from gratitude_entries')).toHaveLength(1)
+    await expect(as(null, 'select * from gratitude_entries')).rejects.toThrow(/permission denied/)
+    expect(await as(B, `update gratitude_entries set lines = '{hacked}' where user_id = $1 returning id`, [A])).toHaveLength(0)
+    expect(await as(B, 'delete from gratitude_entries where user_id = $1 returning id', [A])).toHaveLength(0)
+    await expect(
+      as(B, `insert into gratitude_entries (user_id, local_date, lines) values ($1, '2026-11-01', '{x}')`, [A]),
+    ).rejects.toThrow(/row-level security/)
+  })
+
+  it('stamps updated_at when an entry is edited', async () => {
+    await db.exec(`update gratitude_entries set updated_at = '2000-01-01' where user_id = '${A}' and local_date = '2026-12-12'`)
+    await as(A, `update gratitude_entries set lines = '{Changed}' where local_date = '2026-12-12'`)
+    const [row] = await as<{ updated_at: Date }>(A, `select updated_at from gratitude_entries where local_date = '2026-12-12'`)
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
   })
 })
 

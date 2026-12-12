@@ -59,7 +59,7 @@ export function TodayView() {
           <ul className="chips today-streaks">
             {chips.map((c) => (
               <li key={c.key}>
-                <a className="chip today-streak" href={c.key === 'meditate' ? practiceHref('meditate') : TAB_HREF.practice}>
+                <a className="chip today-streak" href={c.key === 'meditate' || c.key === 'gratitude' ? practiceHref(c.key) : TAB_HREF.practice}>
                   <span>{c.name}</span>
                   <span className="muted">{streakText(c.streak, c.unit)}</span>
                 </a>

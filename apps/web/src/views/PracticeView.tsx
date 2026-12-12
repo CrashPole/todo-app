@@ -54,8 +54,7 @@ export function PracticeView() {
           <h2 id="practice-soon-heading">Coming soon</h2>
         </div>
         <p className="empty">
-          Gratitude (three good things) and Journal get their own pages here, like Meditate. Their streaks above fill
-          in from them.
+          Journal gets its own page here, like Meditate and Gratitude. Its streak above fills in from it.
         </p>
       </section>
     </>
