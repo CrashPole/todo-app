@@ -12,11 +12,15 @@ export type DoPage = (typeof DO_PAGES)[number] | 'ideas'
 export const READ_PAGES = ['reading'] as const
 export type ReadPage = (typeof READ_PAGES)[number]
 
+/** The pages inside the Practice tab. Gratitude and Journal come later. */
+export const PRACTICE_PAGES = ['habits', 'meditate'] as const
+export type PracticePage = (typeof PRACTICE_PAGES)[number]
+
 export type Route =
   | { tab: 'today' }
   | { tab: 'do'; page: DoPage; sub: string | null }
   | { tab: 'read'; page: ReadPage; sub: string | null }
-  | { tab: 'practice' }
+  | { tab: 'practice'; page: PracticePage }
   | { tab: 'numbers' }
   /** Settings sit behind the account button, in no tab. */
   | { tab: null; page: 'settings' }
@@ -44,7 +48,9 @@ export function parseRoute(hash: string): Route {
     case 'today':
       return { tab: 'today' }
     case 'practice':
-      return { tab: 'practice' }
+      return { tab: 'practice', page: rest[0]?.toLowerCase() === 'meditate' ? 'meditate' : 'habits' }
+    case 'meditate':
+      return { tab: 'practice', page: 'meditate' }
     case 'numbers':
       return { tab: 'numbers' }
     case 'settings':
@@ -85,9 +91,14 @@ export function doSubTab(page: DoPage): (typeof DO_PAGES)[number] {
   return page === 'ideas' ? 'categories' : page
 }
 
+/** The hash for a Practice page. */
+export function practiceHref(page: PracticePage): string {
+  return page === 'habits' ? '#practice' : `#${page}`
+}
+
 /** A string key for a route, to scroll to the top when it changes. */
 export function routeKey(route: Route): string {
   if (route.tab === null) return route.page
-  if (route.tab === 'do' || route.tab === 'read') return `${route.tab}/${route.page}`
+  if (route.tab === 'do' || route.tab === 'read' || route.tab === 'practice') return `${route.tab}/${route.page}`
   return route.tab
 }

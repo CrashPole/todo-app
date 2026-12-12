@@ -4,13 +4,23 @@ import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
 import { closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
-import { doHref, doSubTab, DO_PAGES, parseRoute, routeKey, TAB_HREF } from './lib/routes.ts'
+import {
+  doHref,
+  doSubTab,
+  DO_PAGES,
+  parseRoute,
+  practiceHref,
+  PRACTICE_PAGES,
+  routeKey,
+  TAB_HREF,
+} from './lib/routes.ts'
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
 import { CategoriesView } from './views/CategoriesView.tsx'
 import { DumpsView } from './views/DumpsView.tsx'
 import { IdeasView } from './views/IdeasView.tsx'
 import { JobsView } from './views/JobsView.tsx'
+import { MeditateView } from './views/MeditateView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { NumbersView } from './views/NumbersView.tsx'
 import { PracticeView } from './views/PracticeView.tsx'
@@ -84,6 +94,11 @@ const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
   categories: 'Categories',
   jobs: 'Jobs',
   dumps: 'Dumps',
+}
+
+const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
+  habits: 'Habits',
+  meditate: 'Meditate',
 }
 
 function Shell({ email }: { email: string }) {
@@ -182,7 +197,21 @@ function Shell({ email }: { email: string }) {
           // Quotes, News, Papers and Shelf join Reading here as sub-tabs later.
           <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
         ) : route.tab === 'practice' ? (
-          <PracticeView />
+          <>
+            <nav className="subtabs" aria-label="Practice">
+              {PRACTICE_PAGES.map((page) => (
+                <a
+                  key={page}
+                  className="subtab"
+                  href={practiceHref(page)}
+                  aria-current={route.page === page ? 'page' : undefined}
+                >
+                  {PRACTICE_LABELS[page]}
+                </a>
+              ))}
+            </nav>
+            {route.page === 'meditate' ? <MeditateView /> : <PracticeView />}
+          </>
         ) : route.tab === 'numbers' ? (
           <NumbersView />
         ) : route.tab === null ? (

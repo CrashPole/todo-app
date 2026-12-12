@@ -75,7 +75,7 @@ export function habitStatus(habit: HabitRow, logs: readonly HabitLogRow[], today
 /** The streak unit of a habit: days for daily habits, weeks for weekly ones. */
 export const streakUnit = (habit: Pick<HabitRow, 'cadence'>) => (habit.cadence === 'weekly' ? 'week' : 'day')
 
-const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+export const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
 
 /**
  * "5 days", and the longest beside it when the streak is shorter than the best one

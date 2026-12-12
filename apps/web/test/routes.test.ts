@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doSubTab, parseRoute, routeKey, TAB_HREF } from '../src/lib/routes.ts'
+import { doSubTab, parseRoute, practiceHref, routeKey, TAB_HREF } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
   it('opens Today on an empty or unknown hash', () => {
@@ -28,7 +28,10 @@ describe('parseRoute', () => {
     expect(parseRoute('#do/categories/work')).toEqual({ tab: 'do', page: 'categories', sub: 'work' })
     expect(parseRoute('#read')).toEqual({ tab: 'read', page: 'reading', sub: null })
     expect(parseRoute('#read/reading/archived')).toEqual({ tab: 'read', page: 'reading', sub: 'archived' })
-    expect(parseRoute('#practice')).toEqual({ tab: 'practice' })
+    expect(parseRoute('#practice')).toEqual({ tab: 'practice', page: 'habits' })
+    expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
+    expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })
+    expect(parseRoute('#practice/other')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#numbers')).toEqual({ tab: 'numbers' })
     expect(parseRoute('#Today')).toEqual({ tab: 'today' })
   })
@@ -57,5 +60,11 @@ describe('doSubTab and routeKey', () => {
     expect(routeKey(parseRoute('#now'))).not.toBe(routeKey(parseRoute('#jobs')))
     expect(routeKey(parseRoute('#settings'))).toBe('settings')
     expect(routeKey(parseRoute(''))).toBe('today')
+    expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#meditate')))
+  })
+
+  it('links the Practice pages', () => {
+    expect(parseRoute(practiceHref('meditate'))).toEqual({ tab: 'practice', page: 'meditate' })
+    expect(parseRoute(practiceHref('habits'))).toEqual({ tab: 'practice', page: 'habits' })
   })
 })
