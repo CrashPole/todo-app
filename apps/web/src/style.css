@@ -3475,6 +3475,82 @@ a.wx-open {
 }
 /* ===== end Rain and weather (WX1) ===== */
 
+/* ---------- E1: encouragement, the article of the day, this week ---------- */
+
+.encourage {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: var(--space-4) 0;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.encourage-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.encourage-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.encourage-text p {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 560;
+  line-height: 1.45;
+}
+
+.encourage-text .encourage-quote {
+  color: var(--text);
+  font-style: italic;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.encourage-quote .muted {
+  font-style: normal;
+}
+
+.read-block {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 var(--space-4);
+  padding: 13px 15px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.read-kind {
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.read-title {
+  color: var(--text);
+  font-size: 0.93rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+a.read-title:hover {
+  color: var(--accent-text);
+}
+
+.read-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
 /* Papers: today's pick in Read. */
 .paper-title {
   margin: 0;
