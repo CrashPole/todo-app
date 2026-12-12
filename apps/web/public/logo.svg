@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Kuteos">
   <style>
-    .tile { fill: #111111; }
-    .mark { fill: #ffffff; }
+    .tile { fill: #1f2421; }
+    .mark { fill: #fdfcf9; }
     @media (prefers-color-scheme: dark) {
-      .tile { fill: #ffffff; }
-      .mark { fill: #111111; }
+      .tile { fill: #eaece8; }
+      .mark { fill: #131715; }
     }
   </style>
   <rect class="tile" width="40" height="40" rx="10"/>

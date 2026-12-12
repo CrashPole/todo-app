@@ -324,7 +324,15 @@ export function ItemEditor({ item, onClose }: { item: ItemRow; onClose: () => vo
   const kind = getKind(item.kind)
   const save = useSaveItem(item)
   return (
-    <div className="editor">
+    <div
+      className="editor"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          onClose()
+        }
+      }}
+    >
       <TextField
         label="Title"
         value={item.title}

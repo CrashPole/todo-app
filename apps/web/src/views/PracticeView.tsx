@@ -47,11 +47,13 @@ export function PracticeView() {
                 <h3 id={id}>{choice.label}</h3>
                 <span className="muted small">{when[choice.value]}</span>
               </div>
-              <HabitList habits={group} logs={habitLogs} today={today} routinePicker />
+              <div className="surface-card habit-card">
+                <HabitList habits={group} logs={habitLogs} today={today} routinePicker />
+              </div>
             </section>
           )
         })}
-        <form className="settings-add practice-add" onSubmit={add} aria-label="Add a habit">
+        <form className="settings-add practice-add surface-card" onSubmit={add} aria-label="Add a habit">
           <label className="field">
             <span>New habit</span>
             <input

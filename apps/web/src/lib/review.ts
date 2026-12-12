@@ -31,8 +31,27 @@ export function reviewWeek(today: DateOnly, which: ReviewWhich): { from: DateOnl
   return { from, to: which === 'this' ? today : end, end }
 }
 
-/** The review the Numbers tab opens with: this week on Sunday, last week on other days. */
-export const defaultReview = (today: DateOnly): ReviewWhich => (isSunday(today) ? 'this' : 'last')
+/**
+ * The review the Numbers tab opens with: this week on Sunday or once this week already has
+ * some activity; last week otherwise.
+ */
+export const defaultReview = (today: DateOnly, hasThisWeekActivity = false): ReviewWhich =>
+  isSunday(today) || hasThisWeekActivity ? 'this' : 'last'
+
+/** Whether this week (Monday to today) already has any completed tasks, reads or habit logs. */
+export function hasWeekActivity(
+  items: readonly ItemRow[],
+  habits: readonly HabitRow[],
+  logs: readonly HabitLogRow[],
+  today: DateOnly,
+  timeZone: string,
+): boolean {
+  const nums = weekNumbers(items, habits, logs, today, timeZone)
+  if (nums.tasksDone > 0 || nums.minutesMeditated > 0 || (nums.kmRun ?? 0) > 0 || nums.articlesRead > 0) return true
+  const from = weekStart(today)
+  const activeIds = new Set(activeHabits(habits).map((h) => h.id))
+  return logs.some((l) => activeIds.has(l.habit_id) && l.source !== 'rest' && l.local_date >= from && l.local_date <= today)
+}
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']

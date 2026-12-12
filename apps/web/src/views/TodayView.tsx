@@ -1,17 +1,18 @@
-// Today, the home briefing: greeting with routine progress, capture + inline review tray,
-// reminders, weather & quote, next tasks & habits, reading & news, and the week's numbers
-// (on Sundays, the weekly review in its place). In the evening reminders and the day's
-// numbers come first. Calm on purpose: no red, no shouting counters.
+// Today, the home briefing (T2): greeting with routine progress, compact expandable capture
+// right at the top, Next (with a quiet link when sorted items are waiting) beside open
+// practice cards (with streaks), weather & quote, reading & news, and one combined numbers
+// card for today and this week (on Sundays, the weekly review in its place).
+// Calm on purpose: no red, no shouting counters.
 import { dayProgress, reminders, routinePartAt } from '@kuteos/core'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ArrowRight } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
-import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
-import { ArticleOfTheDay, EncouragementLine, WeekNumbersCard } from '../components/Morning.tsx'
+import { ArticleOfTheDay, EncouragementLine } from '../components/Morning.tsx'
 import { NewsTile } from '../components/News.tsx'
 import { WeekReviewCard } from '../components/Review.tsx'
-import { DayNumbersCard, ReminderStrip, RoutinePill } from '../components/Routine.tsx'
-import { PendingCaptures, Tray } from '../components/Tray.tsx'
+import { NumbersStripCard, ReminderStrip, RoutinePill } from '../components/Routine.tsx'
+import { PendingCaptures } from '../components/Tray.tsx'
 import { WeatherTile } from '../components/Weather.tsx'
 import { localDate } from '../lib/logic.ts'
 import { articleOfTheDay, encouragement, weekNumbers } from '../lib/morning.ts'
@@ -19,7 +20,7 @@ import { deviceTimeZone } from '../lib/profile.ts'
 import { dismissReview, isReviewDismissed, isSunday, reviewWeek, weekReview } from '../lib/review.ts'
 import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
 import { habitToday, useAppState } from '../lib/store.ts'
-import { activeHabits, dayNumbers, greeting, nextThings } from '../lib/today.ts'
+import { dayNumbers, greeting, nextThings } from '../lib/today.ts'
 
 /** The current time, updated every minute so the greeting turns with the day. */
 export function useMinute(): Date {
@@ -42,7 +43,7 @@ export function TodayView() {
   const credit = quote ? quoteCredit(quote) : null
   const itemDay = localDate(now)
   const next = useMemo(() => nextThings(items, itemDay), [items, itemDay])
-  const list = useMemo(() => activeHabits(habits), [habits])
+  const unreviewed = useMemo(() => items.filter((i) => !i.reviewed).length, [items])
   const progress = useMemo(() => dayProgress(habits, habitLogs, part, today), [habits, habitLogs, part, today])
   const open = useMemo(() => reminders(habits, habitLogs, part, today), [habits, habitLogs, part, today])
   const numbers = useMemo(() => dayNumbers(items, habits, habitLogs, today, zone), [items, habits, habitLogs, today, zone])
@@ -54,7 +55,7 @@ export function TodayView() {
   )
   const evening = part === 'evening'
 
-  // Sundays: "Your week" takes the place of "This week in numbers", until put away for the week.
+  // Sundays: "Your week" takes the place of the numbers card, until put away for the week.
   const sunday = isSunday(today)
   const monday = reviewWeek(today, 'this').from
   const [dismissedWeek, setDismissedWeek] = useState<string | null>(null)
@@ -65,17 +66,8 @@ export function TodayView() {
     [reviewShown, items, habits, habitLogs, today, zone],
   )
 
-  const capture: ReactNode = (
-    <div className="today-capture">
-      <DumpBox />
-      <PendingCaptures />
-      <Tray />
-    </div>
-  )
-  const strip: ReactNode = <ReminderStrip habits={open} part={part} />
-
   return (
-    <div className="today-view">
+    <div className={`today-view today-${hello.part}`}>
       <section className="today-greeting" aria-labelledby="today-heading">
         <div className="today-greeting-main">
           <h1 id="today-heading" className="page-title">
@@ -86,39 +78,26 @@ export function TodayView() {
         {ready && <RoutinePill progress={progress} />}
       </section>
 
-      {evening ? (
-        <>
-          {strip}
-          {ready && <DayNumbersCard numbers={numbers} />}
-          {capture}
-        </>
-      ) : (
-        <>
-          {capture}
-          {strip}
-        </>
-      )}
-
-      <div className="today-grid">
-        <WeatherTile />
-        {quote && (
-          <section className="today-quote-wrap" aria-label="Quote of the day">
-            <a className="today-quote" href="#quotes">
-              <span className="read-kind">Quote of the day</span>
-              <blockquote className="quote-text">{quoteText(quote)}</blockquote>
-              {credit && <span className="muted small">{credit}</span>}
-            </a>
-          </section>
-        )}
+      <div className="today-capture">
+        <DumpBox compact />
+        <PendingCaptures />
       </div>
 
-      <div className="today-grid">
+      <div className={evening ? 'today-grid today-focus evening' : 'today-grid today-focus'}>
         <section className="today-panel" aria-labelledby="today-next-heading">
           <div className="section-head">
             <h2 id="today-next-heading">Next</h2>
-            <a className="muted small" href="#now">
-              All to-dos
-            </a>
+            <div className="today-head-links">
+              {unreviewed > 0 && (
+                <a className="today-review-pill" href="#now">
+                  {unreviewed} new to check
+                  <ArrowRight size={13} aria-hidden="true" />
+                </a>
+              )}
+              <a className="muted small" href="#now">
+                All of To do
+              </a>
+            </div>
           </div>
           {next.length > 0 ? (
             <ul className="items card-items">
@@ -131,17 +110,25 @@ export function TodayView() {
           )}
         </section>
 
-        {list.length > 0 && (
-          <section className="today-panel" aria-labelledby="today-habits-heading">
-            <div className="section-head">
-              <h2 id="today-habits-heading">Habits today</h2>
-              <a className="muted small" href="#practice">
-                Practice
-              </a>
-            </div>
-            <div className="surface-card habit-card">
-              <HabitList habits={list} logs={habitLogs} today={today} />
-            </div>
+        <ReminderStrip
+          habits={open}
+          part={part}
+          logs={habitLogs}
+          today={today}
+          heading={evening ? 'Evening practices' : part === 'morning' ? 'Morning practices' : 'Open practices'}
+          className="today-practices"
+        />
+      </div>
+
+      <div className="today-grid">
+        <WeatherTile />
+        {quote && (
+          <section className="today-quote-wrap" aria-label="Quote of the day">
+            <a className="today-quote" href="#quotes">
+              <span className="read-kind">Quote of the day</span>
+              <blockquote className="quote-text">{quoteText(quote)}</blockquote>
+              {credit && <span className="muted small">{credit}</span>}
+            </a>
           </section>
         )}
       </div>
@@ -165,7 +152,7 @@ export function TodayView() {
             }}
           />
         ) : (
-          <WeekNumbersCard week={week} />
+          <NumbersStripCard day={numbers} week={week} />
         ))}
     </div>
   )

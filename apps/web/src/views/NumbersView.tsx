@@ -17,7 +17,7 @@ import {
   type Range,
 } from '../lib/numbers.ts'
 import { WeekReviewCard } from '../components/Review.tsx'
-import { defaultReview, weekReview, type ReviewWhich } from '../lib/review.ts'
+import { defaultReview, hasWeekActivity, weekReview, type ReviewWhich } from '../lib/review.ts'
 import { getState, habitToday, ownerTimeZone, useAppState } from '../lib/store.ts'
 import { showToast } from '../lib/toast.ts'
 import { activeHabits, numbersRows, plural, type NumbersRow } from '../lib/today.ts'
@@ -38,7 +38,12 @@ export function NumbersView() {
   const today = habitToday()
   const zone = ownerTimeZone()
   const [range, setRange] = useState<Range>(savedRange)
-  const [which, setWhich] = useState<ReviewWhich>(() => defaultReview(today))
+  const [pickedWeek, setPickedWeek] = useState<ReviewWhich | null>(null)
+  const thisWeekActive = useMemo(
+    () => hasWeekActivity(items, habits, habitLogs, today, zone),
+    [items, habits, habitLogs, today, zone],
+  )
+  const which = pickedWeek ?? defaultReview(today, thisWeekActive)
   const review = useMemo(() => weekReview(items, habits, habitLogs, today, zone, which), [items, habits, habitLogs, today, zone, which])
 
   const habitCharts = useMemo(
@@ -114,7 +119,7 @@ export function NumbersView() {
                     ['this', 'This week'],
                   ] as const
                 ).map(([w, label]) => (
-                  <button key={w} type="button" aria-pressed={which === w} onClick={() => setWhich(w)}>
+                  <button key={w} type="button" aria-pressed={which === w} onClick={() => setPickedWeek(w)}>
                     {label}
                   </button>
                 ))}

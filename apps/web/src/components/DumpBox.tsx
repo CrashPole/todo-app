@@ -63,8 +63,9 @@ function PhotoThumb({ photo, n, onRemove }: { photo: Photo; n: number; onRemove:
   )
 }
 
-export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
+export function DumpBox({ autoFocus, compact = false }: { autoFocus?: boolean; compact?: boolean }) {
   const userId = useAppState().userId
+  const [open, setOpen] = useState(!compact)
   const [text, setText] = useState('')
   // Which account the text in the box belongs to; the draft is only saved once it matches.
   const [owner, setOwner] = useState<string | null>(null)
@@ -290,6 +291,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           ? await addVoiceCapture(dump, recording)
           : await addCapture(dump, { shared: fromShare.current })
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
+      else if (compact) setOpen(false)
       fromShare.current = false
       setText('')
       setRecording(null)
@@ -308,6 +310,8 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault()
       void submit()
+    } else if (e.key === 'Escape' && compact && !text.trim() && !recording && !photos.length && !live) {
+      setOpen(false)
     }
   }
 
@@ -319,214 +323,266 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     [text, recording, live, hasPhotos],
   )
   const photoRoom = MAX_PHOTOS - photos.length - preparing
+  const expanded =
+    !compact ||
+    open ||
+    Boolean(text.trim()) ||
+    live ||
+    Boolean(recording) ||
+    hasPhotos ||
+    preparing > 0 ||
+    Boolean(error) ||
+    Boolean(info) ||
+    dragging ||
+    webcamOpen ||
+    photoMenuOpen
+
+  const expandAndFocus = () => {
+    setOpen(true)
+    window.setTimeout(() => box.current?.focus(), 0)
+  }
+
+  const photoButton = (
+    <div className="photo-picker-wrap" ref={photoMenuRef}>
+      <button
+        type="button"
+        className="mic"
+        onClick={() => {
+          if (webcamOption) {
+            setOpen(true)
+            setPhotoMenuOpen((isOpen) => !isOpen)
+          } else {
+            picker.current?.click()
+          }
+        }}
+        disabled={busy || live || Boolean(recording) || photoRoom <= 0}
+        aria-label="Add a photo of a paper list"
+        aria-haspopup={webcamOption ? 'menu' : undefined}
+        aria-expanded={webcamOption ? photoMenuOpen : undefined}
+        title={photoRoom <= 0 ? `Up to ${MAX_PHOTOS} photos per dump` : 'Add a photo of a paper list'}
+      >
+        <Camera size={18} />
+      </button>
+      {webcamOption && photoMenuOpen ? (
+        <div className="photo-menu" role="menu" aria-label="Add a photo">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setPhotoMenuOpen(false)
+              picker.current?.click()
+            }}
+          >
+            <ImagePlus size={15} aria-hidden="true" />
+            <span>Choose photo…</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setPhotoMenuOpen(false)
+              setWebcamOpen(true)
+            }}
+          >
+            <Camera size={15} aria-hidden="true" />
+            <span>Use webcam</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+
+  const micButton =
+    support.record || support.liveText ? (
+      live ? (
+        <button
+          type="button"
+          className="mic on"
+          onClick={stopRecording}
+          disabled={voice.status !== 'recording'}
+          aria-label="Stop recording"
+          title="Stop recording"
+        >
+          <Square size={15} fill="currentColor" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="mic"
+          onClick={() => {
+            setOpen(true)
+            void startRecording()
+          }}
+          disabled={busy || hasPhotos || preparing > 0}
+          aria-label="Record a voice dump"
+          title="Record a voice dump"
+        >
+          <Mic size={18} />
+        </button>
+      )
+    ) : null
 
   return (
     <form
-      className={['dump', live ? 'recording' : '', dragging ? 'dropping' : ''].filter(Boolean).join(' ')}
+      className={['dump', !expanded ? 'dump-compact' : '', live ? 'recording' : '', dragging ? 'dropping' : '']
+        .filter(Boolean)
+        .join(' ')}
       onSubmit={submit}
       onDragOver={onDragOver}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <label htmlFor="dump-text" className="sr-only">
-        Brain dump
-      </label>
-      <textarea
-        id="dump-text"
-        ref={box}
-        value={shown}
-        readOnly={live}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        capture={isDesktop ? undefined : 'environment'}
+        multiple
+        hidden
         onChange={(e) => {
-          setText(e.target.value)
-          if (!e.target.value.trim()) fromShare.current = false
-          setInfo(null)
+          const files = Array.from(e.target.files ?? [])
+          e.target.value = ''
+          void takePhotos(files)
         }}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        placeholder={
-          live && voice.liveText
-            ? 'Listening… your words appear here.'
-            : "What's on your mind? Tasks, ideas, errands, links… dump it all here."
-        }
-        rows={4}
-        enterKeyHint="enter"
       />
-      {voice.notice ? (
-        <p className="voice-note">
-          <span>{voice.notice}</span>
-          {!live ? (
-            <button
-              type="button"
-              className="ghost small"
-              onClick={() => dispatch({ type: 'dismiss' })}
-              aria-label="Dismiss"
-            >
-              <X size={14} />
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-      {recording && audioUrl && !live ? (
-        <div className="voice-clip">
-          <audio controls preload="metadata" src={audioUrl} />
-          <button
-            type="button"
-            className="ghost small"
-            onClick={() => setRecording(null)}
-            aria-label="Discard the recording"
-            title="Discard the recording"
-          >
-            <X size={16} />
+      {!expanded ? (
+        <div className="dump-compact-bar">
+          <button type="button" className="dump-trigger" onClick={expandAndFocus}>
+            What's on your mind? Dump a thought, link or photo…
           </button>
-          {!text.trim() ? <p className="hint">No words yet, so it will be saved as audio only.</p> : null}
+          <div className="dump-actions">
+            {photoButton}
+            {micButton}
+          </div>
         </div>
-      ) : null}
-      {hasPhotos || preparing ? (
-        <div className="dump-photos-tray">
-          <ul className="photo-thumbs" aria-label="Photos in this dump">
-            {photos.map((photo, i) => (
-              <PhotoThumb
-                key={photo.id}
-                photo={photo}
-                n={i + 1}
-                onRemove={() => {
-                  setPhotos((current) => current.filter((p) => p.id !== photo.id))
-                  setPhotoNote(null)
-                }}
-              />
-            ))}
-            {Array.from({ length: preparing }, (_, i) => (
-              <li key={`preparing-${i}`} className="photo-thumb preparing" aria-label="Getting the photo ready" />
-            ))}
-          </ul>
-          {!text.trim() && hasPhotos ? (
-            <p className="hint">
-              Kuteos will read {photos.length === 1 ? 'this photo' : 'these photos'} and sort what it says.
+      ) : (
+        <>
+          <label htmlFor="dump-text" className="sr-only">
+            Brain dump
+          </label>
+          <textarea
+            id="dump-text"
+            ref={box}
+            value={shown}
+            readOnly={live}
+            onChange={(e) => {
+              setText(e.target.value)
+              if (!e.target.value.trim()) fromShare.current = false
+              setInfo(null)
+            }}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            placeholder={
+              live && voice.liveText
+                ? 'Listening… your words appear here.'
+                : "What's on your mind? Tasks, ideas, errands, links… dump it all here."
+            }
+            rows={4}
+            enterKeyHint="enter"
+          />
+          {voice.notice ? (
+            <p className="voice-note">
+              <span>{voice.notice}</span>
+              {!live ? (
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={() => dispatch({ type: 'dismiss' })}
+                  aria-label="Dismiss"
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
             </p>
           ) : null}
-        </div>
-      ) : null}
-      {photoNote ? (
-        <p className="voice-note">
-          <span>{photoNote}</span>
-          <button type="button" className="ghost small" onClick={() => setPhotoNote(null)} aria-label="Dismiss">
-            <X size={14} />
-          </button>
-        </p>
-      ) : null}
-      <div className="dump-foot">
-        {live ? (
-          <span className="voice-live" role="status">
-            <span className="rec-dot" aria-hidden="true" />
-            {voice.status === 'starting'
-              ? 'Starting the mic…'
-              : voice.status === 'stopping'
-                ? 'Finishing…'
-                : `Recording ${elapsed}`}
-          </span>
-        ) : error ? (
-          <p className="form-msg" role="alert">
-            {error}
-          </p>
-        ) : info ? (
-          <p className="form-msg ok" role="status">
-            {info}
-          </p>
-        ) : link ? (
-          <span className="link-hint" role="status">
-            <Link2 size={14} aria-hidden="true" />
-            <span>Will read {linkHost(link)}</span>
-          </span>
-        ) : (
-          <span className="hint">{isMac ? '⌘' : 'Ctrl'} + Enter to save</span>
-        )}
-        <div className="dump-actions">
-          <input
-            ref={picker}
-            type="file"
-            accept="image/*"
-            capture={isDesktop ? undefined : 'environment'}
-            multiple
-            hidden
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              e.target.value = ''
-              void takePhotos(files)
-            }}
-          />
-          <div className="photo-picker-wrap" ref={photoMenuRef}>
-            <button
-              type="button"
-              className="mic"
-              onClick={() => {
-                if (webcamOption) setPhotoMenuOpen((open) => !open)
-                else picker.current?.click()
-              }}
-              disabled={busy || live || Boolean(recording) || photoRoom <= 0}
-              aria-label="Add a photo of a paper list"
-              aria-haspopup={webcamOption ? 'menu' : undefined}
-              aria-expanded={webcamOption ? photoMenuOpen : undefined}
-              title={photoRoom <= 0 ? `Up to ${MAX_PHOTOS} photos per dump` : 'Add a photo of a paper list'}
-            >
-              <Camera size={18} />
-            </button>
-            {webcamOption && photoMenuOpen ? (
-              <div className="photo-menu" role="menu" aria-label="Add a photo">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setPhotoMenuOpen(false)
-                    picker.current?.click()
-                  }}
-                >
-                  <ImagePlus size={15} aria-hidden="true" />
-                  <span>Choose photo…</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setPhotoMenuOpen(false)
-                    setWebcamOpen(true)
-                  }}
-                >
-                  <Camera size={15} aria-hidden="true" />
-                  <span>Use webcam</span>
-                </button>
-              </div>
-            ) : null}
-          </div>
-          {support.record || support.liveText ? (
-            live ? (
+          {recording && audioUrl && !live ? (
+            <div className="voice-clip">
+              <audio controls preload="metadata" src={audioUrl} />
               <button
                 type="button"
-                className="mic on"
-                onClick={stopRecording}
-                disabled={voice.status !== 'recording'}
-                aria-label="Stop recording"
-                title="Stop recording"
+                className="ghost small"
+                onClick={() => setRecording(null)}
+                aria-label="Discard the recording"
+                title="Discard the recording"
               >
-                <Square size={15} fill="currentColor" />
+                <X size={16} />
               </button>
-            ) : (
-              <button
-                type="button"
-                className="mic"
-                onClick={() => void startRecording()}
-                disabled={busy || hasPhotos || preparing > 0}
-                aria-label="Record a voice dump"
-                title="Record a voice dump"
-              >
-                <Mic size={18} />
-              </button>
-            )
+              {!text.trim() ? <p className="hint">No words yet, so it will be saved as audio only.</p> : null}
+            </div>
           ) : null}
-          <button type="submit" className="primary" disabled={busy || live || preparing > 0 || (!text.trim() && !recording && !hasPhotos)}>
-            {busy ? 'Saving…' : link ? 'Save link' : 'Dump it'}
-          </button>
-        </div>
-      </div>
+          {hasPhotos || preparing ? (
+            <div className="dump-photos-tray">
+              <ul className="photo-thumbs" aria-label="Photos in this dump">
+                {photos.map((photo, i) => (
+                  <PhotoThumb
+                    key={photo.id}
+                    photo={photo}
+                    n={i + 1}
+                    onRemove={() => {
+                      setPhotos((current) => current.filter((p) => p.id !== photo.id))
+                      setPhotoNote(null)
+                    }}
+                  />
+                ))}
+                {Array.from({ length: preparing }, (_, i) => (
+                  <li key={`preparing-${i}`} className="photo-thumb preparing" aria-label="Getting the photo ready" />
+                ))}
+              </ul>
+              {!text.trim() && hasPhotos ? (
+                <p className="hint">
+                  Kuteos will read {photos.length === 1 ? 'this photo' : 'these photos'} and sort what it says.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {photoNote ? (
+            <p className="voice-note">
+              <span>{photoNote}</span>
+              <button type="button" className="ghost small" onClick={() => setPhotoNote(null)} aria-label="Dismiss">
+                <X size={14} />
+              </button>
+            </p>
+          ) : null}
+          <div className="dump-foot">
+            {live ? (
+              <span className="voice-live" role="status">
+                <span className="rec-dot" aria-hidden="true" />
+                {voice.status === 'starting'
+                  ? 'Starting the mic…'
+                  : voice.status === 'stopping'
+                    ? 'Finishing…'
+                    : `Recording ${elapsed}`}
+              </span>
+            ) : error ? (
+              <p className="form-msg" role="alert">
+                {error}
+              </p>
+            ) : info ? (
+              <p className="form-msg ok" role="status">
+                {info}
+              </p>
+            ) : link ? (
+              <span className="link-hint" role="status">
+                <Link2 size={14} aria-hidden="true" />
+                <span>Will read {linkHost(link)}</span>
+              </span>
+            ) : (
+              <span className="hint">{isMac ? '⌘' : 'Ctrl'} + Enter to save</span>
+            )}
+            <div className="dump-actions">
+              {photoButton}
+              {micButton}
+              <button
+                type="submit"
+                className="primary"
+                disabled={busy || live || preparing > 0 || (!text.trim() && !recording && !hasPhotos)}
+              >
+                {busy ? 'Saving…' : link ? 'Save link' : 'Dump it'}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       {webcamOpen ? (
         <WebcamDialog
           remaining={photoRoom}

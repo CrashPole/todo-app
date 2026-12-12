@@ -1,5 +1,6 @@
 // Rain and weather: the Today tile, its detail view (#weather), and the place picker.
 // The place stays on this device. Failures and being offline get one quiet line, never an error wall.
+import { LocateFixed, Search } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.ts'
 import {
@@ -262,15 +263,24 @@ export function PlacePicker({ onPick }: { onPick: (p: Place) => void }) {
 
   return (
     <div className="wx-picker">
-      <button type="button" className="ghost small" onClick={locate} disabled={busy}>
+      <button type="button" className="chip wx-locate" onClick={locate} disabled={busy}>
+        <LocateFixed size={15} aria-hidden="true" />
         Use my location
       </button>
       <form className="wx-search" onSubmit={search} role="search">
         <label className="sr-only" htmlFor="wx-place">
           Place
         </label>
-        <input id="wx-place" type="search" placeholder="Or a place, like Utrecht" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="submit" className="ghost small" disabled={busy || !query.trim()}>
+        <input
+          id="wx-place"
+          className="wx-input"
+          type="search"
+          placeholder="Or search a place, like Utrecht"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit" className="keep" disabled={busy || !query.trim()}>
+          <Search size={14} aria-hidden="true" />
           Search
         </button>
       </form>
@@ -366,9 +376,11 @@ export function WeatherView() {
       </div>
 
       {!place || changing ? (
-        <PlacePicker onPick={pick} />
+        <div className="wx-panel">
+          <PlacePicker onPick={pick} />
+        </div>
       ) : (
-        <>
+        <div className="wx-panel">
           <div className="wx-place">
             <span>{place.name}</span>
             <button type="button" className="ghost small" onClick={() => setChanging(true)}>
@@ -426,7 +438,7 @@ export function WeatherView() {
 
           {note && <p className="muted small wx-note">{note}</p>}
           {report && <p className="muted small wx-credit">{report.attribution}</p>}
-        </>
+        </div>
       )}
     </section>
   )

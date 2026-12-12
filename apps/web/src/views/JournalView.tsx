@@ -89,7 +89,7 @@ export function JournalView() {
           months.map((m) => (
             <div key={m.month} className="journal-month">
               <h3 className="journal-month-label">{monthLabel(m.month)}</h3>
-              <ul className="items journal-entries">
+              <ul className="items card-items journal-entries">
                 {m.entries.map((e) => (
                   <li key={e.id} className="item">
                     <div className="item-line">
