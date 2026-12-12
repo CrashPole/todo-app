@@ -3715,6 +3715,7 @@ a.read-title:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
 
 /* Papers: today's pick in Read. */
 .paper-title {
@@ -3801,4 +3802,131 @@ a.read-title:hover {
 .todo-group-link:hover {
   color: var(--accent-text);
   text-decoration: underline;
+}
+
+/* Weekly review (K2): "Your week" on Sundays, and in Numbers. */
+.review {
+  margin: var(--space-4) 0;
+  padding: 16px 16px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.review-head {
+  align-items: flex-start;
+}
+
+.review-head h2 {
+  margin-bottom: 2px;
+}
+
+.review-range {
+  margin: 0;
+}
+
+.review-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-block {
+  margin: 0 0 var(--space-4);
+}
+
+.review-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.review-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-day {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.review-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 34px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.review-bar > span {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  opacity: 0.75;
+}
+
+.review-day.ahead .review-bar {
+  background: transparent;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
+}
+
+.review-count {
+  min-height: 1.2em;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-streaks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.review-prompt p {
+  margin: 0;
+  font-weight: 560;
+  font-style: italic;
+}
+
+.review-prompt a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.numbers-view .review .numbers-range {
+  grid-template-columns: repeat(2, auto);
+}
+
+.journal-prompt-swap {
+  justify-self: start;
 }

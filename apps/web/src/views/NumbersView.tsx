@@ -1,5 +1,6 @@
 // Numbers: a bar chart per habit, per life area and for reading, over 7 days, 30 days or
-// 12 months, drawn in plain SVG; and a CSV export of every log. The sums live in lib/numbers.ts.
+// 12 months, drawn in plain SVG; a CSV export of every log; and the weekly review for this
+// week or last. The sums live in lib/numbers.ts, the review in lib/review.ts.
 import { Download } from 'lucide-react'
 import { useId, useMemo, useState, type CSSProperties } from 'react'
 import {
@@ -15,6 +16,8 @@ import {
   type Chart,
   type Range,
 } from '../lib/numbers.ts'
+import { WeekReviewCard } from '../components/Review.tsx'
+import { defaultReview, weekReview, type ReviewWhich } from '../lib/review.ts'
 import { getState, habitToday, ownerTimeZone, useAppState } from '../lib/store.ts'
 import { showToast } from '../lib/toast.ts'
 import { activeHabits, numbersRows, plural, type NumbersRow } from '../lib/today.ts'
@@ -31,10 +34,12 @@ function savedRange(): Range {
 }
 
 export function NumbersView() {
-  const { habits, habitLogs, items, categories, ready } = useAppState()
+  const { habits, habitLogs, items, categories, ready, userId } = useAppState()
   const today = habitToday()
   const zone = ownerTimeZone()
   const [range, setRange] = useState<Range>(savedRange)
+  const [which, setWhich] = useState<ReviewWhich>(() => defaultReview(today))
+  const review = useMemo(() => weekReview(items, habits, habitLogs, today, zone, which), [items, habits, habitLogs, today, zone, which])
 
   const habitCharts = useMemo(
     () => activeHabits(habits).map((h) => habitChart(h, habitLogs, range, today)),
@@ -96,6 +101,26 @@ export function NumbersView() {
 
       {!ready ? null : (
         <>
+          <WeekReviewCard
+            review={review}
+            userId={userId}
+            today={today}
+            title="Weekly review"
+            actions={
+              <div className="segmented numbers-range" role="group" aria-label="Which week">
+                {(
+                  [
+                    ['last', 'Last week'],
+                    ['this', 'This week'],
+                  ] as const
+                ).map(([w, label]) => (
+                  <button key={w} type="button" aria-pressed={which === w} onClick={() => setWhich(w)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            }
+          />
           <ChartGroup title="Habits" charts={habitCharts} streaks={streaks} empty="Your habits' charts show up here." />
           <ChartGroup title="Areas" charts={areas} />
           <ChartGroup title="Reading" charts={reading} />

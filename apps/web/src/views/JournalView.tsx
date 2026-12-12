@@ -6,10 +6,12 @@ import { dailyStreak, logsFor, type JournalForm, type JournalRow } from '@kuteos
 import { Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
+  clearHandedPrompt,
   entryDays,
   FORM_LABELS,
   filterEntries,
   groupByMonth,
+  handedPrompt,
   JOURNAL_FORMS,
   loadJournalDraft,
   MAX_BODY,
@@ -119,14 +121,16 @@ function Editor({ entry, userId, onDone }: { entry: JournalRow | null; userId: s
   const today = habitToday()
   // A new entry starts from this user's local draft; an opened one from the entry itself.
   const draft = useMemo(() => (!entry && userId ? loadJournalDraft(localStorage, userId) : null), [entry, userId])
-  const [form, setForm] = useState<JournalForm>(entry?.form ?? draft?.form ?? 'diary')
+  // A new entry opened from the weekly review starts with that week's prompt.
+  const [handed, setHanded] = useState(() => (!entry && userId ? handedPrompt(localStorage, userId, today) : null))
+  const [form, setForm] = useState<JournalForm>(entry?.form ?? handed?.form ?? draft?.form ?? 'diary')
   const [title, setTitle] = useState(entry?.title ?? draft?.title ?? '')
   const [body, setBody] = useState(entry?.body ?? draft?.body ?? '')
-  const [usePrompt, setUsePrompt] = useState(Boolean(entry?.prompt))
+  const [usePrompt, setUsePrompt] = useState(Boolean(entry?.prompt) || Boolean(handed))
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(false)
   const [sorting, setSorting] = useState(false)
-  const prompt = entry?.prompt ?? promptOfDay(form, today)
+  const prompt = entry?.prompt ?? handed?.prompt ?? promptOfDay(form, today)
   const words = wordCount(body)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -151,7 +155,11 @@ function Editor({ entry, userId, onDone }: { entry: JournalRow | null; userId: s
     setSaving(false)
     if (!ok) return
     showToast(entry ? 'Updated.' : 'Saved to your journal.')
-    if (userId && !entry) saveJournalDraft(localStorage, userId, { form, title: '', body: '' })
+    if (userId && !entry) {
+      saveJournalDraft(localStorage, userId, { form, title: '', body: '' })
+      clearHandedPrompt(localStorage, userId)
+      setHanded(null)
+    }
     if (entry) onDone()
     else {
       setTitle('')
@@ -195,8 +203,21 @@ function Editor({ entry, userId, onDone }: { entry: JournalRow | null; userId: s
         </div>
         <div className="journal-prompt">
           <p className="muted small">
-            <span className="journal-prompt-label">Prompt of the day:</span> {prompt}
+            <span className="journal-prompt-label">{handed && !entry ? 'For your week:' : 'Prompt of the day:'}</span> {prompt}
           </p>
+          {handed && !entry && (
+            <button
+              type="button"
+              className="ghost small journal-prompt-swap"
+              onClick={() => {
+                if (userId) clearHandedPrompt(localStorage, userId)
+                setHanded(null)
+                setUsePrompt(false)
+              }}
+            >
+              Use the prompt of the day instead
+            </button>
+          )}
           <label className="journal-check">
             <input type="checkbox" checked={usePrompt} onChange={(e) => setUsePrompt(e.target.checked)} />
             Keep this prompt with the entry
