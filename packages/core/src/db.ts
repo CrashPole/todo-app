@@ -24,7 +24,7 @@ export interface CategoryRow {
   updated_at: Timestamp
 }
 
-export type CaptureSource = 'text' | 'voice' | 'link' | 'share'
+export type CaptureSource = 'text' | 'voice' | 'link' | 'share' | 'photo'
 export type CaptureStatus = 'queued' | 'transcribing' | 'sorting' | 'done' | 'failed'
 
 export interface CaptureRow {
@@ -37,6 +37,8 @@ export interface CaptureRow {
   url: string | null
   /** Path inside the private `voice` storage bucket: "<user_id>/<capture id>.<ext>". */
   audio_path: string | null
+  /** Paths inside the private `photos` bucket: "<user_id>/<capture id>-<n>.jpg", 1 to 4 of them. Missing in old caches. */
+  image_paths?: string[] | null
   transcript: string | null
   summary: string | null
   status: CaptureStatus
