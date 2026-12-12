@@ -2,31 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Dump everything on your mind. Kuteos sorts it.">
-  <meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131715" media="(prefers-color-scheme: dark)">
-  <meta name="color-scheme" content="light dark">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Kuteos">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Kuteos</title>
-  <link rel="icon" type="image/svg+xml" href="/next/logo.svg">
-  <link rel="apple-touch-icon" href="/next/apple-touch-icon.png">
-  <script type="module" crossorigin src="/next/assets/index-jM9Hbztz.js"></script>
-  <link rel="modulepreload" crossorigin href="/next/assets/react-vOIhIfeb.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/supabase-XNA_-84n.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/zod-CYyHmoOM.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/store-CpH81Ure.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/sparkles-tKVyDr_y.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/trash-BXIqRr7y.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/plus-DxuAv92n.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/Item-epTcL5oN.js">
-  <link rel="modulepreload" crossorigin href="/next/assets/today-DwcPQ_uf.js">
-  <link rel="stylesheet" crossorigin href="/next/assets/index-CCVP3JWr.css">
-<link rel="manifest" href="/next/manifest.webmanifest"></head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuteos has moved</title>
+  <!-- Kuteos 2 previewed here until the switch-over; it now lives at the site root. -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (list) {
+        list.forEach(function (r) { if (new URL(r.scope).pathname.indexOf('/next/') === 0) r.unregister() })
+      })
+    }
+    location.replace('/' + location.search + location.hash)
+  </script>
+  <meta http-equiv="refresh" content="0; url=/">
+</head>
 <body>
-  <div id="root"></div>
+  <p>Kuteos has moved to <a href="/">kuteos.com</a>.</p>
 </body>
 </html>
