@@ -9,7 +9,7 @@ The app holds its own copy of the web app, so a new web version needs a new inst
 ## Build the installers
 On GitHub, **Actions → Desktop installers → Run workflow** builds a Windows installer and a Mac disk image (Intel and Apple silicon). Both can be downloaded from the run's page for 14 days.
 
-GitHub only offers this once `.github/workflows/desktop.yml` is on the repository's default branch.
+GitHub only offers that button once `.github/workflows/desktop.yml` is on the repository's default branch, so the workflow also runs on every push to `kuteos-2` (or `desktop-ci`) that changes the desktop app, the web app, `packages/` or `package-lock.json`.
 
 The installers aren't signed with a paid certificate:
 - **Windows** shows "Windows protected your PC" the first time: More info → Run anyway.

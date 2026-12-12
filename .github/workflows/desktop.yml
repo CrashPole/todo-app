@@ -55,6 +55,12 @@ jobs:
       - name: Build the installer
         working-directory: apps/desktop
         run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
+      - name: Show the Mac app's signature and entitlements
+        if: matrix.name == 'mac'
+        working-directory: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos
+        run: |
+          codesign --verify --deep --strict --verbose=2 Kuteos.app
+          codesign -d --verbose=2 --entitlements - Kuteos.app
       - uses: actions/upload-artifact@v7
         with:
           name: kuteos-${{ matrix.name }}
