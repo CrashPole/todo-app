@@ -5,6 +5,7 @@ import {
   flushEntries,
   isConnectionError,
   isDuplicate,
+  outboxLabel,
   retryDelay,
   summarize,
   waitingLabel,
@@ -116,6 +117,7 @@ describe('outbox helpers', () => {
       client_id: 'c1',
       source: 'voice',
       preview: 'call mum',
+      photos: 0,
       created_at: '2026-12-09T10:00:00.000Z',
       attempts: 0,
       last_error: 'offline',
@@ -127,6 +129,48 @@ describe('outbox helpers', () => {
       source: 'link',
       preview: 'https://example.com/post',
     })
+  })
+
+  it('summarises a photo entry without its photos, counting them', () => {
+    const photos = [new Blob(['a'], { type: 'image/jpeg' }), new Blob(['b'], { type: 'image/jpeg' })]
+    const summary = summarize(entry({ source: 'photo', text: '', photos, capture_id: 'cap' }))
+    expect(summary).toMatchObject({ source: 'photo', preview: '', photos: 2 })
+    expect(summary).not.toHaveProperty('capture_id')
+    expect(JSON.stringify(summary)).not.toContain('Blob')
+  })
+
+  it('names a waiting dump by its words, or by what it holds', () => {
+    const label = (over: Partial<OutboxEntry>) => outboxLabel(summarize(entry(over)))
+    expect(label({ source: 'photo', text: 'shopping list', photos: [new Blob(['a'])] })).toBe('shopping list')
+    expect(label({ source: 'photo', text: '', photos: [new Blob(['a'])] })).toBe('Photo dump')
+    expect(label({ source: 'photo', text: ' ', photos: [new Blob(['a']), new Blob(['b']), new Blob(['c'])] })).toBe(
+      'Photo dump · 3 photos',
+    )
+    expect(label({ source: 'voice', text: '', audio: new Blob(['x']) })).toBe('Voice dump')
+    expect(label({ source: 'share', text: '', url: null })).toBe('Link dump')
+    expect(label({ source: 'text', text: '' })).toBe('Dump')
+  })
+
+  it('keeps a photo dump, photos and capture id included, when its upload fails offline', async () => {
+    const photos = [new Blob(['a'], { type: 'image/jpeg' })]
+    const waiting = entry({ client_id: 'p1', source: 'photo', text: '', photos, capture_id: 'cap-1' })
+    const { deps, saved, removed } = fakeDeps({ p1: new TypeError('Failed to fetch') })
+    const result = await flushEntries([waiting], deps)
+    expect(result).toMatchObject({ failed: 1, offline: true })
+    expect(removed).toEqual([])
+    expect(saved).toHaveLength(1)
+    // The retry uploads the same photos to the same paths.
+    expect(saved[0]).toMatchObject({ client_id: 'p1', capture_id: 'cap-1', attempts: 1, last_error: 'Failed to fetch' })
+    expect(saved[0].photos).toBe(photos)
+  })
+
+  it('uploads a waiting photo dump on reconnect and clears it from the outbox', async () => {
+    const waiting = entry({ client_id: 'p2', source: 'photo', text: '', photos: [new Blob(['a'])], capture_id: 'cap-2' })
+    const { deps, uploaded, removed } = fakeDeps()
+    const result = await flushEntries([waiting], deps)
+    expect(uploaded).toEqual(['p2'])
+    expect(removed).toEqual(['p2'])
+    expect(result.uploaded).toHaveLength(1)
   })
 
   it('labels the waiting count and reads error messages', () => {

@@ -25,7 +25,7 @@ Tests: `npm run test:functions` (network mocked). Type check: `npm run check:fun
 
 Runs never do this; it needs the `supabase` CLI and the dashboard.
 
-1. Apply the migration `20261212180000_push_subscriptions.sql`.
+1. Apply the migration `20261212181000_push_subscriptions.sql`.
 
 2. Make a VAPID key pair once, on your own computer, and keep the private key secret:
 

@@ -26,6 +26,8 @@ import {
   nextJobStage,
   nextUpItems,
   nowItems,
+  isUrgent,
+  todoSections,
   oldestCapture,
   olderLeft,
   olderThanFilter,
@@ -517,5 +519,56 @@ describe('paging back through dumps', () => {
     expect(dumpCount(200, 57)).toBe('257 so far')
     expect(dumpCount(3, 0)).toBe('3 so far')
     expect(dumpCount(0, 0)).toBe('')
+  })
+})
+
+describe('To do page', () => {
+  it('counts pinned, high-priority, overdue and due-within-two-days items as urgent', () => {
+    expect(isUrgent(item({ pinned: true }), TODAY)).toBe(true)
+    expect(isUrgent(item({ priority: 'high' }), TODAY)).toBe(true)
+    expect(isUrgent(item({ due_on: '2026-11-01' }), TODAY)).toBe(true)
+    expect(isUrgent(item({ due_on: '2026-12-11' }), TODAY)).toBe(true)
+    expect(isUrgent(item({ due_on: '2026-12-12' }), TODAY)).toBe(false)
+    expect(isUrgent(item(), TODAY)).toBe(false)
+    expect(isUrgent(item({ priority: 'high', status: 'done' }), TODAY)).toBe(false)
+    expect(isUrgent(item({ priority: 'high', reviewed: false }), TODAY)).toBe(false)
+  })
+
+  it('puts overdue first, then by due date, then pinned and high priority', () => {
+    const high = item({ priority: 'high' })
+    const pinned = item({ pinned: true })
+    const tomorrow = item({ due_on: '2026-12-10' })
+    const overdueOld = item({ due_on: '2026-11-01' })
+    const overdueNew = item({ due_on: '2026-12-08' })
+    const today = item({ due_on: TODAY })
+    const { urgent } = todoSections([high, pinned, tomorrow, overdueNew, today, overdueOld], [], TODAY)
+    expect(urgent.map((i) => i.id)).toEqual([overdueOld.id, overdueNew.id, today.id, tomorrow.id, pinned.id, high.id])
+  })
+
+  it('groups the other open tasks under their categories in category order, Unfiled last', () => {
+    const work = category({ name: 'Work', sort: 2 })
+    const home = category({ name: 'Home', sort: 1 })
+    const empty = category({ name: 'Empty', sort: 3 })
+    const reading = category({ name: 'Papers', scope: 'reading' })
+    const dismissed = category({ name: 'Old', status: 'archived' })
+    const w1 = item({ category_id: work.id, created_at: '2026-12-02T10:00:00.000Z' })
+    const w2 = item({ category_id: work.id, due_on: '2026-12-20' })
+    const h1 = item({ category_id: home.id })
+    const loose = item()
+    const inDismissed = item({ category_id: dismissed.id })
+    const urgentWork = item({ category_id: work.id, priority: 'high' })
+    const idea = item({ kind: 'idea', status: 'new', category_id: work.id })
+    const article = item({ kind: 'article', status: 'unread', category_id: reading.id, priority: 'high' })
+    const done = item({ category_id: home.id, status: 'done' })
+    const { urgent, groups } = todoSections(
+      [w1, w2, h1, loose, inDismissed, urgentWork, idea, article, done],
+      [work, home, empty, reading, dismissed],
+      TODAY,
+    )
+    expect(urgent.map((i) => i.id)).toEqual([urgentWork.id])
+    expect(groups.map((g) => g.key)).toEqual([home.id, work.id, UNFILED])
+    expect(groups[1].items.map((i) => i.id)).toEqual([w2.id, w1.id])
+    expect(groups[2].items.map((i) => i.id).sort()).toEqual([loose.id, inDismissed.id].sort())
+    expect(groups[2].category).toBeNull()
   })
 })

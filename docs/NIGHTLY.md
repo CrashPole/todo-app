@@ -210,13 +210,13 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
 ### Paper notes: photograph a handwritten list
 The owner sometimes writes to-dos on paper. Take a photo in Kuteos and it becomes a dump like any other: read, sorted into tasks, reviewed in the tray. Gemini Flash already sorts dumps and reads handwriting in the same call, so this costs nothing new and counts toward the same daily limit (G2). Lines that are ticked or crossed out on paper come in as done (the `done` flag from P3).
 
-- **PH1 · `doing` (daytime thread, skip) · Photo capture.**
+- **PH1 · `done` · Photo capture.**
   - A camera button in the dump box next to the mic: `<input type="file" accept="image/*" capture="environment">` opens the camera on a phone and a file picker on a computer; pasting or dropping an image works too. Up to 4 photos per dump (a list over several pages).
   - Shrink each photo on the device before upload (longest side 2000 px, JPEG about 0.8, EXIF removed, so location never leaves the phone). Show thumbnails with a remove button.
   - Migration: `source` may be `photo`; a private `photos` bucket at `<user id>/<capture id>-<n>.jpg` with the same per-user policies as `voice` (8 MB a file, `image/jpeg`, `image/png`, `image/webp`); `captures.image_paths text[]`. db tests for the policies.
   - Offline: the photos wait in the outbox (V2) and upload on reconnect.
   - Unit tests for the resize and outbox logic. Needs a migration.
-- **PH2 · `todo` · after PH1 · Read the photo.**
+- **PH2 · `doing` (daytime thread, skip) · after PH1 · Read the photo.**
   - `process-capture` loads a photo dump's images from storage (service role, own folder only) and sends them to Gemini as inline image parts with the text prompt, asking it first to write out what the page says, line by line, then to sort it with the usual contract. The transcription is saved as the capture's `transcript`, so search, Dumps history and "related" work as for voice.
   - Prompt rules: one task per line or bullet; a tick, a strike-through or a crossed box means `done`; arrows and indents mean sub-points of the line above; dates written on the page become deadlines; words it can't read are marked `[?]` rather than guessed; a photo with no writing says so in plain words.
   - Check Google's documentation for the current image limits and the inline-data size before choosing sizes.
@@ -249,7 +249,7 @@ The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a
 - **ST1 · `needs-you` · Strava app.** The owner creates an API application at strava.com/settings/api and gives Claude the client id and secret for Supabase secrets.
 - **ST2 · `todo` · after ST1 and H2 · Strava.** Connect with Strava (OAuth through an Edge Function; tokens only on the server), sync runs into an `activities` table and `habit_logs`, weekly streak and km on Today, Strava's required button and mark.
 - **K1 · `done` · after M1 · Numbers.** The Numbers tab: a chart per habit and area, 7 days, 30 days, 12 months, plain SVG; CSV export of every log.
-- **K2 · `doing` (daytime thread, skip) · after K1 and J1 · Weekly review.** On Sundays: the week's numbers and a short journal prompt.
+- **K2 · `done` · after K1 and J1 · Weekly review.** On Sundays: the week's numbers and a short journal prompt.
 - **W1 · `doing` (daytime thread, skip) · after R1 · Notifications.** Morning reminder at the owner's time: web push (VAPID keys as secrets, subscriptions table, a scheduled Edge Function) and desktop notifications.
 
 ### Phase 6

@@ -32,7 +32,7 @@ import {
   correctionEvents,
   donePatch,
   dumpLink,
-  isAudioOnly,
+  isKeptUnsorted,
   isOlderCapture,
   ITEM_COLUMNS,
   keepOlderPages,
@@ -58,6 +58,7 @@ import {
 import { deviceTimeZone, profilePatch, type ProfileEdit } from './profile.ts'
 import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related.ts'
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
+import { MAX_PHOTOS, photoPaths } from './photo.ts'
 import { supabase } from './supabase.ts'
 import { quoteFields } from './quotes.ts'
 import { articleFromPick, type PaperFeedback, type PaperPick } from './papers.ts'
@@ -785,6 +786,28 @@ export async function addVoiceCapture(text: string, recording: Pick<Recording, '
   })
 }
 
+/**
+ * Saves a photo dump: up to four photos (already shrunk on this device) go to the
+ * `photos` bucket, with whatever was typed alongside. Without words it is kept as
+ * photos only and not sorted until reading photos is built (PH2).
+ */
+export async function addPhotoCapture(text: string, photos: readonly Blob[]): Promise<AddResult> {
+  const userId = state.userId
+  if (!userId) throw new Error('Not signed in')
+  if (!photos.length) throw new Error('No photos')
+  return saveDump({
+    client_id: uuid(),
+    user_id: userId,
+    source: 'photo',
+    text,
+    photos: photos.slice(0, MAX_PHOTOS),
+    // Chosen now so the photos' paths stay the same on every retry.
+    capture_id: uuid(),
+    created_at: new Date().toISOString(),
+    attempts: 0,
+  })
+}
+
 async function saveDump(entry: OutboxEntry): Promise<AddResult> {
   const kept = await putEntry(entry).then(
     () => true,
@@ -822,6 +845,18 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
         .upload(audioPath, entry.audio, { contentType: audioContentType(mime), upsert: true })
       if (upload.error) throw upload.error
     }
+    // Photos too; a retry overwrites the same paths, so none is ever left twice.
+    let imagePaths: string[] | null = null
+    if (entry.photos?.length) {
+      entry.capture_id ??= uuid()
+      imagePaths = photoPaths(entry.user_id, entry.capture_id, entry.photos.length)
+      for (const [i, photo] of entry.photos.entries()) {
+        const upload = await supabase.storage
+          .from('photos')
+          .upload(imagePaths[i], photo, { contentType: 'image/jpeg', upsert: true })
+        if (upload.error) throw upload.error
+      }
+    }
     const spoken = entry.source === 'voice'
     const { data, error } = await supabase
       .from('captures')
@@ -833,6 +868,7 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
         url: entry.url ?? null,
         transcript: spoken ? entry.text.trim() || null : null,
         audio_path: audioPath,
+        ...(imagePaths ? { image_paths: imagePaths } : {}),
         client_id: entry.client_id,
         created_at: entry.created_at,
       })
@@ -847,7 +883,7 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
     }
     if (!capture) throw new Error('The server did not return the dump')
     upsertRow('captures', capture as unknown as Record<string, unknown>)
-    if (capture.status === 'queued' && !isAudioOnly(capture)) void sortCapture(capture.id)
+    if (capture.status === 'queued' && !isKeptUnsorted(capture)) void sortCapture(capture.id)
     return capture
   } finally {
     uploading.delete(entry.client_id)
@@ -1029,7 +1065,7 @@ export async function recordingUrl(path: string): Promise<string> {
 }
 
 /**
- * Deletes a dump and its recording, and, if asked, the items from it still waiting in
+ * Deletes a dump and its recording or photos, and, if asked, the items from it still waiting in
  * "Just sorted". Items already reviewed are kept (the server unlinks them). The
  * recording goes first, so a deleted dump never leaves its audio behind.
  */
@@ -1044,6 +1080,14 @@ export async function deleteCapture(captureId: string, withUnreviewed: boolean):
     if (error) {
       console.warn("Kuteos: couldn't delete the recording", error)
       showToast("Couldn't delete the recording. Check your connection and try again.")
+      return false
+    }
+  }
+  if (capture.image_paths?.length) {
+    const { error } = await supabase.storage.from('photos').remove(capture.image_paths)
+    if (error) {
+      console.warn("Kuteos: couldn't delete the photos", error)
+      showToast("Couldn't delete the photos. Check your connection and try again.")
       return false
     }
   }

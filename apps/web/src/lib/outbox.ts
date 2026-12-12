@@ -10,13 +10,15 @@ import type { CaptureRow } from '@kuteos/core'
 export interface OutboxEntry {
   client_id: string
   user_id: string
-  source: 'text' | 'voice' | 'link' | 'share'
+  source: 'text' | 'voice' | 'link' | 'share' | 'photo'
   /** The typed text, or the transcript of a voice dump ('' if there is none). */
   text: string
   /** The link of a link dump; `text` is then everything that was typed, link included. */
   url?: string | null
   audio?: Blob | null
   audio_mime?: string | null
+  /** A photo dump's photos, already shrunk to JPEG; uploaded as <user>/<capture id>-<n>.jpg. */
+  photos?: Blob[] | null
   created_at: string
   attempts: number
   last_error?: string | null
@@ -24,11 +26,13 @@ export interface OutboxEntry {
   capture_id?: string | null
 }
 
-/** What the app shows for a waiting dump; the audio stays in IndexedDB. */
+/** What the app shows for a waiting dump; the audio and photos stay in IndexedDB. */
 export interface OutboxSummary {
   client_id: string
   source: OutboxEntry['source']
   preview: string
+  /** How many photos it holds (0 for other dumps). */
+  photos: number
   created_at: string
   attempts: number
   last_error: string | null
@@ -39,6 +43,7 @@ export function summarize(entry: OutboxEntry): OutboxSummary {
     client_id: entry.client_id,
     source: entry.source,
     preview: (entry.text.trim() || entry.url || '').slice(0, 200),
+    photos: entry.photos?.length ?? 0,
     created_at: entry.created_at,
     attempts: entry.attempts,
     last_error: entry.last_error ?? null,
@@ -67,6 +72,15 @@ export function isConnectionError(error: unknown, online = typeof navigator === 
 /** Waits between automatic retries: 30 s, 1 min, 2 min … up to 10 min. */
 export function retryDelay(attempts: number): number {
   return Math.min(30_000 * 2 ** Math.max(0, attempts - 1), 10 * 60_000)
+}
+
+/** How a waiting dump is named when it has no words to preview. */
+export function outboxLabel(summary: Pick<OutboxSummary, 'source' | 'preview' | 'photos'>): string {
+  if (summary.preview) return summary.preview
+  if (summary.source === 'voice') return 'Voice dump'
+  if (summary.source === 'photo') return summary.photos === 1 ? 'Photo dump' : `Photo dump · ${summary.photos} photos`
+  if (summary.source === 'link' || summary.source === 'share') return 'Link dump'
+  return 'Dump'
 }
 
 export function waitingLabel(count: number): string {

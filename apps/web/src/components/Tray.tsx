@@ -5,7 +5,8 @@ import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, ChevronDown, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { detailsButtonLabel } from '../lib/details.ts'
-import { byNewest, captureState, isAudioOnly, linkHost, waitingNote } from '../lib/logic.ts'
+import { byNewest, captureState, isKeptUnsorted, linkHost, waitingNote } from '../lib/logic.ts'
+import { outboxLabel } from '../lib/outbox.ts'
 import {
   acceptItems,
   deleteItem,
@@ -97,7 +98,7 @@ export function CaptureError({ capture }: { capture: CaptureRow }) {
 export function PendingCaptures() {
   const { captures, outbox } = useAppState()
   const pending = useMemo(
-    () => captures.filter((c) => c.status !== 'done' && !isAudioOnly(c)).sort(byNewest).slice(0, 5),
+    () => captures.filter((c) => c.status !== 'done' && !isKeptUnsorted(c)).sort(byNewest).slice(0, 5),
     [captures],
   )
   if (!pending.length && !outbox.length) return null
@@ -106,7 +107,7 @@ export function PendingCaptures() {
       {outbox.map((o) => (
         <div key={o.client_id} className="pending-row">
           <p className="pending-text">
-            {o.preview || (o.source === 'voice' ? 'Voice dump' : o.source === 'link' || o.source === 'share' ? 'Link dump' : 'Dump')}
+            {outboxLabel(o)}
           </p>
           <div className="pending-foot">
             <span className="pill pill-waiting" title={o.last_error ?? undefined}>

@@ -2,13 +2,26 @@
 // The draft is kept on this device until it is saved, so nothing typed is lost.
 // The mic writes what you say into the box live (where the browser can) and keeps
 // the audio; the text can be edited before it is saved.
-import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Link2, Mic, Square, X } from 'lucide-react'
+// The camera adds up to four photos of a paper list (also by pasting or dropping an
+// image); each is shrunk on this device, without its EXIF, before it is kept.
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
+import { Camera, Link2, Mic, Square, X } from 'lucide-react'
 import { CAPTURE_EVENT } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
 import { loadDraft, saveDraft } from '../lib/draft.ts'
 import { claimShare, mergeShare } from '../lib/share.ts'
-import { addCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
+import { addCapture, addPhotoCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
+import { addPhotos, imageFiles, MAX_PHOTOS, PHOTO_UNREADABLE, shrinkPhoto, tooManyNotice } from '../lib/photo.ts'
 import {
   composeText,
   formatDuration,
@@ -31,6 +44,23 @@ function useObjectUrl(blob: Blob | null | undefined): string | null {
   return url
 }
 
+interface Photo {
+  id: number
+  blob: Blob
+}
+
+function PhotoThumb({ photo, n, onRemove }: { photo: Photo; n: number; onRemove: () => void }) {
+  const url = useObjectUrl(photo.blob)
+  return (
+    <li className="photo-thumb">
+      {url ? <img src={url} alt={`Photo ${n}`} /> : null}
+      <button type="button" className="photo-remove" onClick={onRemove} aria-label={`Remove photo ${n}`} title="Remove">
+        <X size={14} />
+      </button>
+    </li>
+  )
+}
+
 export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const userId = useAppState().userId
   const [text, setText] = useState('')
@@ -51,6 +81,17 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const audioUrl = useObjectUrl(recording?.blob)
   const [now, setNow] = useState(() => Date.now())
   const live = voice.status !== 'idle'
+
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const photosRef = useRef<Photo[]>([])
+  photosRef.current = photos
+  const nextPhotoId = useRef(1)
+  // Photos being shrunk right now; they count toward the four.
+  const [preparing, setPreparing] = useState(0)
+  const preparingRef = useRef(0)
+  const [photoNote, setPhotoNote] = useState<string | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
 
   useEffect(() => {
     // Show this account's draft (and none at all while nobody is known), plus anything
@@ -75,6 +116,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
       setInfo('Shared into the box. Save it when it looks right.')
     }
     setText(draft)
+    setPhotos([])
     setOwner(userId)
   }, [userId])
   useEffect(() => {
@@ -140,21 +182,75 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     session.current?.stop()
   }
 
+  /** Shrinks and adds picked, pasted or dropped images, up to four per dump. */
+  async function takePhotos(files: readonly Blob[]) {
+    const images = imageFiles(files)
+    if (!images.length) return
+    const room = Math.max(0, MAX_PHOTOS - photosRef.current.length - preparingRef.current)
+    const taken = images.slice(0, room)
+    let note = tooManyNotice(images.length - taken.length)
+    setError(null)
+    setInfo(null)
+    preparingRef.current += taken.length
+    setPreparing(preparingRef.current)
+    for (const file of taken) {
+      try {
+        const blob = await shrinkPhoto(file)
+        if (!mounted.current) return
+        const photo = { id: nextPhotoId.current++, blob }
+        setPhotos((current) => addPhotos(current, [photo]).photos)
+      } catch (err) {
+        console.warn('Kuteos: could not read a photo', err)
+        note = PHOTO_UNREADABLE
+      } finally {
+        preparingRef.current -= 1
+        if (mounted.current) setPreparing(preparingRef.current)
+      }
+    }
+    if (mounted.current) setPhotoNote(note)
+  }
+
+  function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+    const images = imageFiles(e.clipboardData?.files)
+    if (!images.length || live || recording) return
+    e.preventDefault()
+    void takePhotos(images)
+  }
+
+  const takesDrop = (e: DragEvent) => !live && !recording && Array.from(e.dataTransfer?.types ?? []).includes('Files')
+  function onDragOver(e: DragEvent<HTMLFormElement>) {
+    if (!takesDrop(e)) return
+    e.preventDefault()
+    setDragging(true)
+  }
+  function onDrop(e: DragEvent<HTMLFormElement>) {
+    setDragging(false)
+    if (!takesDrop(e)) return
+    const images = imageFiles(e.dataTransfer.files)
+    if (!images.length) return
+    e.preventDefault()
+    void takePhotos(images)
+  }
+
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     const dump = text.trim()
-    if ((!dump && !recording) || busy || live) return
+    if ((!dump && !recording && !photos.length) || busy || live || preparing) return
     setBusy(true)
     setError(null)
     setInfo(null)
     try {
-      const { queued } = recording
-        ? await addVoiceCapture(dump, recording)
-        : await addCapture(dump, { shared: fromShare.current })
+      const { queued } = photos.length
+        ? await addPhotoCapture(dump, photos.map((p) => p.blob))
+        : recording
+          ? await addVoiceCapture(dump, recording)
+          : await addCapture(dump, { shared: fromShare.current })
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       fromShare.current = false
       setText('')
       setRecording(null)
+      setPhotos([])
+      setPhotoNote(null)
       dispatch({ type: 'dismiss' })
     } catch (err) {
       console.warn('Kuteos: could not save dump', err)
@@ -173,10 +269,21 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
 
   const shown = live ? composeText(voice) : text
   const elapsed = voice.startedAt ? formatDuration(now - voice.startedAt) : '0:00'
-  const link = useMemo(() => (recording || live ? null : dumpLink(text)), [text, recording, live])
+  const hasPhotos = photos.length > 0
+  const link = useMemo(
+    () => (recording || live || hasPhotos ? null : dumpLink(text)),
+    [text, recording, live, hasPhotos],
+  )
+  const photoRoom = MAX_PHOTOS - photos.length - preparing
 
   return (
-    <form className={live ? 'dump recording' : 'dump'} onSubmit={submit}>
+    <form
+      className={['dump', live ? 'recording' : '', dragging ? 'dropping' : ''].filter(Boolean).join(' ')}
+      onSubmit={submit}
+      onDragOver={onDragOver}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+    >
       <label htmlFor="dump-text" className="sr-only">
         Brain dump
       </label>
@@ -191,6 +298,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           setInfo(null)
         }}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
         placeholder={
           live && voice.liveText
             ? 'Listening… your words appear here.'
@@ -229,6 +337,37 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           {!text.trim() ? <p className="hint">No words yet, so it will be saved as audio only.</p> : null}
         </div>
       ) : null}
+      {hasPhotos || preparing ? (
+        <div className="dump-photos-tray">
+          <ul className="photo-thumbs" aria-label="Photos in this dump">
+            {photos.map((photo, i) => (
+              <PhotoThumb
+                key={photo.id}
+                photo={photo}
+                n={i + 1}
+                onRemove={() => {
+                  setPhotos((current) => current.filter((p) => p.id !== photo.id))
+                  setPhotoNote(null)
+                }}
+              />
+            ))}
+            {Array.from({ length: preparing }, (_, i) => (
+              <li key={`preparing-${i}`} className="photo-thumb preparing" aria-label="Getting the photo ready" />
+            ))}
+          </ul>
+          {!text.trim() && hasPhotos ? (
+            <p className="hint">No words yet, so it will be saved as photo. Reading photos comes soon.</p>
+          ) : null}
+        </div>
+      ) : null}
+      {photoNote ? (
+        <p className="voice-note">
+          <span>{photoNote}</span>
+          <button type="button" className="ghost small" onClick={() => setPhotoNote(null)} aria-label="Dismiss">
+            <X size={14} />
+          </button>
+        </p>
+      ) : null}
       <div className="dump-foot">
         {live ? (
           <span className="voice-live" role="status">
@@ -256,6 +395,29 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
           <span className="hint">{isMac ? '⌘' : 'Ctrl'} + Enter to save</span>
         )}
         <div className="dump-actions">
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? [])
+              e.target.value = ''
+              void takePhotos(files)
+            }}
+          />
+          <button
+            type="button"
+            className="mic"
+            onClick={() => picker.current?.click()}
+            disabled={busy || live || Boolean(recording) || photoRoom <= 0}
+            aria-label="Add a photo of a paper list"
+            title={photoRoom <= 0 ? `Up to ${MAX_PHOTOS} photos per dump` : 'Add a photo of a paper list'}
+          >
+            <Camera size={18} />
+          </button>
           {support.record || support.liveText ? (
             live ? (
               <button
@@ -273,7 +435,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
                 type="button"
                 className="mic"
                 onClick={() => void startRecording()}
-                disabled={busy}
+                disabled={busy || hasPhotos || preparing > 0}
                 aria-label="Record a voice dump"
                 title="Record a voice dump"
               >
@@ -281,7 +443,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
               </button>
             )
           ) : null}
-          <button type="submit" className="primary" disabled={busy || live || (!text.trim() && !recording)}>
+          <button type="submit" className="primary" disabled={busy || live || preparing > 0 || (!text.trim() && !recording && !hasPhotos)}>
             {busy ? 'Saving…' : link ? 'Save link' : 'Dump it'}
           </button>
         </div>
