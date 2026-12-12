@@ -19,6 +19,7 @@ import { Camera, ImagePlus, Link2, Mic, Square, X } from 'lucide-react'
 import { CAPTURE_EVENT, isDesktop } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
 import { loadDraft, saveDraft } from '../lib/draft.ts'
+import { isMac } from '../lib/keys.ts'
 import { SHARE_EVENT } from '../lib/native.ts'
 import { claimShare, mergeShare } from '../lib/share.ts'
 import { addCapture, addPhotoCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
@@ -37,7 +38,6 @@ import {
   type VoiceSession,
 } from '../lib/voice.ts'
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
 /** An object URL for a blob, revoked when the blob changes or the component goes. */
 function useObjectUrl(blob: Blob | null | undefined): string | null {

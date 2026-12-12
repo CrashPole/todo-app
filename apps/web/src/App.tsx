@@ -4,6 +4,7 @@ import { Auth, NewPassword } from './components/Auth.tsx'
 import { SearchModal } from './components/SearchModal.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
+import { searchShortcut } from './lib/keys.ts'
 import { keepForDumpBox, SHARE_EVENT, watchNativeShares } from './lib/native.ts'
 import { addCapture, closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
 import {
@@ -253,12 +254,12 @@ function Shell({ email }: { email: string }) {
           <button
             type="button"
             className="search-btn"
-            aria-label="Search (⌘K)"
-            title="Search (⌘K)"
+            aria-label={`Search (${searchShortcut()})`}
+            title={`Search (${searchShortcut()})`}
             onClick={() => setSearchOpen(true)}
           >
             <Search size={18} strokeWidth={1.8} />
-            <kbd className="search-kbd">⌘K</kbd>
+            <kbd className="search-kbd">{searchShortcut()}</kbd>
           </button>
           <Account email={email} sync={sync} />
         </div>

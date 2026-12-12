@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { whenLabel } from '../lib/logic.ts'
 import { searchAll, type CaptureHit, type CategoryHit, type ItemHit, type QuickPage } from '../lib/search.ts'
 import { setDone, useAppState } from '../lib/store.ts'
+import { searchShortcut } from '../lib/keys.ts'
 
 type Entry =
   | { id: string; group: 'items'; hit: ItemHit }
@@ -330,7 +331,7 @@ export function SearchModal({ open, onClose }: { open: boolean; onClose: () => v
 
         <div className="search-foot muted small">
           <span>↑↓ move · ↵ open · Esc close</span>
-          <span>⌘K</span>
+          <span>{searchShortcut()}</span>
         </div>
       </div>
     </div>

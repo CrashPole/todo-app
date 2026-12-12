@@ -275,18 +275,19 @@ Claude went through every screen signed in, at desktop and phone width, after th
 - **B2 · `todo` · after B1 · Better shelf suggestions.** This week's suggestion is "Treaty Occupationay Toxicology" (a misspelt Open Library record) "on Artificial intelligence in military and defence". The subject search in `shelf-suggest/suggest.ts` takes the first Open Library hit.
   - A book found by subject must share at least two of the interest's main words with its title or subjects, be in English, and have more than one edition or some ratings. Prefer books the AI names by title and author; fall back to a subject search only when that fails, and say nothing rather than suggest a poor match.
   - Tests with mocked Open Library answers, including the junk record above. Needs a function deploy.
-- **T2 · `todo` · after U1 · A shorter Today.** On a phone the dump box is the fifth thing down. The evening practices show four times: the "0 of 2 evening practices" pill, the Gratitude and Journal cards, the streak chips, and the "Habits today" list. "Today in numbers" and "This week in numbers" sit apart with overlapping figures.
+- **T2 · `done` (Gemini, on the Mac) · after U1 · A shorter Today.** On a phone the dump box is the fifth thing down. The evening practices show four times: the "0 of 2 evening practices" pill, the Gratitude and Journal cards, the streak chips, and the "Habits today" list. "Today in numbers" and "This week in numbers" sit apart with overlapping figures.
   - Order: greeting, dump box, Next (with "34 new to check" when there are some), the routine's open practices as cards (streak on each card), then one numbers row with today and this week together.
   - Drop the separate streak chip row; the "Habits today" list moves to Practice, which already has it. Rename "All of Now" to "All of To do".
   - Keep every block's data as it is; this is layout only. Update the Today tests that look for removed text.
   - Already done by Gemini's Today design pass (merged with #53): the streak chips are gone, the link reads "All to-dos", and Weather with the quote, Next with Habits, and the article with News sit in pairs on wide screens. Still to do: the dump box near the top on a phone (in the evening it comes after the practice cards and "Today in numbers"); the new-items tray now shows on Today too, so keep it to the short strip there or link to To do instead; one numbers row; Habits today off Today.
-- **V1 · `gemini` · Small visual fixes.** The look only, nothing the app does:
+- **VF1 · `done` (Gemini, on the Mac) · Small visual fixes.** The look only, nothing the app does:
   - The Do tab's count badge sits on top of its icon and label in the desktop header.
   - Jobs and the Idea map use a wider page than the other screens, so the header jumps sideways when you open them.
   - The Quotes and Shelf add forms are indented from their heading and narrower than the list below.
   - Rain's place field is a plain grey box in dark mode; style it like the other fields, and make "Use my location" look like a button.
   - At 390 px the Read sub-tabs run off the right edge ("Shelf" is hidden) with no hint they scroll. Make all five fit, or fade the edge.
   - Weekly review opens on last week; on the last day of a week, or once this week has some numbers, open on this week.
+- **SR1 · `done` (Gemini, unasked, merged after review) · Quick search.** ⌘K or Ctrl K, `/`, or the search button in the header opens a search across tasks, categories, dumps and pages, all on the device (`lib/search.ts`, `SearchModal.tsx`). Journal and gratitude entries are left out on purpose.
 
 ## Setup (done once)
 ### Windows PC
