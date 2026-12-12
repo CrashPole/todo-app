@@ -24,7 +24,7 @@ Runs follow these exactly and never edit this section.
 
 1. **Never** do any of the following:
    - merge a pull request, or push to any branch other than `nightly` (the lock script alone also writes `nightly-lock`);
-   - run `deploy:next`, `deploy:classic` or `gh-pages`;
+   - run `deploy:site` or `gh-pages`;
    - run a `supabase` command that touches the hosted project (`deploy`, `db push`, `secrets`, `link`, `login`), or open the Supabase dashboard;
    - run `sorter:samples` or anything else that calls a paid API;
    - sign in to anything;
@@ -84,7 +84,7 @@ How to apply it:
 
 ## Morning review
 - **Where to look:** the draft pull request and its newest comment, from GitHub on a phone or computer.
-- **To accept the work,** ask the "Kuteos (Windows)" thread to review and merge the nightly pull request. That session also deploys any functions and applies any migrations, with the owner's OK, and publishes `/next/`.
+- **To accept the work,** ask the "Kuteos (Windows)" thread to review and merge the nightly pull request. That session also deploys any functions and applies any migrations, with the owner's OK, and publishes kuteos.com.
 - **Merge with a merge commit, never a squash.** `nightly` is long-lived and merges `kuteos-2` back in every night.
 
 ## Queue
@@ -253,7 +253,7 @@ The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a
 - **W1 · `done` · after R1 · Notifications.** Morning reminder at the owner's time: web push (VAPID keys as secrets, subscriptions table, a scheduled Edge Function) and desktop notifications.
 
 ### Phase 6
-- **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
+- **S1 · `done` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
 
 ## Setup (done once)
 ### Windows PC

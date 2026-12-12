@@ -48,7 +48,7 @@ Runs never do this; it needs the `supabase` CLI and the dashboard.
    ```
 
 5. Build the web app with the **public** key, so Settings can turn reminders on:
-   `VITE_VAPID_PUBLIC_KEY=<publicKey> npm run deploy:next` (or put it in `apps/web/.env.local`).
+   `VITE_VAPID_PUBLIC_KEY=<publicKey> npm run deploy:site` (or put it in `apps/web/.env.local`).
    Without it, Settings says reminders aren't set up yet.
 
 6. Schedule it. The repository doesn't use `pg_cron` or `pg_net` yet, so this is not in a
