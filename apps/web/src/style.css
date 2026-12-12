@@ -2226,3 +2226,55 @@ a.article-title:hover {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* ---------- Settings ---------- */
+
+.settings {
+  max-width: 560px;
+}
+
+.settings-group {
+  margin-bottom: var(--space-6);
+}
+
+.settings-group h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.settings-feeds {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-feeds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-feed-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.settings-add .field {
+  flex: 1;
+}
+
+.menu a.ghost {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 2px;
+}
