@@ -1,0 +1,89 @@
+// Today, the new home: greeting, capture, streaks, the next three things and today's
+// habits. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
+import { useEffect, useMemo, useState } from 'react'
+import { DumpBox } from '../components/DumpBox.tsx'
+import { HabitList } from '../components/Habits.tsx'
+import { ItemRowView } from '../components/Item.tsx'
+import { PendingCaptures } from '../components/Tray.tsx'
+import { localDate } from '../lib/logic.ts'
+import { deviceTimeZone } from '../lib/profile.ts'
+import { habitToday, useAppState } from '../lib/store.ts'
+import { activeHabits, greeting, nextThings, streakChips, streakText } from '../lib/today.ts'
+
+/** The current time, updated every minute so the greeting turns with the day. */
+export function useMinute(): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
+}
+
+export function TodayView() {
+  const { items, habits, habitLogs, profile, ready } = useAppState()
+  const now = useMinute()
+  const hello = greeting(now, profile?.time_zone ?? deviceTimeZone())
+  const today = habitToday()
+  const itemDay = localDate(now)
+  const next = useMemo(() => nextThings(items, itemDay), [items, itemDay])
+  const chips = useMemo(() => streakChips(habits, habitLogs, today), [habits, habitLogs, today])
+  const list = useMemo(() => activeHabits(habits), [habits])
+
+  return (
+    <>
+      <section className="today-greeting" aria-labelledby="today-heading">
+        <h2 id="today-heading">{hello.hello}</h2>
+        <p className="muted">{hello.date}</p>
+      </section>
+
+      <DumpBox />
+      <PendingCaptures />
+
+      {chips.length > 0 && (
+        <section aria-label="Streaks">
+          <ul className="chips today-streaks">
+            {chips.map((c) => (
+              <li key={c.key}>
+                <a className="chip today-streak" href="#practice">
+                  <span>{c.name}</span>
+                  <span className="muted">{streakText(c.streak, c.unit)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="today-next-heading">
+        <div className="section-head">
+          <h2 id="today-next-heading">Next</h2>
+          <a className="muted small" href="#now">
+            All of Now
+          </a>
+        </div>
+        {next.length > 0 ? (
+          <ul className="items">
+            {next.map((item) => (
+              <ItemRowView key={item.id} item={item} />
+            ))}
+          </ul>
+        ) : (
+          ready && <p className="empty">Nothing pressing. Dump whatever is on your mind above.</p>
+        )}
+      </section>
+
+      {list.length > 0 && (
+        <section aria-labelledby="today-habits-heading">
+          <div className="section-head">
+            <h2 id="today-habits-heading">Habits today</h2>
+            <a className="muted small" href="#practice">
+              Practice
+            </a>
+          </div>
+          <HabitList habits={list} logs={habitLogs} today={today} />
+        </section>
+      )}
+    </>
+  )
+}
