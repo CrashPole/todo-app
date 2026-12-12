@@ -1,6 +1,6 @@
 # Kuteos for iPhone
 
-A [Capacitor](https://capacitorjs.com) wrapper around the web app (`apps/web`), with a **Share Extension**: share a link or text from Instagram, Substack, Safari or any app, choose **Kuteos**, and it is in the dump box the next time you open Kuteos, ready to check and send.
+A [Capacitor](https://capacitorjs.com) wrapper around the web app (`apps/web`), with a **Share Extension**: share a link or text from Instagram, Substack, Safari or any app and choose **Kuteos**. The next time you open Kuteos it is saved as a dump, and the sorter files an article in **Read** (a job ad goes to Jobs).
 
 It is installed from this Mac with a free Apple account, not from the App Store.
 
@@ -30,8 +30,9 @@ To work in Xcode instead: `npm run build -w @kuteos/ios`, then `npm run open -w 
 App identifiers are unique across all Apple accounts. Change `KUTEOS_BUNDLE_ID` (now `com.kuteos.app`) in the **App** project's **Build Settings**, under User-Defined. Both targets and the shared App Group follow it.
 
 ## How sharing works
-- `ShareExtension/ShareViewController.swift` keeps the shared link, text and title in an App Group (`Shared/SharedQueue.swift`) and closes. Nothing is sent from the share menu.
-- When the app opens or comes back to the front, `App/KuteosSharePlugin.swift` hands the queue to the web app, where `apps/web/src/lib/native.ts` puts it into the dump box, after any unsent draft.
+- `ShareExtension/ShareViewController.swift` keeps the shared link, text and title in an App Group (`Shared/SharedQueue.swift`) and closes. Nothing is sent from the share menu itself.
+- When the app opens or comes back to the front with someone signed in, `App/KuteosSharePlugin.swift` hands the queue to the web app. `apps/web/src/lib/native.ts` saves each share as a `share` dump, which works offline too, and shows a short message with **Open Read**. Only a share that can't be kept even on the phone goes into the dump box instead.
+- `App/MainViewController.swift` registers that plugin. `App/SceneDelegate.swift` must start the app with it, not with Capacitor's own `CAPBridgeViewController`.
 - If Kuteos isn't in the share menu, scroll the row of apps to the end, tap **More** and turn Kuteos on.
 
 ## Good to know

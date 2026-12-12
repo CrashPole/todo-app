@@ -1,7 +1,8 @@
 // The iPhone app (apps/ios) runs this same web app inside Capacitor. Its Share Extension
-// keeps links and text shared from other apps; when the app opens or comes back to the
-// front, they are taken here and go into the dump box (through share.ts), for the user
-// to check and send. Nothing is sent on its own.
+// keeps links and text shared from other apps; once someone is signed in, and whenever the
+// app comes back to the front, they are taken here and saved as `share` dumps straight
+// away, so a shared article is sorted into Read without a stop in the dump box. Only a
+// share that can't be kept even on this device goes into the dump box instead (share.ts).
 
 import { mergeShare, parseShare, SHARE_KEY } from './share.ts'
 
@@ -28,9 +29,15 @@ interface KuteosSharePlugin {
 }
 
 let plugin: Promise<KuteosSharePlugin> | null = null
-function kuteosShare(): Promise<KuteosSharePlugin> {
-  plugin ??= import('@capacitor/core').then(({ registerPlugin }) => registerPlugin<KuteosSharePlugin>('KuteosShare'))
-  return plugin
+/** Takes what the Share Extension kept (and empties its queue). */
+function takeFromApp(): Promise<{ items: NativeShare[] }> {
+  plugin ??= import('@capacitor/core').then(({ registerPlugin }) => {
+    const share = registerPlugin<KuteosSharePlugin>('KuteosShare')
+    // Not the plugin itself: a Capacitor plugin answers to any method name, `then` included,
+    // so a promise of one never settles.
+    return { take: () => share.take() }
+  })
+  return plugin.then((p) => p.take())
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
@@ -50,32 +57,80 @@ export function nativeSharesText(items: NativeShare[]): string | null {
   return text || null
 }
 
-/** Adds the shares to the kept share (as takeShare does). True if anything was added. */
-export function keepNativeShares(items: NativeShare[], store: Store): boolean {
-  const shared = nativeSharesText(items)
-  if (!shared) return false
-  store.setItem(SHARE_KEY, mergeShare(store.getItem(SHARE_KEY) ?? '', shared))
-  return true
+/** Puts a share into the kept share (as takeShare does), for the dump box to take. */
+export function keepForDumpBox(text: string, store: Store): void {
+  store.setItem(SHARE_KEY, mergeShare(store.getItem(SHARE_KEY) ?? '', text))
 }
 
-async function takeShares(): Promise<void> {
-  try {
-    const { items } = await (await kuteosShare()).take()
-    if (!keepNativeShares(Array.isArray(items) ? items : [], sessionStorage)) return
-    window.dispatchEvent(new Event(SHARE_EVENT))
-    // The screen with the dump box, as the desktop app's shortcut opens it (App.tsx).
-    window.location.hash = '#now'
-  } catch (error) {
-    console.warn('Kuteos: could not take what was shared', error)
+/** Saving what was shared: App.tsx passes the real ones (addCapture and the dump box). */
+export interface ShareSaver {
+  /** Saves one share as a dump. Throws only if it couldn't be kept anywhere. */
+  save(text: string): Promise<unknown>
+  /** The fallback: into the dump box, to send by hand. */
+  keep(text: string): void
+}
+
+/** Saves each share as its own dump, oldest first. Returns how many were saved and kept. */
+export async function saveNativeShares(
+  items: NativeShare[],
+  saver: ShareSaver,
+): Promise<{ saved: number; kept: number }> {
+  let saved = 0
+  let kept = 0
+  for (const item of items) {
+    const text = nativeSharesText([item])
+    if (!text) continue
+    try {
+      await saver.save(text)
+      saved++
+    } catch {
+      saver.keep(text)
+      kept++
+    }
   }
+  return { saved, kept }
 }
 
-/** In the iPhone app: takes shares now, and again whenever the app comes back to the front. */
-export async function watchNativeShares(): Promise<void> {
-  if (!isNativeApp) return
-  await takeShares()
-  const { App } = await import('@capacitor/app')
-  await App.addListener('appStateChange', ({ isActive }) => {
-    if (isActive) void takeShares()
-  })
+/** The short message after saving, or null when nothing was shared. */
+export function savedNotice({ saved, kept }: { saved: number; kept: number }): string | null {
+  if (kept) return saved ? 'Some shares are saved; the rest are in the dump box to send.' : 'What you shared is in the dump box to send.'
+  if (!saved) return null
+  return saved === 1 ? 'Saved what you shared. Kuteos is filing it in Read.' : `Saved ${saved} shares. Kuteos is filing them in Read.`
+}
+
+/**
+ * In the iPhone app, for the signed-in user: takes and saves shares now, and again whenever
+ * the app comes back to the front. Returns a clean-up for sign-out.
+ */
+export function watchNativeShares(
+  saver: ShareSaver,
+  notify: (text: string, inRead: boolean) => void,
+): () => void {
+  if (!isNativeApp) return () => {}
+  let stopped = false
+  let busy = false
+  const take = async () => {
+    if (stopped || busy) return
+    busy = true
+    try {
+      const { items } = await takeFromApp()
+      const result = await saveNativeShares(Array.isArray(items) ? items : [], saver)
+      const notice = savedNotice(result)
+      if (notice) notify(notice, result.kept === 0)
+    } catch (error) {
+      console.warn('Kuteos: could not take what was shared', error)
+    } finally {
+      busy = false
+    }
+  }
+  void take()
+  const listener = import('@capacitor/app').then(({ App }) =>
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void take()
+    }),
+  )
+  return () => {
+    stopped = true
+    void listener.then((l) => l.remove())
+  }
 }

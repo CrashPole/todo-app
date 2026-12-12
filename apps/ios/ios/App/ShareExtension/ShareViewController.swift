@@ -2,7 +2,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// "Kuteos" in the share menu: keeps the shared link or text for the app, says so, and closes.
-/// Nothing is sent from here: the next time Kuteos opens, it is in the dump box to check and send.
+/// Nothing is sent from here: the next time Kuteos opens, it saves it and files it in Read.
 class ShareViewController: UIViewController {
     private let label = UILabel()
 
@@ -60,7 +60,7 @@ class ShareViewController: UIViewController {
         let saved = !nothing && SharedQueue.add(title: title, text: text, url: url)
         await MainActor.run {
             label.text = saved
-                ? "Saved. It will be in the dump box when you open Kuteos."
+                ? "Saved. Kuteos files it in Read when you next open it."
                 : nothing ? "There was nothing Kuteos could keep." : "Kuteos couldn't save this. Open Kuteos and paste it instead."
         }
         try? await Task.sleep(nanoseconds: 1_300_000_000)

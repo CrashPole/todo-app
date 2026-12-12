@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
-import { closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
+import { keepForDumpBox, SHARE_EVENT, watchNativeShares } from './lib/native.ts'
+import { addCapture, closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
 import {
   doHref,
   doSubTab,
@@ -70,6 +71,23 @@ export function App() {
       void closeUser(true)
     }
   }, [userId, auth.status])
+
+  useEffect(() => {
+    // The iPhone app: what was shared into Kuteos is saved and sorted into Read.
+    if (!userId) return
+    return watchNativeShares(
+      {
+        save: (text) => addCapture(text, { shared: true }),
+        keep: (text) => {
+          keepForDumpBox(text, sessionStorage)
+          window.dispatchEvent(new Event(SHARE_EVENT))
+          window.location.hash = '#now'
+        },
+      },
+      (text, inRead) =>
+        showToast(text, inRead ? { label: 'Open Read', run: () => (window.location.hash = '#reading') } : undefined),
+    )
+  }, [userId])
 
   if (auth.status === 'out') return <Auth />
   if (auth.status === 'in' && recovering) {
