@@ -1,10 +1,10 @@
-// Dumps still being sorted, and the "Just sorted" tray of items waiting for a quick
-// look: keep, rename, move to another category or kind, set a due date, person or
-// priority, or delete.
+// Dumps still being sorted, and the tray of new items from your dumps: the newest few, one
+// line each, to keep or remove at a glance, with a toggle to rename, move to another category
+// or kind, or set a due date, person or priority. Reviewing is optional: new tasks are already
+// on the To do list with a "New" mark.
 import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, ChevronDown, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
-import { detailsButtonLabel } from '../lib/details.ts'
 import {
   byNewest,
   canReRead,
@@ -13,6 +13,7 @@ import {
   isPhotoDump,
   linkHost,
   retryLabel,
+  TRAY_PREVIEW,
   waitingNote,
 } from '../lib/logic.ts'
 import { outboxLabel } from '../lib/outbox.ts'
@@ -124,7 +125,7 @@ export function ReReadButton({
       <div className="dump-reread" role="group" aria-label="Read these photos again">
         <p>
           Read {capture.image_paths?.length === 1 ? 'this photo' : 'these photos'} again? Items you already kept stay;
-          anything still in &ldquo;Just sorted&rdquo; is replaced. Counts toward today&apos;s sort limit.
+          any still marked New are replaced. Counts toward today&apos;s sort limit.
         </p>
         <div className="dump-delete-actions">
           <button type="button" className="ghost small" onClick={() => setAsking(false)} disabled={busy}>
@@ -226,57 +227,58 @@ function TrayItem({ item }: { item: ItemRow }) {
   }
   return (
     <li className="tray-item">
-      <input
-        className="tray-title"
-        aria-label="Title"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={saveTitle}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      />
-      {item.body && <p className="tray-body">{item.body}</p>}
-      <ItemLinkLine item={item} />
-      <ItemMeta item={item} showKind={false} />
-      <SuggestedCategoryHint item={item} />
-      <LinkList item={item} />
-      <div className="tray-actions">
-        <div className="chips">
-          <CategoryPicker item={item} />
-          <KindPicker item={item} />
-          <button
-            type="button"
-            className="chip tray-more"
-            aria-expanded={more}
-            aria-controls={detailsId}
-            onClick={() => setMore((v) => !v)}
-          >
-            {more ? 'Hide details' : detailsButtonLabel(item)}
-            <ChevronDown size={14} className={more ? 'flip' : undefined} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="tray-buttons">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Delete "${item.title}"`}
-            onClick={() => void deleteItem(item.id)}
-          >
-            <Trash2 size={17} />
-          </button>
-          <button
-            type="button"
-            className="keep"
-            aria-label={`Keep "${item.title}"`}
-            onClick={() => void acceptItems([item.id])}
-          >
-            <Check size={16} strokeWidth={2.4} />
-            Keep
-          </button>
-        </div>
+      <div className="tray-row">
+        <button
+          type="button"
+          className="tray-main"
+          aria-expanded={more}
+          aria-controls={detailsId}
+          onClick={() => setMore((v) => !v)}
+        >
+          <span className="tray-name">{item.title}</span>
+          <ItemMeta item={item} showCategory />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={`Remove "${item.title}"`}
+          onClick={() => void deleteItem(item.id)}
+        >
+          <Trash2 size={17} />
+        </button>
+        <button type="button" className="keep" aria-label={`Keep "${item.title}"`} onClick={() => void acceptItems([item.id])}>
+          <Check size={16} strokeWidth={2.4} />
+          Keep
+        </button>
       </div>
+      <ItemLinkLine item={item} />
+      <SuggestedCategoryHint item={item} />
       {more && (
-        <div id={detailsId} className="tray-details editor-grid" role="group" aria-label={`Details for "${item.title}"`}>
-          <DetailFields item={item} />
+        <div id={detailsId} className="tray-details" role="group" aria-label={`Edit "${item.title}"`}>
+          <label className="field">
+            <span>Title</span>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={saveTitle}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+          </label>
+          {item.body && <p className="tray-body">{item.body}</p>}
+          <div className="chips">
+            <CategoryPicker item={item} />
+            <KindPicker item={item} />
+          </div>
+          <div className="editor-grid tray-fields">
+            <DetailFields item={item} />
+          </div>
+          <LinkList item={item} />
+          <div className="tray-detail-actions">
+            <button type="button" className="ghost small" onClick={() => setMore(false)}>
+              <ChevronDown size={14} className="flip" aria-hidden="true" />
+              Close
+            </button>
+          </div>
         </div>
       )}
     </li>
@@ -285,8 +287,12 @@ function TrayItem({ item }: { item: ItemRow }) {
 
 export function Tray() {
   const { items, captures } = useAppState()
+  const [showAll, setShowAll] = useState(false)
   const unreviewed = useMemo(() => items.filter((i) => !i.reviewed).sort(byNewest), [items])
-  const groups = useMemo(() => trayGroups(unreviewed, captures), [unreviewed, captures])
+  const shown = useMemo(() => (showAll ? unreviewed : unreviewed.slice(0, TRAY_PREVIEW)), [unreviewed, showAll])
+  const groups = useMemo(() => trayGroups(shown, captures), [shown, captures])
+  const hidden = unreviewed.length - shown.length
+  const anyTasks = unreviewed.some((i) => i.kind === 'task')
   const keptByCapture = useMemo(() => {
     const map = new Map<string, number>()
     for (const item of items) {
@@ -299,7 +305,7 @@ export function Tray() {
     <section className="tray" aria-labelledby="tray-heading">
       <div className="section-head">
         <h2 id="tray-heading">
-          Just sorted <span className="count">{unreviewed.length}</span>
+          New from your dumps <span className="count">{unreviewed.length}</span>
         </h2>
         {unreviewed.length > 1 && (
           <button type="button" className="ghost small" onClick={() => void acceptItems(unreviewed.map((i) => i.id))}>
@@ -308,6 +314,7 @@ export function Tray() {
           </button>
         )}
       </div>
+      {anyTasks && <p className="tray-note muted small">New tasks are already on your list below. Keep or fix them here, or as you go.</p>}
       {groups.map((group, index) =>
         group.kind === 'photo' ? (
           <div key={group.capture.id} className="tray-photo-group">
@@ -331,6 +338,12 @@ export function Tray() {
             ))}
           </ul>
         ),
+      )}
+      {(hidden > 0 || showAll) && unreviewed.length > TRAY_PREVIEW && (
+        <button type="button" className="ghost small tray-all" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+          <ChevronDown size={14} className={showAll ? 'flip' : undefined} aria-hidden="true" />
+          {showAll ? 'Show fewer' : `Show all ${unreviewed.length}`}
+        </button>
       )}
     </section>
   )
