@@ -25,7 +25,7 @@ npx @tauri-apps/cli@2 build
 
 There is no `package.json` here, so none of this is installed with the rest of the repository. The first build writes `src-tauri/Cargo.lock`, which should be committed.
 
-The icons in `src-tauri/icons/` come from `npx @tauri-apps/cli@2 icon ../web/public/icon-512.png`.
+The icons in `src-tauri/icons/` are the black and white logo (`apps/web/public/logo.svg`) on a rounded tile with the Mac icon margin, made with `npx @tauri-apps/cli@2 icon <that svg>`; only the five files `tauri.conf.json` lists are kept.
 
 ## Good to know
 - Live text while you speak may be missing in the desktop app. The recording is still kept.
