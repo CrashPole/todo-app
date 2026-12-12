@@ -1,6 +1,6 @@
 import type { CategoryRow } from '@kuteos/core'
 import { Check, Pencil, Plus, Waypoints, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { ArchivedCategories, CategoryEditor, NewCategoryForm } from '../components/CategoryForm.tsx'
 import { NamedIcon } from '../components/icons.tsx'
 import { ItemRowView } from '../components/Item.tsx'
@@ -116,7 +116,7 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
         ))}
         <button
           type="button"
-          className="chip cat-tab"
+          className="chip cat-tab cat-add"
           aria-expanded={adding}
           onClick={() => {
             setEditing(false)
@@ -139,31 +139,39 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
       )}
 
       {current && (
-        <section aria-labelledby="cat-heading">
-          <h2 id="cat-heading" className="cat-heading">
-            <span className="cat-icon" style={{ color: current.category?.colour ?? undefined }}>
-              <NamedIcon name={current.category?.icon} size={20} />
-            </span>
-            {current.label}
-            {current.category && (
-              <button
-                type="button"
-                className="ghost small push"
-                aria-expanded={editing}
-                onClick={() => {
-                  setAdding(false)
-                  setEditing((v) => !v)
-                }}
-              >
-                <Pencil size={14} />
-                Edit<span className="sr-only"> {current.label}</span>
-              </button>
-            )}
-            <a className={current.category ? "ghost small" : "ghost small push"} href="#ideas">
-              <Waypoints size={14} />
-              Idea map
-            </a>
-          </h2>
+        <section
+          className="room-view"
+          aria-labelledby="cat-heading"
+          style={current.category?.colour ? ({ '--room-tint': current.category.colour } as CSSProperties) : undefined}
+        >
+          <div className="room-banner">
+            <h2 id="cat-heading" className="cat-heading">
+              <span className="cat-icon" style={{ color: current.category?.colour ?? undefined }}>
+                <NamedIcon name={current.category?.icon} size={20} />
+              </span>
+              <span className="cat-name">{current.label}</span>
+            </h2>
+            <div className="room-actions">
+              {current.category && (
+                <button
+                  type="button"
+                  className="ghost small"
+                  aria-expanded={editing}
+                  onClick={() => {
+                    setAdding(false)
+                    setEditing((v) => !v)
+                  }}
+                >
+                  <Pencil size={14} />
+                  Edit<span className="sr-only"> {current.label}</span>
+                </button>
+              )}
+              <a className="ghost small" href="#ideas">
+                <Waypoints size={14} />
+                Idea map
+              </a>
+            </div>
+          </div>
           {editing && current.category && (
             <CategoryEditor key={current.category.id} category={current.category} onClose={() => setEditing(false)} />
           )}

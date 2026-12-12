@@ -81,7 +81,7 @@ export function ReadingView({ selected, onSelect }: { selected: string | null; o
   const readingCategories = categories.filter((c) => c.scope === 'reading' && c.status === 'active').length
 
   return (
-    <section aria-labelledby="reading-heading">
+    <section className="reading-view" aria-labelledby="reading-heading">
       <div className="section-head">
         <h2 id="reading-heading">Reading</h2>
         <button type="button" className="ghost small" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>

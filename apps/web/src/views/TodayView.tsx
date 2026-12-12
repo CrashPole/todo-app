@@ -8,6 +8,7 @@ import { PendingCaptures } from '../components/Tray.tsx'
 import { localDate } from '../lib/logic.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
 import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
+import { practiceHref, TAB_HREF } from '../lib/routes.ts'
 import { habitToday, useAppState } from '../lib/store.ts'
 import { activeHabits, greeting, nextThings, streakChips, streakText } from '../lib/today.ts'
 
@@ -58,7 +59,7 @@ export function TodayView() {
           <ul className="chips today-streaks">
             {chips.map((c) => (
               <li key={c.key}>
-                <a className="chip today-streak" href="#practice">
+                <a className="chip today-streak" href={c.key === 'meditate' ? practiceHref('meditate') : TAB_HREF.practice}>
                   <span>{c.name}</span>
                   <span className="muted">{streakText(c.streak, c.unit)}</span>
                 </a>

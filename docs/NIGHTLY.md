@@ -202,16 +202,19 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
   - Recommend one. Don't change the app yet.
 - **D2 · `done` · Pick a direction.** The owner picked Warm Rooms; see the end of `docs/DESIGN.md`.
 - **D3 · `done` · Design system.** Turn Warm Rooms into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Put the new logo in as the header mark, favicon and PWA icons (`apps/web/public/`, with every size the manifest names). Every view still works.
-- **D4 · `gemini` · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
+- **D4 · `done` · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
+  - Group 1 (`done`): Now, capture and the review tray.
+  - Group 2 (`done`): Categories and the Idea map.
+  - Group 3 (`done`): Reading, Jobs and Dumps.
 
 ### Life organiser
 The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a migration or an Edge Function writes and tests it here; the Claude thread applies or deploys it after merging (runs never run `supabase`). Keep journal and gratitude text away from the AI sorter and any outside service.
 
-- **D5 · `gemini` · after D4 · Design Today, Practice and Numbers.** Warm Rooms mockups at phone and desktop size, light and dark, of the Today dashboard (every block in LIFE.md), the five-tab bar, Meditate (timer and calendar), Gratitude, Journal and Numbers: `docs/design/life-*.html`, self-contained. Don't change the app.
+- **D5 · `done` · after D4 · Design Today, Practice and Numbers.** Warm Rooms mockups at phone and desktop size, light and dark, of the Today dashboard (every block in LIFE.md), the five-tab bar, Meditate (timer and calendar), Gratitude, Journal and Numbers: `docs/design/life-*.html`, self-contained. Don't change the app.
 - **H1 · `done` · Settings.** Migration for `profiles` (one row per user: time zone, morning and evening times, research interests, news feeds, notification choices), RLS like the other tables, database tests. Store functions, and a Settings screen behind the account button; time zone defaults to the device's.
 - **H2 · `done` · Habits and streaks.** Migration for `habits` and `habit_logs` as in LIFE.md, with RLS and database tests; the built-in habits (Meditate, Gratitude, Journal, Run, Read) are created for a user on first open. Streak, longest streak, totals and per-day series in `packages/core`, pure, with thorough tests: time zones, daylight saving, weekly targets, rest days, gaps.
 - **H3 · `done` · after H1 and H2 · Five tabs and a first Today.** Today, Do, Read, Practice, Numbers as in LIFE.md. Do holds Now, Categories (and the Idea map), Jobs and Dumps; Read holds Reading. Today shows the greeting, capture, the next three things, and today's habits to tick. Every old `#` link still lands somewhere sensible. Use D5's design if it's merged; otherwise the current styles.
-- **M1 · `doing` (daytime thread, skip) · after H3 · Meditate.** Timer (presets, warm-up, interval bells, Web Audio bells, wake lock, counts from the start time), sessions saved to `habit_logs`, a calendar of minutes per day, streak and totals; add a session by hand. Today's meditation streak opens it.
+- **M1 · `done` · after H3 · Meditate.** Timer (presets, warm-up, interval bells, Web Audio bells, wake lock, counts from the start time), sessions saved to `habit_logs`, a calendar of minutes per day, streak and totals; add a session by hand. Today's meditation streak opens it.
 - **GR1 · `todo` · after H3 · Gratitude.** "Three good things" card, saved privately, streak; read back past weeks.
 - **J1 · `todo` · after H3 · Journal.** Forms Diary, Affirmations, Short story, Free write; optional prompt of the day; word count; streak. Private: never sent to the sorter; a "sort this into tasks" button sends one entry only when tapped.
 - **R1 · `todo` · after M1, GR1 and J1 · Routines and reminders.** Morning and evening routines from the habits; the reminder strip and "2 of 4 done" on Today; evening order as in LIFE.md.
