@@ -23,6 +23,7 @@ import { DumpsView } from './views/DumpsView.tsx'
 import { IdeasView } from './views/IdeasView.tsx'
 import { JobsView } from './views/JobsView.tsx'
 import { GratitudeView } from './views/GratitudeView.tsx'
+import { JournalView } from './views/JournalView.tsx'
 import { MeditateView } from './views/MeditateView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { NumbersView } from './views/NumbersView.tsx'
@@ -109,6 +110,7 @@ const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
   habits: 'Habits',
   meditate: 'Meditate',
   gratitude: 'Gratitude',
+  journal: 'Journal',
 }
 
 function Shell({ email }: { email: string }) {
@@ -242,6 +244,8 @@ function Shell({ email }: { email: string }) {
               <MeditateView />
             ) : route.page === 'gratitude' ? (
               <GratitudeView />
+            ) : route.page === 'journal' ? (
+              <JournalView />
             ) : (
               <PracticeView />
             )}

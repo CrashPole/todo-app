@@ -181,3 +181,23 @@ export interface GratitudeRow {
   created_at: Timestamp
   updated_at: Timestamp
 }
+
+// ---------------------------------------------------------------------------
+// Journal (supabase/migrations/*_journal.sql). Private: never sent to the sorter.
+// ---------------------------------------------------------------------------
+
+export type JournalForm = 'diary' | 'affirmations' | 'story' | 'free'
+
+export interface JournalRow {
+  id: Uuid
+  user_id: Uuid
+  /** The owner's own calendar day; many entries a day. */
+  local_date: DateOnly
+  form: JournalForm
+  title: string | null
+  body: string
+  prompt: string | null
+  word_count: number
+  created_at: Timestamp
+  updated_at: Timestamp
+}

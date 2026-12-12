@@ -169,7 +169,7 @@ describe('Kuteos 2 migration', () => {
     const rows = (await db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows
     expect(rows.map((r) => r.tablename)).toEqual(
-      ['captures', 'categories', 'gratitude_entries', 'habit_logs', 'habits', 'item_links', 'items', 'profiles'])
+      ['captures', 'categories', 'gratitude_entries', 'habit_logs', 'habits', 'item_links', 'items', 'journal_entries', 'profiles'])
   })
 })
 
@@ -328,6 +328,49 @@ describe('gratitude entries', () => {
     await db.exec(`update gratitude_entries set updated_at = '2000-01-01' where user_id = '${A}' and local_date = '2026-12-12'`)
     await as(A, `update gratitude_entries set lines = '{Changed}' where local_date = '2026-12-12'`)
     const [row] = await as<{ updated_at: Date }>(A, `select updated_at from gratitude_entries where local_date = '2026-12-12'`)
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
+  })
+})
+
+describe('journal entries', () => {
+  const add = (user: string | null, date: string, form: string, body: unknown, title: unknown = null) =>
+    as(user, `insert into journal_entries (local_date, form, body, title) values ($1, $2, $3, $4) returning id, user_id`,
+      [date, form, body, title])
+
+  it('saves entries in each form for the signed-in user, many a day', async () => {
+    const [row] = await add(A, '2026-12-12', 'diary', 'Dear diary')
+    expect(row.user_id).toBe(A)
+    await add(A, '2026-12-12', 'affirmations', 'I am calm')
+    await add(A, '2026-12-12', 'story', 'Once upon a time', 'A title')
+    await add(A, '2026-12-11', 'free', 'Words')
+    const [count] = await as<{ n: number }>(A, `select count(*)::int as n from journal_entries where local_date = '2026-12-12'`)
+    expect(count.n).toBe(3)
+  })
+
+  it('refuses an unknown form, an empty body and over-long text', async () => {
+    await expect(add(A, '2026-12-01', 'poem', 'x')).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', 'diary', '')).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', 'diary', '  \n ')).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', 'diary', 'x'.repeat(50001))).rejects.toThrow(/check constraint/)
+    await expect(add(A, '2026-12-01', 'diary', 'ok', 'x'.repeat(201))).rejects.toThrow(/check constraint/)
+    await add(A, '2026-12-01', 'diary', 'x'.repeat(50000), 'x'.repeat(200))
+  })
+
+  it("hides one user's entries from another user and from anon", async () => {
+    await add(B, '2026-12-12', 'free', 'Mine')
+    expect(await as(B, 'select * from journal_entries')).toHaveLength(1)
+    await expect(as(null, 'select * from journal_entries')).rejects.toThrow(/permission denied/)
+    expect(await as(B, `update journal_entries set body = 'hacked' where user_id = $1 returning id`, [A])).toHaveLength(0)
+    expect(await as(B, 'delete from journal_entries where user_id = $1 returning id', [A])).toHaveLength(0)
+    await expect(
+      as(B, `insert into journal_entries (user_id, local_date, form, body) values ($1, '2026-11-01', 'diary', 'x')`, [A]),
+    ).rejects.toThrow(/row-level security/)
+  })
+
+  it('stamps updated_at when an entry is edited', async () => {
+    await db.exec(`update journal_entries set updated_at = '2000-01-01' where user_id = '${A}' and form = 'story'`)
+    await as(A, `update journal_entries set body = 'Changed' where form = 'story'`)
+    const [row] = await as<{ updated_at: Date }>(A, `select updated_at from journal_entries where form = 'story'`)
     expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
   })
 })

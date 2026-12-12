@@ -1,5 +1,5 @@
-// Practice: habits with today's tick and their streak. Gratitude and Journal
-// get their own pages later (GR1, J1); until then they fill in by themselves.
+// Practice: habits with today's tick and their streak. Meditate, Gratitude and
+// Journal have their own pages (the tabs above).
 import { Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { HabitList } from '../components/Habits.tsx'
@@ -47,15 +47,6 @@ export function PracticeView() {
             Add
           </button>
         </form>
-      </section>
-
-      <section aria-labelledby="practice-soon-heading">
-        <div className="section-head">
-          <h2 id="practice-soon-heading">Coming soon</h2>
-        </div>
-        <p className="empty">
-          Journal gets its own page here, like Meditate and Gratitude. Its streak above fills in from it.
-        </p>
       </section>
     </>
   )
