@@ -1,9 +1,10 @@
 // Today, the new home: greeting, capture, the quote of the day, streaks, the next three things and today's
-// habits, and the rain for the next two hours. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
+// habits, the rain for the next two hours and the newest headlines. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
 import { useEffect, useMemo, useState } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
 import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
+import { NewsTile } from '../components/News.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
 import { WeatherTile } from '../components/Weather.tsx'
 import { localDate } from '../lib/logic.ts'
@@ -101,6 +102,8 @@ export function TodayView() {
           <HabitList habits={list} logs={habitLogs} today={today} />
         </section>
       )}
+
+      <NewsTile />
     </>
   )
 }

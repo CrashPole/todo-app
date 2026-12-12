@@ -7,6 +7,8 @@ export type ProfileEdit = Partial<
 >
 
 export const RESEARCH_MAX = 4000
+/** The server reads at most this many feeds per person. */
+export const FEEDS_MAX = 20
 
 /** The device's time zone, or UTC if the browser can't say. */
 export function deviceTimeZone(): string {
@@ -65,7 +67,8 @@ export function cleanFeedUrl(input: string): string | null {
   try {
     const url = new URL(text)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-    if (!url.hostname.includes('.') && url.hostname !== 'localhost') return null
+    // Feeds are read by the server from the public internet, so local names are no use.
+    if (!url.hostname.includes('.') || /\.(localhost|local|internal)\.?$/i.test(url.hostname)) return null
     return url.href
   } catch {
     return null
@@ -76,6 +79,7 @@ export function cleanFeedUrl(input: string): string | null {
 export function feedProblem(feeds: readonly string[], input: string): string | null {
   const url = cleanFeedUrl(input)
   if (!url) return 'Enter a web address, like https://example.com/feed.xml.'
+  if (feeds.length >= FEEDS_MAX) return `You can follow up to ${FEEDS_MAX} feeds.`
   if (feeds.some((f) => f.toLowerCase() === url.toLowerCase())) return "That feed is already on the list."
   return null
 }

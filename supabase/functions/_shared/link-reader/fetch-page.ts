@@ -8,14 +8,26 @@ export interface FetchOptions {
   timeoutMs?: number
   maxBytes?: number
   maxRedirects?: number
+  /** The Accept header; web pages by default. */
+  accept?: string
+  /** Content types that may be read; web pages by default. */
+  types?: RegExp
 }
 
 export interface FetchedPage {
   finalUrl: string
   html: string
+  /** The response's content type. */
+  type: string
 }
 
-const DEFAULTS = { timeoutMs: 10_000, maxBytes: 2_000_000, maxRedirects: 4 }
+const DEFAULTS = {
+  timeoutMs: 10_000,
+  maxBytes: 2_000_000,
+  maxRedirects: 4,
+  accept: 'text/html,application/xhtml+xml',
+  types: /^\s*(text\/html|application\/xhtml\+xml)/i,
+}
 
 /** Parses a link and refuses everything but ordinary public web addresses. */
 export function parseLink(raw: string): URL {
@@ -58,7 +70,7 @@ async function checkHost(url: URL, resolve: (host: string) => Promise<string[]>)
 
 /** Fetches a web page, re-checking every redirect. Pages over the size limit are cut off. */
 export async function fetchPage(raw: string, options: FetchOptions = {}): Promise<FetchedPage> {
-  const { timeoutMs, maxBytes, maxRedirects } = { ...DEFAULTS, ...options }
+  const { timeoutMs, maxBytes, maxRedirects, accept, types } = { ...DEFAULTS, ...options }
   const doFetch = options.fetch ?? fetch
   const resolve = options.resolve ?? resolveWithDeno
 
@@ -80,7 +92,7 @@ export async function fetchPage(raw: string, options: FetchOptions = {}): Promis
         redirect: 'manual',
         signal: abort.signal,
         headers: {
-          Accept: 'text/html,application/xhtml+xml',
+          Accept: accept,
           'Accept-Language': 'en',
           'User-Agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)',
         },
@@ -102,11 +114,11 @@ export async function fetchPage(raw: string, options: FetchOptions = {}): Promis
         throw new LinkError(`The site answered with an error (${response.status}).`, 'http_error')
       }
       const type = response.headers.get('content-type') ?? ''
-      if (!/^\s*(text\/html|application\/xhtml\+xml)/i.test(type)) {
+      if (!types.test(type)) {
         await response.body?.cancel()
         throw new LinkError("The link isn't a web page.", 'not_a_page')
       }
-      return { finalUrl: url.href, html: decode(await readUpTo(response, maxBytes), type) }
+      return { finalUrl: url.href, html: decode(await readUpTo(response, maxBytes), type), type }
     }
     throw new LinkError('The link redirects too many times.', 'too_many_redirects')
   }
@@ -142,11 +154,15 @@ async function readUpTo(response: Response, maxBytes: number): Promise<Uint8Arra
   return bytes
 }
 
-/** Uses the charset from the header, else from the page's own meta tag, else UTF-8. */
+/**
+ * Uses the charset from the header, else from an XML declaration or the page's own meta tag,
+ * else UTF-8.
+ */
 function decode(bytes: Uint8Array, contentType: string): string {
   const pattern = /charset\s*=\s*["']?([\w-]+)/i
   const start = new TextDecoder('latin1').decode(bytes.subarray(0, 2048))
-  const charset = pattern.exec(contentType)?.[1] ?? pattern.exec(start)?.[1] ?? 'utf-8'
+  const xml = /^\s*<\?xml[^>]*\bencoding\s*=\s*["']([\w-]+)/i.exec(start)?.[1]
+  const charset = pattern.exec(contentType)?.[1] ?? xml ?? pattern.exec(start)?.[1] ?? 'utf-8'
   try {
     return new TextDecoder(charset).decode(bytes)
   } catch {
