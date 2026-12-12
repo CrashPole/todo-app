@@ -1,3 +1,4 @@
+import { photoOutputSchema } from './contract.ts'
 import { ProcessError, tooLongToSortError } from './errors.ts'
 import type { SortFn, SortRequest } from './pipeline.ts'
 import { parseSorterOutput } from './result.ts'
@@ -58,10 +59,12 @@ export function buildGeminiRequest(
   model: string,
   effort?: Effort,
 ): Record<string, unknown> {
+  const images = request.images ?? []
   const generationConfig: Record<string, unknown> = {
     responseMimeType: 'application/json',
     // Standard JSON Schema (supports additionalProperties: false without OpenAPI conversion).
-    responseJsonSchema: contract.outputSchema,
+    // With photos it asks for the transcript first.
+    responseJsonSchema: images.length ? photoOutputSchema(contract) : contract.outputSchema,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
   }
   if (effort !== undefined || /^gemini-[34]\b/.test(model)) {
@@ -69,7 +72,16 @@ export function buildGeminiRequest(
   }
   return {
     systemInstruction: { parts: [{ text: request.system }] },
-    contents: [{ role: 'user', parts: [{ text: request.user }] }],
+    // Photos go inline, in page order, before the text (as Google recommends for one image or more).
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          ...images.map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.data } })),
+          { text: request.user },
+        ],
+      },
+    ],
     generationConfig,
   }
 }

@@ -32,7 +32,7 @@ import {
   correctionEvents,
   donePatch,
   dumpLink,
-  isKeptUnsorted,
+  isAudioOnly,
   isOlderCapture,
   ITEM_COLUMNS,
   keepOlderPages,
@@ -788,8 +788,8 @@ export async function addVoiceCapture(text: string, recording: Pick<Recording, '
 
 /**
  * Saves a photo dump: up to four photos (already shrunk on this device) go to the
- * `photos` bucket, with whatever was typed alongside. Without words it is kept as
- * photos only and not sorted until reading photos is built (PH2).
+ * `photos` bucket, with whatever was typed alongside. The sorter reads the photos and
+ * sorts what they say, and saves the reading as the dump's transcript.
  */
 export async function addPhotoCapture(text: string, photos: readonly Blob[]): Promise<AddResult> {
   const userId = state.userId
@@ -883,7 +883,8 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
     }
     if (!capture) throw new Error('The server did not return the dump')
     upsertRow('captures', capture as unknown as Record<string, unknown>)
-    if (capture.status === 'queued' && !isKeptUnsorted(capture)) void sortCapture(capture.id)
+    // A photo dump is sent like any other: the sorter reads the photos, with any typed words as context.
+    if (capture.status === 'queued' && !isAudioOnly(capture)) void sortCapture(capture.id)
     return capture
   } finally {
     uploading.delete(entry.client_id)

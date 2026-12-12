@@ -100,6 +100,8 @@ export function parseSorterOutput(text: string, contract: SorterContract): Sorte
     .filter((c) => c.name.length > 0)
 
   return {
+    // Only asked for with photos; kept as written, apart from blank lines at either end.
+    ...(typeof root.transcript === 'string' ? { transcript: root.transcript.replace(/^\s*\n|\s+$/g, '') } : {}),
     summary: asString(root.summary, 'summary').trim(),
     items,
     links,

@@ -2,7 +2,7 @@ import type { CaptureRow } from '@kuteos/core'
 import { Camera, History, Keyboard, Play, Trash2 } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
 import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
-import { byNewest, dumpCount, isAudioOnly, isPhotoOnly, whenLabel } from '../lib/logic.ts'
+import { byNewest, dumpCount, isAudioOnly, isPhotoDump, whenLabel } from '../lib/logic.ts'
 import { photoCountLabel } from '../lib/photo.ts'
 import { addTranscript, deleteCapture, loadOlderCaptures, recordingUrl, useAppState } from '../lib/store.ts'
 
@@ -144,6 +144,16 @@ function AddWords({ capture }: { capture: CaptureRow }) {
 function DumpRaw({ capture }: { capture: CaptureRow }) {
   const href = capture.url && /^https?:\/\//.test(capture.url) ? capture.url : null
   const note = capture.raw_text ?? capture.transcript ?? ''
+  if (isPhotoDump(capture)) {
+    // What was read off the page, then anything typed with the photos.
+    if (!capture.transcript) return note ? <p className="raw">{note}</p> : null
+    return (
+      <div className="raw">
+        {capture.transcript}
+        {capture.raw_text ? <p className="raw-note">{capture.raw_text}</p> : null}
+      </div>
+    )
+  }
   if (href) {
     return (
       <div className="raw">
@@ -171,8 +181,8 @@ function DumpCard({
   const isLink = capture.source === 'link' || capture.source === 'share'
   const hasRaw = Boolean(capture.raw_text || capture.transcript || capture.url)
   const audioOnly = isAudioOnly(capture)
-  const photoOnly = isPhotoOnly(capture)
   const photos = capture.image_paths?.length ?? 0
+  const photographed = isPhotoDump(capture)
   return (
     <article className="dump-card">
       <header>
@@ -184,7 +194,9 @@ function DumpCard({
           <p className="summary">{capture.summary}</p>
           {hasRaw && (
             <details>
-              <summary>{spoken ? 'What you said' : isLink ? 'Saved link' : 'What you wrote'}</summary>
+              <summary>
+                {spoken ? 'What you said' : isLink ? 'Saved link' : photographed ? 'What the page says' : 'What you wrote'}
+              </summary>
               <DumpRaw capture={capture} />
             </details>
           )}
@@ -197,13 +209,11 @@ function DumpCard({
       {photos ? (
         <p className="muted small dump-photos">
           <Camera size={14} aria-hidden="true" />
-          <span>
-            {photoCountLabel(photos)} saved.{photoOnly ? ' Kuteos will read them soon; for now they are kept as they are.' : ''}
-          </span>
+          <span>{photoCountLabel(photos)} saved.</span>
         </p>
       ) : null}
       {/* An audio-only dump's old error ("can't be sorted yet") is answered by typing the words. */}
-      {audioOnly || photoOnly ? null : <CaptureError capture={capture} />}
+      {audioOnly ? null : <CaptureError capture={capture} />}
       <div className="dump-card-foot">
         <RetryButton capture={capture} />
         {capture.audio_path ? <RecordingPlayer path={capture.audio_path} /> : null}

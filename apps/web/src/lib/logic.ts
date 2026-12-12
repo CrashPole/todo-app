@@ -513,21 +513,11 @@ export function isAudioOnly(capture: CaptureRow): boolean {
 }
 
 /**
- * A photo dump with no words: kept with its photos. Reading the photos (PH2) isn't built
- * yet, and the sorter would turn an empty dump away, so it isn't sent to be sorted.
+ * A dump of photographed pages. The sorter reads the photos and sorts what they say in
+ * one go, so in the app it is "read" rather than "sorted".
  */
-export function isPhotoOnly(capture: CaptureRow): boolean {
-  return (
-    capture.source === 'photo' &&
-    Boolean(capture.image_paths?.length) &&
-    !(capture.transcript ?? capture.raw_text ?? '').trim() &&
-    capture.status !== 'done'
-  )
-}
-
-/** A dump that is saved but not sent to the sorter: audio only, or photos only. */
-export function isKeptUnsorted(capture: CaptureRow): boolean {
-  return isAudioOnly(capture) || isPhotoOnly(capture)
+export function isPhotoDump(capture: CaptureRow): boolean {
+  return capture.source === 'photo' && Boolean(capture.image_paths?.length)
 }
 
 /**
@@ -554,17 +544,28 @@ export function captureState(
     return { label: `Sorted · ${n}`, tone: 'done', canRetry: false }
   }
   if (isAudioOnly(capture)) return { label: 'Saved as audio only', tone: 'done', canRetry: false }
-  if (isPhotoOnly(capture)) return { label: 'Saved as photo, reading comes soon', tone: 'done', canRetry: false }
-  if (inFlight) return { label: 'Sorting…', tone: 'busy', canRetry: false }
-  if (capture.status === 'failed') return { label: "Couldn't sort this one", tone: 'failed', canRetry: true }
+  const photo = isPhotoDump(capture)
+  if (inFlight) return { label: photo ? 'Reading…' : 'Sorting…', tone: 'busy', canRetry: false }
+  if (capture.status === 'failed') {
+    return { label: photo ? "Couldn't read this one" : "Couldn't sort this one", tone: 'failed', canRetry: true }
+  }
   if (capture.status === 'transcribing' || capture.status === 'sorting') {
     if (now.getTime() - Date.parse(capture.updated_at) > STALE_SORT_MS) {
       return { label: 'Taking longer than usual', tone: 'waiting', canRetry: true }
     }
-    const label = capture.status === 'sorting' ? 'Sorting…' : 'Transcribing…'
+    const label = capture.status === 'sorting' ? (photo ? 'Reading…' : 'Sorting…') : 'Transcribing…'
     return { label, tone: 'busy', canRetry: false }
   }
-  return { label: 'Waiting to be sorted', tone: 'waiting', canRetry: true }
+  return { label: photo ? 'Waiting to be read' : 'Waiting to be sorted', tone: 'waiting', canRetry: true }
+}
+
+/**
+ * What the button on an unsorted dump says. A photo dump that is waiting, such as one saved
+ * before Kuteos could read photos, is read only when asked, since each reading is a sort.
+ */
+export function retryLabel(capture: CaptureRow): string {
+  if (capture.status === 'failed') return 'Try again'
+  return isPhotoDump(capture) ? 'Read now' : 'Sort now'
 }
 
 /** Why a saved dump is still waiting (the daily limit), in words meant for the user. */

@@ -5,7 +5,7 @@ import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, ChevronDown, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { detailsButtonLabel } from '../lib/details.ts'
-import { byNewest, captureState, isKeptUnsorted, linkHost, waitingNote } from '../lib/logic.ts'
+import { byNewest, captureState, isAudioOnly, isPhotoDump, linkHost, retryLabel, waitingNote } from '../lib/logic.ts'
 import { outboxLabel } from '../lib/outbox.ts'
 import {
   acceptItems,
@@ -76,7 +76,7 @@ export function RetryButton({ capture }: { capture: CaptureRow }) {
   return (
     <button type="button" className="ghost small" onClick={() => void sortCapture(capture.id)}>
       <RotateCw size={14} />
-      {capture.status === 'failed' ? 'Try again' : 'Sort now'}
+      {retryLabel(capture)}
     </button>
   )
 }
@@ -98,7 +98,7 @@ export function CaptureError({ capture }: { capture: CaptureRow }) {
 export function PendingCaptures() {
   const { captures, outbox } = useAppState()
   const pending = useMemo(
-    () => captures.filter((c) => c.status !== 'done' && !isKeptUnsorted(c)).sort(byNewest).slice(0, 5),
+    () => captures.filter((c) => c.status !== 'done' && !isAudioOnly(c)).sort(byNewest).slice(0, 5),
     [captures],
   )
   if (!pending.length && !outbox.length) return null
@@ -123,7 +123,9 @@ export function PendingCaptures() {
       ))}
       {pending.map((c) => (
         <div key={c.id} className="pending-row">
-          <p className="pending-text">{c.raw_text ?? c.transcript ?? c.url ?? 'Voice dump'}</p>
+          <p className="pending-text">
+            {c.raw_text ?? c.transcript ?? c.url ?? (isPhotoDump(c) ? 'Photo dump' : 'Voice dump')}
+          </p>
           <div className="pending-foot">
             <CaptureStatus capture={c} itemCount={0} />
             <RetryButton capture={c} />

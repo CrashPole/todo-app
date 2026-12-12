@@ -1,6 +1,7 @@
 import { doneStatuses } from './contract.ts'
 import type { LinkPreview } from '../_shared/link-reader/types.ts'
 import { ProcessError, toProcessError } from './errors.ts'
+import { loadPhotos, photoPathsOf, type SortImage } from './photos.ts'
 import { type SavePlan, planSave } from './plan.ts'
 import { buildSystemPrompt, buildUserMessage, type DumpInput } from './prompt.ts'
 import type {
@@ -51,7 +52,10 @@ export interface Store {
   insertLinks(rows: LinkInsert[]): Promise<ItemLinkRow[]>
   itemsForCapture(captureId: string): Promise<ItemRow[]>
   linksForItems(itemIds: string[]): Promise<ItemLinkRow[]>
-  finishCapture(id: string, summary: string): Promise<void>
+  /** Marks the dump sorted. A transcript (from reading its photos) is saved with it when given. */
+  finishCapture(id: string, summary: string, transcript?: string | null): Promise<void>
+  /** Reads one file from the private `photos` bucket. */
+  loadPhoto(path: string): Promise<Uint8Array>
   failCapture(id: string, error: string): Promise<void>
   /** Puts a claimed capture back in the queue, with a note saying why it wasn't sorted. */
   requeueCapture(id: string, note: string): Promise<void>
@@ -62,6 +66,11 @@ export interface Store {
 export interface SortRequest {
   system: string
   user: string
+  /**
+   * A photo dump's photos, in page order. With them the sorter first writes out what the
+   * pages say (`transcript` in its answer), then sorts it.
+   */
+  images?: SortImage[]
 }
 
 export interface SortResult {
@@ -136,6 +145,8 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     const dump = await dumpInput(claimed, deps.transcribe)
     // Before the sort slot: a dump that can't fit in one answer shouldn't cost one of today's sorts.
     checkLength(dump)
+    // Also before it: photos that can't be loaded, or aren't in the owner's folder, cost nothing.
+    const images = dump.photos ? await loadPhotos(claimed, store.userId, (path) => store.loadPhoto(path)) : []
     // Every attempt counts, retries included: each one can cost money.
     if (!(await store.takeSortSlot(deps.dailyLimit))) throw dailyLimitError(deps.dailyLimit)
     const categories = await ensureCategories(store, contract)
@@ -170,9 +181,14 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
       },
       contract,
     )
-    const result = await deps.sort({ system, user })
+    const result = await deps.sort(images.length ? { system, user, images } : { system, user })
     if (page) log('read link', { capture_id: captureId, status: page.status })
-    log('sorted', { capture_id: captureId, model: result.model, usage: result.usage })
+    log('sorted', {
+      capture_id: captureId,
+      model: result.model,
+      usage: result.usage,
+      ...(images.length ? { images: images.length } : {}),
+    })
 
     const plan = planSave(
       {
@@ -188,7 +204,9 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     )
     if (plan.droppedLinks.length) log('dropped links', { capture_id: captureId, links: plan.droppedLinks })
 
-    const saved = await save(store, plan, captureId, result.output.summary)
+    // A photo dump keeps what its pages say, so search and Dumps history work as for voice.
+    const transcript = images.length ? result.output.transcript?.trim() || null : undefined
+    const saved = await save(store, plan, captureId, result.output.summary, transcript)
     return {
       capture_id: captureId,
       status: 'done',
@@ -223,8 +241,14 @@ async function finished(store: Store, capture: CaptureRow): Promise<ProcessResul
   }
 }
 
-/** The text to sort. Text and link dumps have it already; voice dumps need a transcript. */
+/**
+ * What to sort. Text and link dumps have their words already; voice dumps need a transcript.
+ * A photo dump is read from its photos every time (any words typed with them come along as
+ * context), so an earlier reading saved as its transcript is never sorted in their place.
+ */
 export async function dumpInput(capture: CaptureRow, transcribe?: TranscribeFn): Promise<DumpInput> {
+  const photos = photoPathsOf(capture).length
+  if (photos) return { source: capture.source, text: capture.raw_text ?? '', url: capture.url, photos }
   let text = capture.transcript ?? capture.raw_text ?? ''
   if (!text.trim() && !capture.url && capture.audio_path) {
     if (!transcribe) {
@@ -311,14 +335,21 @@ function mergeItems(...lists: ContextItem[][]): ContextItem[] {
   return lists.flat().filter((item) => !seen.has(item.id) && !!seen.add(item.id))
 }
 
-async function save(store: Store, plan: SavePlan, captureId: string, summary: string) {
+async function save(
+  store: Store,
+  plan: SavePlan,
+  captureId: string,
+  summary: string,
+  transcript: string | null | undefined,
+) {
   try {
     await store.deleteUnreviewedItems(captureId)
     const created = plan.newCategories.length ? await store.insertCategories(plan.newCategories) : []
     const revived = plan.reviveCategoryIds.length ? await store.reviveCategories(plan.reviveCategoryIds) : []
     const items = plan.items.length ? await store.insertItems(plan.items) : []
     const links = plan.links.length ? await store.insertLinks(plan.links) : []
-    await store.finishCapture(captureId, summary)
+    if (transcript === undefined) await store.finishCapture(captureId, summary)
+    else await store.finishCapture(captureId, summary, transcript)
     return { items, links, new_categories: [...created, ...revived] }
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
