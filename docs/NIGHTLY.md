@@ -216,7 +216,7 @@ The owner sometimes writes to-dos on paper. Take a photo in Kuteos and it become
   - Migration: `source` may be `photo`; a private `photos` bucket at `<user id>/<capture id>-<n>.jpg` with the same per-user policies as `voice` (8 MB a file, `image/jpeg`, `image/png`, `image/webp`); `captures.image_paths text[]`. db tests for the policies.
   - Offline: the photos wait in the outbox (V2) and upload on reconnect.
   - Unit tests for the resize and outbox logic. Needs a migration.
-- **PH2 · `doing` (daytime thread, skip) · after PH1 · Read the photo.**
+- **PH2 · `done` · after PH1 · Read the photo.**
   - `process-capture` loads a photo dump's images from storage (service role, own folder only) and sends them to Gemini as inline image parts with the text prompt, asking it first to write out what the page says, line by line, then to sort it with the usual contract. The transcription is saved as the capture's `transcript`, so search, Dumps history and "related" work as for voice.
   - Prompt rules: one task per line or bullet; a tick, a strike-through or a crossed box means `done`; arrows and indents mean sub-points of the line above; dates written on the page become deadlines; words it can't read are marked `[?]` rather than guessed; a photo with no writing says so in plain words.
   - Check Google's documentation for the current image limits and the inline-data size before choosing sizes.
