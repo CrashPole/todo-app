@@ -201,7 +201,7 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
   - For each direction, a static mockup at phone size of Now, capture and the Idea map: `docs/design/<direction>.html`, self-contained, made from the real app's content shapes.
   - Recommend one. Don't change the app yet.
 - **D2 · `done` · Pick a direction.** The owner picked Warm Rooms; see the end of `docs/DESIGN.md`.
-- **D3 · `gemini` · Design system.** Turn Warm Rooms into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Put the new logo in as the header mark, favicon and PWA icons (`apps/web/public/`, with every size the manifest names). Every view still works.
+- **D3 · `done` · Design system.** Turn Warm Rooms into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Put the new logo in as the header mark, favicon and PWA icons (`apps/web/public/`, with every size the manifest names). Every view still works.
 - **D4 · `gemini` · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
 
 ### Phase 6
