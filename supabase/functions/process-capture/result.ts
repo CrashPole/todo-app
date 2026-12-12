@@ -1,5 +1,5 @@
 import { kindInfo } from './contract.ts'
-import { ProcessError } from './errors.ts'
+import { ProcessError, tooLongToSortError } from './errors.ts'
 import type {
   Priority,
   Scope,
@@ -37,11 +37,7 @@ export function readSorterMessage(message: MessageLike, contract: SorterContract
     )
   }
   if (message.stop_reason === 'max_tokens') {
-    throw new ProcessError(
-      'This dump is too long to sort in one go. Try splitting it into a few smaller dumps.',
-      502,
-      'sorter_failed',
-    )
+    throw tooLongToSortError()
   }
 
   // With a server-side fallback, a `fallback` block marks where another model took over. On a
@@ -117,7 +113,8 @@ function parseItem(value: unknown, i: number, contract: SorterContract): SorterI
   const kind = asString(item.kind, `${where}.kind`)
   const info = kindInfo(contract, kind)
   if (!info) throw invalid(`${where} has an unknown kind "${kind}"`)
-  const title = asString(item.title, `${where}.title`).trim()
+  const marked = stripListMarker(asString(item.title, `${where}.title`))
+  const title = marked.title
   if (!title) return null // nothing to show; skip rather than fail the whole dump
   const wireData = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
     ? (item.data as Record<string, unknown>)
@@ -131,11 +128,35 @@ function parseItem(value: unknown, i: number, contract: SorterContract): SorterI
     due_on: validDate(nullableText(item.due_on)),
     person: nullableText(item.person),
     priority: asPriority(item.priority),
+    done: item.done === true || marked.ticked,
     // Only this kind's fields, under their own names; "" (none) becomes null.
     data: Object.fromEntries(
       Object.entries(info.dataKeys).map(([field, key]) => [field, nullableText(wireData[key])]),
     ),
   }
+}
+
+/** A bullet, a number ("3.", "3)") or a tick box at the start of a line from a pasted list. */
+const LIST_MARKER = /^(?:[-*+•·◦▪‣]\s+|\d{1,3}[.)]\s+|\[[ xX✓✔]?\]\s*|[☐☑✓✔✅]\s*)/u
+const TICKED = /^(?:\[[xX✓✔]\]|[☑✓✔✅])/u
+
+/**
+ * Removes list markers left over from a to-do list pasted from another app ("- [ ] Call
+ * grandma" becomes "Call grandma"), and says whether the item was ticked off ("[x]").
+ * The prompt asks the sorter to do this too; this catches the times it doesn't.
+ */
+export function stripListMarker(raw: string): { title: string; ticked: boolean } {
+  let title = raw.trim()
+  let ticked = false
+  for (let i = 0; i < 4; i++) {
+    const match = LIST_MARKER.exec(title)
+    if (!match) break
+    const rest = title.slice(match[0].length).trim()
+    if (!rest) break // a title that is only a marker is left alone
+    if (TICKED.test(match[0])) ticked = true
+    title = rest
+  }
+  return { title, ticked }
 }
 
 /** Category names are stored trimmed, single-spaced and at most 60 characters. */

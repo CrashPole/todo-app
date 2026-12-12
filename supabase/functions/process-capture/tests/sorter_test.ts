@@ -177,7 +177,7 @@ Deno.test('readGeminiResponse turns safety blocks and MAX_TOKENS into readable e
         { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"summary":"cut' }] } }] },
         CONTRACT,
       ),
-    /too long to sort in one go/,
+    /too long to sort in one go\. Your dump is saved: split the list into a few smaller dumps/,
   )
   assert.throws(
     () => readGeminiResponse({ candidates: [] }, CONTRACT),

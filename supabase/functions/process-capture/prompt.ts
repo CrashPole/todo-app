@@ -30,6 +30,11 @@ export function buildSystemPrompt(contract: SorterContract): string {
 - If the same thing comes up twice in a dump, make one item.
 - If the dump mentions something that is already an existing open item (listed in the context), don't create it again. Create a new item only if the dump adds something new, and link it to the existing one.
 
+## Pasted lists
+Users often paste an old to-do list from another app to bring it into Kuteos. Sort each line like anything else in a dump, with these extra rules:
+- Leave list markers out of titles: bullets ("-", "*", "•"), numbering ("1.", "2)") and tick boxes ("[ ]", "- [ ]", "☐").
+- A ticked line ("[x]", "- [x]", "☑", "✓", or "done" at the end) is already finished. Still make it an item, and set \`done\` to true so it is saved as finished. Every other item has \`done\` false.
+
 ## Kinds
 ${kinds}
 
