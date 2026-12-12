@@ -258,18 +258,6 @@ function Shell({ email }: { email: string }) {
         <div className="top-actions">
           <button
             type="button"
-            className="new-dump-btn"
-            aria-label="New dump"
-            title="New dump"
-            onClick={() => {
-              setSearchOpen(false)
-              setDumpOpen(true)
-            }}
-          >
-            <Plus size={19} strokeWidth={2.3} />
-          </button>
-          <button
-            type="button"
             className="search-btn"
             aria-label={`Search (${searchShortcut()})`}
             title={`Search (${searchShortcut()})`}
@@ -394,6 +382,20 @@ function Shell({ email }: { email: string }) {
           </ViewBoundary>
         )}
       </main>
+      {!dumpOpen && !searchOpen && (
+        <button
+          type="button"
+          className="dump-fab"
+          aria-label="New dump"
+          title="New dump"
+          onClick={() => {
+            setSearchOpen(false)
+            setDumpOpen(true)
+          }}
+        >
+          <Plus size={22} strokeWidth={2.2} />
+        </button>
+      )}
       <DumpModal open={dumpOpen} onClose={() => setDumpOpen(false)} />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <Toasts />

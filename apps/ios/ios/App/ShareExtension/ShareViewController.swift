@@ -8,28 +8,28 @@ class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Warm Rooms palette matching the app's light (sunlit limestone) and dark (pine-slate) themes.
+        // Obsidian & Alabaster palette matching the app's light and dark themes.
         let surface = UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0x1B / 255.0, green: 0x21 / 255.0, blue: 0x1E / 255.0, alpha: 1)
-            : UIColor(red: 0xFD / 255.0, green: 0xFC / 255.0, blue: 0xF9 / 255.0, alpha: 1)
+            ? UIColor(red: 0x13 / 255.0, green: 0x13 / 255.0, blue: 0x16 / 255.0, alpha: 1)
+            : UIColor(red: 0xFF / 255.0, green: 0xFF / 255.0, blue: 0xFF / 255.0, alpha: 1)
         }
         let ink = UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0xEA / 255.0, green: 0xEC / 255.0, blue: 0xE8 / 255.0, alpha: 1)
-            : UIColor(red: 0x1F / 255.0, green: 0x24 / 255.0, blue: 0x21 / 255.0, alpha: 1)
+            ? UIColor(red: 0xF5 / 255.0, green: 0xF5 / 255.0, blue: 0xF7 / 255.0, alpha: 1)
+            : UIColor(red: 0x10 / 255.0, green: 0x10 / 255.0, blue: 0x12 / 255.0, alpha: 1)
         }
         let accent = UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0x7F / 255.0, green: 0xB8 / 255.0, blue: 0x9E / 255.0, alpha: 1)
-            : UIColor(red: 0x3A / 255.0, green: 0x66 / 255.0, blue: 0x53 / 255.0, alpha: 1)
+            ? UIColor(red: 0x8E / 255.0, green: 0x8E / 255.0, blue: 0x96 / 255.0, alpha: 1)
+            : UIColor(red: 0x66 / 255.0, green: 0x66 / 255.0, blue: 0x6D / 255.0, alpha: 1)
         }
         let border = UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: 0xEA / 255.0, green: 0xEC / 255.0, blue: 0xE8 / 255.0, alpha: 0.14)
-            : UIColor(red: 0x1F / 255.0, green: 0x24 / 255.0, blue: 0x21 / 255.0, alpha: 0.10)
+            ? UIColor(red: 0xFF / 255.0, green: 0xFF / 255.0, blue: 0xFF / 255.0, alpha: 0.12)
+            : UIColor(red: 0x10 / 255.0, green: 0x10 / 255.0, blue: 0x12 / 255.0, alpha: 0.10)
         }
 
-        view.backgroundColor = UIColor.black.withAlphaComponent(0.28)
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.32)
         let card = UIView()
         card.backgroundColor = surface
-        card.layer.cornerRadius = 22
+        card.layer.cornerRadius = 16
         card.layer.borderWidth = 1
         card.layer.borderColor = border.cgColor
         card.layer.shadowColor = UIColor.black.cgColor

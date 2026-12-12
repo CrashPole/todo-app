@@ -9,15 +9,15 @@ class MainViewController: CAPBridgeViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Match the Warm Rooms light/dark canvas so launch and overscroll bounce never flash white.
-        let warmCanvas = UIColor { traits in
+        // Match the Obsidian & Alabaster light/dark canvas so launch and overscroll bounce never flash.
+        let canvas = UIColor { traits in
             traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0x13 / 255.0, green: 0x17 / 255.0, blue: 0x15 / 255.0, alpha: 1)
-                : UIColor(red: 0xF4 / 255.0, green: 0xF2 / 255.0, blue: 0xEC / 255.0, alpha: 1)
+                ? UIColor(red: 0x0A / 255.0, green: 0x0A / 255.0, blue: 0x0C / 255.0, alpha: 1)
+                : UIColor(red: 0xF7 / 255.0, green: 0xF7 / 255.0, blue: 0xF5 / 255.0, alpha: 1)
         }
-        view.backgroundColor = warmCanvas
+        view.backgroundColor = canvas
         webView?.isOpaque = false
-        webView?.backgroundColor = warmCanvas
-        webView?.scrollView.backgroundColor = warmCanvas
+        webView?.backgroundColor = canvas
+        webView?.scrollView.backgroundColor = canvas
     }
 }
