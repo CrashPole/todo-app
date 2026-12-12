@@ -24,6 +24,18 @@ Deno.test('system prompt carries every kind hint and is stable', () => {
   assert.ok(!/\d{4}-\d{2}-\d{2}/.test(system), 'no dates in the cached part')
 })
 
+Deno.test('system prompt files quotes word for word, in a reading category or none', () => {
+  const system = buildSystemPrompt(CONTRACT)
+  const quote = CONTRACT.kinds.find((k) => k.id === 'quote')!
+  assert.equal(quote.scope, 'reading')
+  assert.ok(system.includes('- **quote** (filed in a reading category):'))
+  assert.match(quote.aiHint, /exact words, never paraphrase/)
+  assert.match(quote.aiHint, /A short quote \(up to about 15 words\) is the title/)
+  assert.match(system, /A quote goes in a reading category when one fits; otherwise leave its category ""/)
+  assert.match(system, /only a quote may have ""/)
+  assert.deepEqual(quote.dataKeys, { author: 'quote_author', source: 'quote_source', url: 'quote_url' })
+})
+
 Deno.test('system prompt explains pasted to-do lists: no markers in titles, ticked lines done', () => {
   const system = buildSystemPrompt(CONTRACT)
   assert.match(system, /## Pasted lists/)
@@ -64,7 +76,7 @@ Deno.test('categories: active and suggested listed with hints, dismissed ones se
   assert.ok(message.includes(`- "Work": ${work.hint}`))
   assert.ok(message.includes('- "Wedding" (suggested, waiting for approval)'))
   const reading = message.slice(message.indexOf('Reading categories'))
-  assert.ok(reading.startsWith('Reading categories (articles):\n- "Tech & AI"\nDismissed or archived'))
+  assert.ok(reading.startsWith('Reading categories (articles and quotes):\n- "Tech & AI"\nDismissed or archived'))
   assert.ok(message.includes('do not use or suggest these again):\n- "Old stuff" (life)\n</categories>'))
   assert.equal(message.split('Old stuff').length, 2, 'listed once, only as dismissed')
 })
@@ -75,7 +87,7 @@ Deno.test('the dismissed section is left out when there is nothing dismissed', (
 
 Deno.test('no reading categories yet is said explicitly', () => {
   const message = buildUserMessage(baseContext(), CONTRACT)
-  assert.ok(message.includes('Reading categories (articles):\n- (none yet)'))
+  assert.ok(message.includes('Reading categories (articles and quotes):\n- (none yet)'))
 })
 
 Deno.test('a renamed default category keeps no stale hint', () => {

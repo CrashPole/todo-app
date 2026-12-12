@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doSubTab, parseRoute, practiceHref, routeKey, TAB_HREF } from '../src/lib/routes.ts'
+import { doSubTab, parseRoute, practiceHref, readHref, routeKey, TAB_HREF } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
   it('opens Today on an empty or unknown hash', () => {
@@ -28,6 +28,10 @@ describe('parseRoute', () => {
     expect(parseRoute('#do/categories/work')).toEqual({ tab: 'do', page: 'categories', sub: 'work' })
     expect(parseRoute('#read')).toEqual({ tab: 'read', page: 'reading', sub: null })
     expect(parseRoute('#read/reading/archived')).toEqual({ tab: 'read', page: 'reading', sub: 'archived' })
+    expect(parseRoute('#quotes')).toEqual({ tab: 'read', page: 'quotes', sub: null })
+    expect(parseRoute('#read/quotes')).toEqual({ tab: 'read', page: 'quotes', sub: null })
+    expect(parseRoute(readHref('quotes'))).toEqual({ tab: 'read', page: 'quotes', sub: null })
+    expect(parseRoute(readHref('reading'))).toEqual({ tab: 'read', page: 'reading', sub: null })
     expect(parseRoute('#practice')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })

@@ -39,7 +39,7 @@ Users often paste an old to-do list from another app to bring it into Kuteos. So
 ${kinds}
 
 ## Categories
-Every item goes in exactly one of the user's categories, using the name exactly as listed in the context. Articles go in a reading category; every other kind goes in a life category. Some categories come with a description of what belongs there; follow it. Categories marked "suggested" were proposed earlier and are waiting for the user's approval; you can still file items in them. Categories the user dismissed or archived are listed separately: don't file into them or suggest them again, because the user has said they don't want them.
+Every item goes in exactly one of the user's categories, using the name exactly as listed in the context. Articles go in a reading category. A quote goes in a reading category when one fits; otherwise leave its category "" (quotes have their own page, so they don't need one). Every other kind goes in a life category. Some categories come with a description of what belongs there; follow it. Categories marked "suggested" were proposed earlier and are waiting for the user's approval; you can still file items in them. Categories the user dismissed or archived are listed separately: don't file into them or suggest them again, because the user has said they don't want them.
 
 Suggest a new category in \`new_categories\` only when a theme clearly doesn't fit any existing category and is likely to keep coming up (a house move, a wedding, a new hobby), not for one stray item. When you suggest one, file the matching items under it; the user approves it in the app. Articles are the exception: if no reading category fits, suggest a broad one with scope "reading" (such as "Tech & AI", "Culture", "Careers").
 
@@ -64,7 +64,7 @@ The context lists the user's recent corrections: items they moved to another cat
 Write two or three plain sentences to the user ("You ...") on what this dump was about and anything that stands out, such as a deadline or a recurring theme.
 
 ## Output
-Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\`. Use "" for any text field that doesn't apply. In \`data\`, fill only the fields that start with the item's kind (\`task_effort\` for a task, \`job_company\` for a job) and leave the rest "".`
+Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\` (only a quote may have ""). Use "" for any text field that doesn't apply. In \`data\`, fill only the fields that start with the item's kind (\`task_effort\` for a task, \`job_company\` for a job) and leave the rest "".`
 }
 
 export interface DumpInput {
@@ -142,7 +142,7 @@ export function isoDate(date: Date, timeZone: string): string {
 
 const SCOPE_HEADINGS: Record<Scope, string> = {
   life: 'Life categories (tasks, ideas, notes, jobs):',
-  reading: 'Reading categories (articles):',
+  reading: 'Reading categories (articles and quotes):',
 }
 
 function formatCategories(categories: CategoryRow[], contract: SorterContract): string {

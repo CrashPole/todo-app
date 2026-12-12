@@ -11,6 +11,8 @@ import {
   parseRoute,
   practiceHref,
   PRACTICE_PAGES,
+  readHref,
+  READ_PAGES,
   routeKey,
   TAB_HREF,
 } from './lib/routes.ts'
@@ -24,6 +26,7 @@ import { MeditateView } from './views/MeditateView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { NumbersView } from './views/NumbersView.tsx'
 import { PracticeView } from './views/PracticeView.tsx'
+import { QuotesView } from './views/QuotesView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
 import { TodayView } from './views/TodayView.tsx'
@@ -94,6 +97,11 @@ const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
   categories: 'Categories',
   jobs: 'Jobs',
   dumps: 'Dumps',
+}
+
+const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
+  reading: 'Reading list',
+  quotes: 'Quotes',
 }
 
 const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
@@ -194,8 +202,26 @@ function Shell({ email }: { email: string }) {
             )}
           </>
         ) : route.tab === 'read' ? (
-          // Quotes, News, Papers and Shelf join Reading here as sub-tabs later.
-          <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+          <>
+            {/* News, Papers and Shelf join Reading and Quotes here as sub-tabs later. */}
+            <nav className="subtabs" aria-label="Read">
+              {READ_PAGES.map((page) => (
+                <a
+                  key={page}
+                  className="subtab"
+                  href={readHref(page)}
+                  aria-current={route.page === page ? 'page' : undefined}
+                >
+                  {READ_LABELS[page]}
+                </a>
+              ))}
+            </nav>
+            {route.page === 'quotes' ? (
+              <QuotesView />
+            ) : (
+              <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+            )}
+          </>
         ) : route.tab === 'practice' ? (
           <>
             <nav className="subtabs" aria-label="Practice">

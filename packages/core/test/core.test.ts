@@ -9,6 +9,7 @@ import {
   KIND_IDS,
   KINDS,
   sorterJsonSchema,
+  sorterDataFields,
   sorterOutputSchema,
   sorterWireOutputSchema,
   wireDataKey,
@@ -33,6 +34,20 @@ describe('kind registry', () => {
       expect(kind.statuses[0]).not.toBe(kind.doneStatuses[0])
       expect(kind.aiHint.length).toBeGreaterThan(20)
     }
+  })
+
+  it('has a quote kind filed under reading, with a favourite set only in the app', () => {
+    const quote = getKind('quote')
+    expect(quote?.scope).toBe('reading')
+    expect(quote?.statuses).toEqual(['saved', 'archived'])
+    expect(isDoneStatus('quote', 'archived')).toBe(true)
+    expect(isDoneStatus('quote', 'saved')).toBe(false)
+    expect(Object.keys(quote!.data.shape)).toEqual(['author', 'source', 'url', 'favourite'])
+    expect(sorterDataFields(quote!)).toEqual(['author', 'source', 'url'])
+    expect(quote!.aiHint).toMatch(/exact words/)
+    expect(quote!.aiHint).toMatch(/never paraphrase/)
+    expect(quote!.data.parse({ author: 'Seneca', source: null, url: null, favourite: true }).favourite).toBe(true)
+    expect(() => quote!.data.parse({ author: null, source: null, url: null })).not.toThrow()
   })
 
   it('looks kinds up and knows finished statuses', () => {
@@ -95,10 +110,13 @@ describe('sorter output schema', () => {
     const props = item.properties as Json
     expect((props.kind as Json).enum).toEqual(KIND_IDS)
     const dataKeys = Object.keys((props.data as Json).properties as Json)
-    const expected = KINDS.flatMap((k) => Object.keys(k.data.shape).map((f) => wireDataKey(k.id, f)))
+    const expected = KINDS.flatMap((k) => sorterDataFields(k).map((f) => wireDataKey(k.id, f)))
     expect(dataKeys).toEqual(expected)
     expect(dataKeys).toContain('task_effort')
     expect(dataKeys).toContain('job_company')
+    expect(dataKeys).toContain('quote_author')
+    // App-only fields never reach the sorter.
+    expect(dataKeys).not.toContain('quote_favourite')
     // Nullable enums gain "" as their "none" value.
     expect(((props.data as Json).properties as Json).task_effort).toMatchObject({
       type: 'string',
@@ -139,7 +157,7 @@ describe('sorter output schema', () => {
 describe('wire format', () => {
   const blankData = () =>
     Object.fromEntries(
-      KINDS.flatMap((k) => Object.keys(k.data.shape).map((f) => [wireDataKey(k.id, f), ''])),
+      KINDS.flatMap((k) => sorterDataFields(k).map((f) => [wireDataKey(k.id, f), ''])),
     )
   const wireItem = (fields: Record<string, unknown>, data: Record<string, string> = {}) => ({
     ref: 'n1', kind: 'task', title: 'Untitled', body: '', category: 'Work', due_on: '',
@@ -160,6 +178,10 @@ describe('wire format', () => {
           { job_url: 'https://example.com/job', job_company: 'Acme', job_role: 'Data analyst', job_location: 'remote', task_effort: 'big' },
         ),
         wireItem({ ref: 'n3', kind: 'note', title: 'Focus time works', body: '  ' }),
+        wireItem(
+          { ref: 'n4', kind: 'quote', title: 'The obstacle is the way', category: '' },
+          { quote_author: 'Marcus Aurelius', quote_source: 'Meditations' },
+        ),
       ]),
     )
     expect(out.items).toEqual([
@@ -177,12 +199,17 @@ describe('wire format', () => {
         ref: 'n3', kind: 'note', title: 'Focus time works', body: null, category: 'Work',
         due_on: null, person: null, priority: 'normal', done: false, data: {},
       },
+      {
+        ref: 'n4', kind: 'quote', title: 'The obstacle is the way', body: null, category: '',
+        due_on: null, person: null, priority: 'normal', done: false,
+        data: { author: 'Marcus Aurelius', source: 'Meditations', url: null },
+      },
     ])
   })
 
   it('round-trips every kind through the wire format', () => {
     for (const kind of KINDS) {
-      const fields = Object.keys(kind.data.shape)
+      const fields = sorterDataFields(kind)
       const data = Object.fromEntries(fields.map((f) => [wireDataKey(kind.id, f), '']))
       const out = fromWire(wire([wireItem({ kind: kind.id, title: `A ${kind.id}` }, data)]))
       expect(out.items[0].kind).toBe(kind.id)

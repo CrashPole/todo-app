@@ -1,6 +1,7 @@
 // The five tabs and the pages inside them, and how a `#` link maps onto them.
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
+// #quotes opens the Quotes page in Read.
 
 export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
 
@@ -8,8 +9,8 @@ export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
 export const DO_PAGES = ['now', 'categories', 'jobs', 'dumps'] as const
 export type DoPage = (typeof DO_PAGES)[number] | 'ideas'
 
-/** The pages inside the Read tab. Quotes, News, Papers and Shelf come later. */
-export const READ_PAGES = ['reading'] as const
+/** The pages inside the Read tab, in the order of its sub-tabs. News, Papers and Shelf come later. */
+export const READ_PAGES = ['reading', 'quotes'] as const
 export type ReadPage = (typeof READ_PAGES)[number]
 
 /** The pages inside the Practice tab. Gratitude and Journal come later. */
@@ -64,7 +65,10 @@ export function parseRoute(hash: string): Route {
     case 'dumps':
       return doRoute(first, rest[0])
     case 'read':
+      if (rest[0] === 'quotes') return { tab: 'read', page: 'quotes', sub: null }
       return { tab: 'read', page: 'reading', sub: rest[0] === 'reading' ? decode(rest[1]) : null }
+    case 'quotes':
+      return { tab: 'read', page: 'quotes', sub: null }
     case 'reading':
       return { tab: 'read', page: 'reading', sub: decode(rest[0]) }
     default:
@@ -83,6 +87,11 @@ export const TAB_HREF: Record<Tab, string> = {
 
 /** The hash for a Do page; Categories and the Idea map share one sub-tab. */
 export function doHref(page: DoPage): string {
+  return `#${page}`
+}
+
+/** The hash for a Read page. */
+export function readHref(page: ReadPage): string {
   return `#${page}`
 }
 

@@ -20,7 +20,11 @@ export interface KindDefinition<Data extends z.ZodObject = z.ZodObject> {
   doneStatuses: readonly string[]
   /** Which category scope this kind is filed under. */
   scope: 'life' | 'reading'
-  /** Fields stored in `items.data` for this kind. Every field must be nullable or have a value the sorter can always give. */
+  /**
+   * Fields stored in `items.data` for this kind. Text and enum fields must be nullable; the
+   * sorter fills them. Boolean fields (optional) are set in the app only and never reach the
+   * sorter.
+   */
   data: Data
   /** Tells the sorter when to choose this kind and what to pull out of the dump. */
   aiHint: string

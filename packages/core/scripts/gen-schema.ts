@@ -1,6 +1,6 @@
 // Writes the sorter contract for the Edge Functions. Run with: npm run gen:schema
 import { writeFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { sorterContract } from '../src/contract.ts'
 
 export const CONTRACT_PATH = fileURLToPath(
@@ -9,7 +9,7 @@ export const CONTRACT_PATH = fileURLToPath(
 
 export const renderContract = () => JSON.stringify(sorterContract(), null, 2) + '\n'
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   writeFileSync(CONTRACT_PATH, renderContract())
   console.log(`Wrote ${CONTRACT_PATH}`)
 }

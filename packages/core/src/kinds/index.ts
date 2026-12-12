@@ -2,6 +2,7 @@ import { article } from './article.ts'
 import { idea } from './idea.ts'
 import { job } from './job.ts'
 import { note } from './note.ts'
+import { quote } from './quote.ts'
 import { task } from './task.ts'
 import type { KindDefinition } from './types.ts'
 
@@ -9,7 +10,7 @@ export { defineKind } from './types.ts'
 export type { KindDefinition } from './types.ts'
 
 /** Every kind Kuteos knows about. Add new kinds here. */
-export const KINDS = [task, idea, note, article, job] as const
+export const KINDS = [task, idea, note, article, job, quote] as const
 
 export type KindId = (typeof KINDS)[number]['id']
 

@@ -97,9 +97,24 @@ export type SorterOutput = z.infer<typeof sorterOutputSchema>
 /** Key of a kind's data field in the wire format, e.g. "task_effort". */
 export const wireDataKey = (kindId: string, field: string) => `${kindId}_${field}`
 
-function wireDataField(kind: KindDefinition, field: string, schema: z.ZodType): z.ZodType {
-  let inner: z.ZodType = schema
+const unwrap = (schema: z.ZodType): z.ZodType => {
+  let inner = schema
   while (inner instanceof z.ZodNullable || inner instanceof z.ZodOptional) inner = inner.unwrap() as z.ZodType
+  return inner
+}
+
+/**
+ * The data fields the sorter fills for a kind. Boolean fields (such as a quote's
+ * `favourite`) are set in the app only, so they are left out of the wire format.
+ */
+export function sorterDataFields(kind: KindDefinition): string[] {
+  return Object.entries(kind.data.shape)
+    .filter(([, schema]) => !(unwrap(schema as z.ZodType) instanceof z.ZodBoolean))
+    .map(([field]) => field)
+}
+
+function wireDataField(kind: KindDefinition, field: string, schema: z.ZodType): z.ZodType {
+  const inner = unwrap(schema)
   // The kind's own description talks about null; on the wire, "" means none.
   const what = (schema.description ?? inner.description ?? field.replace(/_/g, ' '))
     .replace(/\.$/, '')
@@ -117,9 +132,9 @@ function wireDataField(kind: KindDefinition, field: string, schema: z.ZodType): 
 
 const wireDataShape = Object.fromEntries(
   KINDS.flatMap((kind) =>
-    Object.entries(kind.data.shape).map(([field, schema]) => [
+    sorterDataFields(kind).map((field) => [
       wireDataKey(kind.id, field),
-      wireDataField(kind, field, schema as z.ZodType),
+      wireDataField(kind, field, (kind.data.shape as Record<string, z.ZodType>)[field]),
     ]),
   ),
 )
@@ -172,7 +187,8 @@ const calendarDate = (value: string | null): string | null => {
 
 /**
  * Turns Claude's wire-format answer into a SorterOutput: "" becomes null, a date that isn't
- * a real day is dropped, and each item keeps only its own kind's data fields.
+ * a real day is dropped, and each item keeps only its own kind's data fields (the ones the
+ * sorter fills: app-only fields are left out).
  */
 export function fromWire(wire: SorterWireOutput): SorterOutput {
   return sorterOutputSchema.parse({
@@ -192,7 +208,7 @@ export function fromWire(wire: SorterWireOutput): SorterOutput {
         priority: item.priority,
         done: item.done,
         data: Object.fromEntries(
-          Object.keys(kind.data.shape).map((field) => [field, noneToNull(wireData[wireDataKey(kind.id, field)])]),
+          sorterDataFields(kind).map((field) => [field, noneToNull(wireData[wireDataKey(kind.id, field)])]),
         ),
       }
     }),
