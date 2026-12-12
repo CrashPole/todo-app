@@ -2621,6 +2621,128 @@ a.today-streak:hover {
   margin-top: var(--space-4);
 }
 
+.settings-add .field.practice-routine {
+  flex: none;
+}
+
+/* ---------- R1: routines and the reminder strip ---------- */
+
+.routine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--space-4);
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.routine-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.routine-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.routine-dot.on {
+  background: var(--accent);
+}
+
+.reminders {
+  display: grid;
+  gap: 8px;
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface));
+}
+
+.reminder-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reminder-text strong {
+  font-size: 0.92rem;
+}
+
+.reminder-start {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.reminder-start:hover {
+  background: color-mix(in srgb, var(--surface) 88%, var(--accent));
+}
+
+.day-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0 0 var(--space-4);
+}
+
+.day-numbers > div {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.day-numbers dd {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.routine-group {
+  margin-bottom: var(--space-4);
+}
+
+.routine-group h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.habit-row .chip-select {
+  flex: none;
+  padding: 4px 10px;
+}
+
 /* K1: Numbers (range switch, CSV export, plain SVG bar charts). */
 
 .numbers-head {
