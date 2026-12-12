@@ -9,6 +9,7 @@
     "iphone": "bash scripts/install-iphone.sh"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
     "@capacitor/ios": "^8.7.1"

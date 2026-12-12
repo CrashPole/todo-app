@@ -36,6 +36,7 @@ App identifiers are unique across all Apple accounts. Change `KUTEOS_BUNDLE_ID` 
 - If Kuteos isn't in the share menu, scroll the row of apps to the end, tap **More** and turn Kuteos on.
 
 ## Good to know
+- **Live text** while you talk comes from the iPhone's own speech recognition (`apps/web/src/lib/appSpeech.ts`, through `@capacitor-community/speech-recognition`), since the app's web view has none. The first time, the iPhone asks to allow Speech Recognition. The audio is recorded as in the browser.
 - **Reminders** don't work in the iPhone app: they are web push, and a free Apple account can't send native push. Turn them on in the Home Screen web app instead.
 - Confirmation and password-reset emails open in Safari; sign in to the app afterwards.
 - A new web version needs a new install: build and press **Run** again.

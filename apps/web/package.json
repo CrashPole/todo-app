@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
     "@kuteos/core": "*",

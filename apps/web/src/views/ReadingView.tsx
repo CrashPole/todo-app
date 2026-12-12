@@ -83,7 +83,7 @@ export function ReadingView({ selected, onSelect }: { selected: string | null; o
   return (
     <section className="reading-view" aria-labelledby="reading-heading">
       <div className="section-head">
-        <h2 id="reading-heading">Reading</h2>
+        <h1 id="reading-heading" className="page-title">Reading</h1>
         <button type="button" className="ghost small" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
           <Plus size={14} />
           New reading category

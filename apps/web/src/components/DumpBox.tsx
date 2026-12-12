@@ -370,7 +370,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
             ))}
           </ul>
           {!text.trim() && hasPhotos ? (
-            <p className="hint">No words yet, so it will be saved as photo. Reading photos comes soon.</p>
+            <p className="hint">No words yet — Kuteos will read the photo and sort it.</p>
           ) : null}
         </div>
       ) : null}

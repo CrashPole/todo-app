@@ -42,14 +42,14 @@ export function ArticleOfTheDay({ item }: { item: ItemRow }) {
   )
 }
 
-/** One line from the owner's own numbers, and one of their own short quotes. */
-export function EncouragementLine({ line }: { line: Encouragement }) {
+/** One line from the owner's own numbers, and optionally one of their own short quotes. */
+export function EncouragementLine({ line, hideQuote = false }: { line: Encouragement; hideQuote?: boolean }) {
   return (
     <section className="encourage" aria-label="Encouragement">
       <Sparkles size={18} aria-hidden="true" className="encourage-icon" />
       <div className="encourage-text">
         <p>{line.text}</p>
-        {line.quote && (
+        {!hideQuote && line.quote && (
           <p className="encourage-quote">
             <q>{line.quote.text}</q>
             {line.quote.credit && <span className="muted small"> {line.quote.credit}</span>}

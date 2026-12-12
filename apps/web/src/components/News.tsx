@@ -255,7 +255,7 @@ export function NewsView() {
   return (
     <section className="news-view" aria-labelledby="news-heading">
       <div className="section-head">
-        <h2 id="news-heading">News</h2>
+        <h1 id="news-heading" className="page-title">News</h1>
         <a className="muted small" href="#settings">
           Choose publishers
         </a>

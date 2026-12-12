@@ -32,6 +32,8 @@
 	<string>Kuteos records your voice when you talk a dump.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Kuteos adds photos of notes you choose to a dump.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Kuteos writes down your words as you talk a dump.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -94,7 +94,7 @@ function Card({ entry }: { entry: GratitudeRow | null }) {
   return (
     <section aria-labelledby="gratitude-heading">
       <div className="section-head">
-        <h2 id="gratitude-heading">Three good things</h2>
+        <h1 id="gratitude-heading" className="page-title">Three good things</h1>
         <span className="muted small">{entry ? 'Today, saved' : 'Today'}</span>
       </div>
       <form className="gratitude-card" onSubmit={(e) => void submit(e)} aria-label="Three good things today">

@@ -116,7 +116,7 @@ export function QuotesView() {
   return (
     <section aria-labelledby="quotes-heading">
       <div className="section-head">
-        <h2 id="quotes-heading">Quotes</h2>
+        <h1 id="quotes-heading" className="page-title">Quotes</h1>
       </div>
       <QuoteForm />
       <nav className="cat-tabs" aria-label="Quotes">

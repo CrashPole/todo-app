@@ -254,7 +254,7 @@ export function ShelfView() {
   return (
     <section className="reading-view shelf-view" aria-labelledby="shelf-heading">
       <div className="section-head">
-        <h2 id="shelf-heading">Shelf</h2>
+        <h1 id="shelf-heading" className="page-title">Shelf</h1>
       </div>
       <Suggestion items={items} />
       <BookForm />

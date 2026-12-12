@@ -85,11 +85,11 @@ export function joinText(before: string, added: string): string {
   return /\s$/.test(before) ? before + text : `${before} ${text}`
 }
 
-interface SpeechAlternative {
+export interface SpeechAlternative {
   transcript: string
 }
-type SpeechResult = ArrayLike<SpeechAlternative> & { isFinal: boolean }
-type SpeechResultList = ArrayLike<SpeechResult>
+export type SpeechResult = ArrayLike<SpeechAlternative> & { isFinal: boolean }
+export type SpeechResultList = ArrayLike<SpeechResult>
 
 /** Reads one recognition session's results into finalised and still-changing text. */
 export function readResults(results: SpeechResultList): { finals: string; interim: string } {
@@ -200,7 +200,7 @@ export const MAX_RECORDING_MS = 10 * 60 * 1000
 
 // ---------- Browser ----------
 
-interface Recognition {
+export interface Recognition {
   continuous: boolean
   interimResults: boolean
   lang: string
@@ -211,14 +211,21 @@ interface Recognition {
   stop(): void
   abort(): void
 }
-type RecognitionConstructor = new () => Recognition
+export type RecognitionConstructor = new () => Recognition
+
+/** The iPhone app's own speech recognition (appSpeech.ts), for a web view that has none. */
+let appRecognition: RecognitionConstructor | null = null
+
+export function setAppRecognition(constructor: RecognitionConstructor | null): void {
+  appRecognition = constructor
+}
 
 function recognitionConstructor(): RecognitionConstructor | null {
   const w = globalThis as unknown as {
     SpeechRecognition?: RecognitionConstructor
     webkitSpeechRecognition?: RecognitionConstructor
   }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? appRecognition
 }
 
 export interface VoiceSupport {

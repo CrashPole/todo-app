@@ -4,10 +4,15 @@ import { registerSW } from 'virtual:pwa-register'
 import { App } from './App.tsx'
 import { isDesktop } from './lib/desktop.ts'
 import { isNativeApp } from './lib/native.ts'
+import { createAppRecognition } from './lib/appSpeech.ts'
+import { setAppRecognition } from './lib/voice.ts'
 import { openHash } from './lib/push.ts'
 import { classicShareRedirect } from './lib/redirect.ts'
 import { takeShare } from './lib/share.ts'
 import './style.css'
+
+// In the iPhone app, live text comes from the iPhone's own speech recognition.
+if (isNativeApp) setAppRecognition(createAppRecognition(() => import('@capacitor-community/speech-recognition')))
 
 // Old shared-list links belong to the classic app: go there before drawing anything.
 const classic = classicShareRedirect(location, import.meta.env.BASE_URL)

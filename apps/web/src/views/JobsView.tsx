@@ -78,7 +78,7 @@ export function JobsView() {
   return (
     <section className="jobs-view" aria-labelledby="jobs-heading">
       <div className="section-head">
-        <h2 id="jobs-heading">Jobs</h2>
+        <h1 id="jobs-heading" className="page-title">Jobs</h1>
       </div>
       {jobs.length === 0 ? (
         ready && <p className="empty">No jobs yet. Paste a link to a posting into the dump box and Kuteos will file it here.</p>
