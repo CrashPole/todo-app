@@ -18,7 +18,9 @@ import {
   kindPatch,
   linkHost,
   localDate,
+  NEXT_UP_TARGET,
   nextJobStage,
+  nextUpItems,
   nowItems,
   readingGroups,
   readingStatus,
@@ -127,6 +129,54 @@ describe('Now view', () => {
     const { items, more } = nowItems(many, TODAY)
     expect(items).toHaveLength(7)
     expect(more).toBe(3)
+  })
+})
+
+describe('Next up', () => {
+  const at = (day: number) => `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`
+
+  it('is empty when there is nothing to suggest, or Now is already full', () => {
+    expect(nextUpItems([], [])).toEqual([])
+    const tasks = Array.from({ length: 3 }, () => item())
+    const full = Array.from({ length: NEXT_UP_TARGET }, () => item({ priority: 'high' }))
+    expect(nextUpItems([...tasks, ...full], full)).toEqual([])
+  })
+
+  it('tops Now up to the target, oldest first', () => {
+    const pinned = item({ pinned: true })
+    const newest = item({ created_at: at(20) })
+    const oldest = item({ created_at: at(1) })
+    const middle = item({ created_at: at(10) })
+    const second = item({ created_at: at(5) })
+    const all = [pinned, newest, oldest, middle, second]
+    const { items: shown } = nowItems(all, TODAY)
+    expect(shown.map((i) => i.id)).toEqual([pinned.id])
+    const next = nextUpItems(all, shown)
+    expect(next.map((i) => i.id)).toEqual([oldest.id, second.id, middle.id, newest.id])
+    expect(shown.length + next.length).toBe(NEXT_UP_TARGET)
+  })
+
+  it('fills only the room left', () => {
+    const shown = [item({ pinned: true }), item({ priority: 'high' }), item({ due_on: TODAY })]
+    const tasks = [item({ created_at: at(3) }), item({ created_at: at(1) }), item({ created_at: at(2) })]
+    const next = nextUpItems([...shown, ...tasks], shown)
+    expect(next.map((i) => i.id)).toEqual([tasks[1]!.id, tasks[2]!.id])
+  })
+
+  it('takes only open, reviewed, normal-priority tasks not already shown', () => {
+    const keep = item()
+    const shownTask = item({ pinned: true })
+    const excluded = [
+      item({ status: 'done' }),
+      item({ status: 'dropped' }),
+      item({ kind: 'note', status: 'open' }),
+      item({ kind: 'note', status: 'archived' }),
+      item({ reviewed: false }),
+      item({ priority: 'low' }),
+      item({ priority: 'high' }),
+    ]
+    const next = nextUpItems([keep, shownTask, ...excluded], [shownTask])
+    expect(next.map((i) => i.id)).toEqual([keep.id])
   })
 })
 

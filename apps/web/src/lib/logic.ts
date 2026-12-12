@@ -133,6 +133,35 @@ export function nowItems(
   return { items: ranked.slice(0, limit).map((e) => e.item), more: Math.max(0, ranked.length - limit) }
 }
 
+/** When "Now" holds fewer than this many items, "Next up" tops it up to this total. */
+export const NEXT_UP_TARGET = 5
+
+/**
+ * "Next up": a few open, reviewed, normal-priority tasks so Now isn't empty after a
+ * typical dump. Oldest first so nothing rots. Skips anything already shown.
+ */
+export function nextUpItems(
+  items: readonly ItemRow[],
+  shown: readonly ItemRow[],
+  target = NEXT_UP_TARGET,
+): ItemRow[] {
+  const room = target - shown.length
+  if (room <= 0) return []
+  const shownIds = new Set(shown.map((i) => i.id))
+  return items
+    .filter(
+      (item) =>
+        item.kind === 'task' &&
+        item.reviewed &&
+        item.priority === 'normal' &&
+        item.status !== 'archived' &&
+        !isDone(item) &&
+        !shownIds.has(item.id),
+    )
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+    .slice(0, room)
+}
+
 // ---------------------------------------------------------------------------
 // Grouping for the Categories view.
 // ---------------------------------------------------------------------------
