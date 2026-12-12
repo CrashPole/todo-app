@@ -63,6 +63,11 @@ export default defineConfig({
         // never answer them with this one.
         navigateFallbackDenylist: [/^\/classic(\/|$)/, /^\/next(\/|$)/],
         cleanupOutdatedCaches: true,
+        // A new version takes over at once and registerSW reloads the page ("autoUpdate").
+        // vite-plugin-pwa 2 no longer sets these for autoUpdate, so without them a new version
+        // waited until every Kuteos tab and the installed app were closed.
+        skipWaiting: true,
+        clientsClaim: true,
         // Reminders: the push and notificationclick handlers (public/push-sw.js).
         importScripts: ['push-sw.js'],
       },
