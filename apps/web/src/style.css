@@ -996,6 +996,92 @@ a.ghost {
   visibility: visible;
 }
 
+/* ---------- Photos ---------- */
+
+.dump.dropping {
+  border-color: var(--accent);
+  border-style: dashed;
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
+}
+
+.dump-photos-tray {
+  margin: 0 var(--space-3) var(--space-2);
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.photo-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.photo-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-thumb.preparing {
+  animation: rec-pulse 1.4s ease-in-out infinite;
+}
+
+.photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.photo-remove:hover {
+  color: var(--accent-text);
+}
+
+.dump-photos-tray .hint {
+  margin: var(--space-2) 0 0;
+  visibility: visible;
+}
+
+.dump-photos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dump-photos svg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-thumb.preparing {
+    animation: none;
+  }
+}
+
 /* ---------- Pending dumps ---------- */
 
 .pending {
