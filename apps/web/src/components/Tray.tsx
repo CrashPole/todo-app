@@ -5,18 +5,30 @@ import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, ChevronDown, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { detailsButtonLabel } from '../lib/details.ts'
-import { byNewest, captureState, isAudioOnly, isPhotoDump, linkHost, retryLabel, waitingNote } from '../lib/logic.ts'
+import {
+  byNewest,
+  canReRead,
+  captureState,
+  isAudioOnly,
+  isPhotoDump,
+  linkHost,
+  retryLabel,
+  waitingNote,
+} from '../lib/logic.ts'
 import { outboxLabel } from '../lib/outbox.ts'
+import { trayGroups } from '../lib/photo.ts'
 import {
   acceptItems,
   deleteItem,
   flushOutbox,
+  reReadCapture,
   setCategoryStatus,
   sortCapture,
   updateItem,
   useAppState,
 } from '../lib/store.ts'
 import { CategoryPicker, categoryById, DetailFields, KindPicker, ItemMeta } from './Item.tsx'
+import { PhotoGallery } from './Photos.tsx'
 import { LinkList } from './Related.tsx'
 
 /** The sorter filed this item under a category it is only suggesting: add or dismiss it in one tap. */
@@ -77,6 +89,67 @@ export function RetryButton({ capture }: { capture: CaptureRow }) {
     <button type="button" className="ghost small" onClick={() => void sortCapture(capture.id)}>
       <RotateCw size={14} />
       {retryLabel(capture)}
+    </button>
+  )
+}
+
+/**
+ * Sends a finished photo dump back to be read again, within the daily limit.
+ * Runs at once when nothing from it has been kept yet; asks first if some items were already kept.
+ */
+export function ReReadButton({
+  capture,
+  keptCount = 0,
+  compact = false,
+}: {
+  capture: CaptureRow
+  keptCount?: number
+  compact?: boolean
+}) {
+  const { sorting } = useAppState()
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const inFlight = Boolean(sorting[capture.id])
+  if (!canReRead(capture, inFlight)) return null
+
+  async function run() {
+    setBusy(true)
+    const ok = await reReadCapture(capture.id)
+    if (!ok) setBusy(false)
+    else setAsking(false)
+  }
+
+  if (asking) {
+    return (
+      <div className="dump-reread" role="group" aria-label="Read these photos again">
+        <p>
+          Read {capture.image_paths?.length === 1 ? 'this photo' : 'these photos'} again? Items you already kept stay;
+          anything still in &ldquo;Just sorted&rdquo; is replaced. Counts toward today&apos;s sort limit.
+        </p>
+        <div className="dump-delete-actions">
+          <button type="button" className="ghost small" onClick={() => setAsking(false)} disabled={busy}>
+            Cancel
+          </button>
+          <button type="button" className="primary" onClick={() => void run()} disabled={busy}>
+            {busy ? 'Starting…' : 'Read again'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      className={compact ? 'ghost small tray-reread' : 'ghost small'}
+      onClick={() => {
+        if (keptCount > 0) setAsking(true)
+        else void run()
+      }}
+      disabled={busy}
+    >
+      <RotateCw size={14} />
+      {busy ? 'Starting…' : 'Read again'}
     </button>
   )
 }
@@ -211,8 +284,16 @@ function TrayItem({ item }: { item: ItemRow }) {
 }
 
 export function Tray() {
-  const { items } = useAppState()
+  const { items, captures } = useAppState()
   const unreviewed = useMemo(() => items.filter((i) => !i.reviewed).sort(byNewest), [items])
+  const groups = useMemo(() => trayGroups(unreviewed, captures), [unreviewed, captures])
+  const keptByCapture = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const item of items) {
+      if (item.reviewed && item.capture_id) map.set(item.capture_id, (map.get(item.capture_id) ?? 0) + 1)
+    }
+    return map
+  }, [items])
   if (!unreviewed.length) return null
   return (
     <section className="tray" aria-labelledby="tray-heading">
@@ -227,11 +308,30 @@ export function Tray() {
           </button>
         )}
       </div>
-      <ul className="tray-list">
-        {unreviewed.map((item) => (
-          <TrayItem key={item.id} item={item} />
-        ))}
-      </ul>
+      {groups.map((group, index) =>
+        group.kind === 'photo' ? (
+          <div key={group.capture.id} className="tray-photo-group">
+            <aside className="tray-photo-aside" aria-label="Paper note photos">
+              <PhotoGallery paths={group.capture.image_paths ?? []} layout="tray" />
+              <div className="tray-photo-meta">
+                <span className="muted small">Tap photo to zoom</span>
+                <ReReadButton capture={group.capture} keptCount={keptByCapture.get(group.capture.id) ?? 0} compact />
+              </div>
+            </aside>
+            <ul className="tray-list">
+              {group.items.map((item) => (
+                <TrayItem key={item.id} item={item} />
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <ul key={`plain-${index}`} className="tray-list">
+            {group.items.map((item) => (
+              <TrayItem key={item.id} item={item} />
+            ))}
+          </ul>
+        ),
+      )}
     </section>
   )
 }

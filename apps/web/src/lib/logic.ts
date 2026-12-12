@@ -568,6 +568,20 @@ export function retryLabel(capture: CaptureRow): string {
   return isPhotoDump(capture) ? 'Read now' : 'Sort now'
 }
 
+/** Whether a finished photo dump can be sent back to be read again. */
+export function canReRead(capture: CaptureRow, inFlight: boolean): boolean {
+  return isPhotoDump(capture) && capture.status === 'done' && !inFlight
+}
+
+/**
+ * The change that queues a finished photo dump to be read again from its photos.
+ * Null for anything else (non-photo dumps, or ones not yet done).
+ */
+export function reReadPatch(capture: CaptureRow): Pick<CaptureRow, 'status' | 'error'> | null {
+  if (!isPhotoDump(capture) || capture.status !== 'done') return null
+  return { status: 'queued', error: null }
+}
+
 /** Why a saved dump is still waiting (the daily limit), in words meant for the user. */
 export function waitingNote(capture: CaptureRow): string | null {
   return capture.status === 'queued' ? capture.error : null

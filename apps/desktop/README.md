@@ -29,7 +29,7 @@ The icons in `src-tauri/icons/` come from `npx @tauri-apps/cli@2 icon ../web/pub
 
 ## Good to know
 - Live text while you speak may be missing in the desktop app. The recording is still kept.
-- On a Mac, the first recording asks for the microphone. The app declares it needs one in `src-tauri/Entitlements.plist`; without that, the hardened runtime Tauri signs with blocks the microphone.
+- On a Mac, the first recording asks for the microphone and the first webcam photo asks for the camera. The app declares both in `src-tauri/Entitlements.plist`; without that, the hardened runtime Tauri signs with blocks them.
 - The Windows shortcut isn't Ctrl+Alt+K: Windows reads Ctrl+Alt as AltGr, and AltGr+K types a letter on some keyboards.
 - Confirmation and password-reset emails open in the browser; sign in to the desktop app afterwards.
 - Reminders (W1) are web push, which the desktop app's window doesn't receive, so Settings there says to turn them on in a browser or on the phone. Native reminders while the app runs would use [tauri-plugin-notification](https://v2.tauri.app/plugin/notification/): add the crate and its `notification:default` permission in `capabilities/default.json`, then have the web app (when `isDesktop`) check every minute whether the morning or evening time has passed with practices open, using `routinePartAt` and `routineProgress` from `packages/core`. Left for a build with Rust at hand, since adding the crate changes `Cargo.lock`.

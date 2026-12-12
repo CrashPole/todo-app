@@ -39,6 +39,7 @@ import {
   oldestCapture,
   olderLeft,
   olderThanFilter,
+  reReadPatch,
   transcriptPatch,
   type CaptureCursor,
   type ItemPatch,
@@ -58,7 +59,7 @@ import {
 import { deviceTimeZone, profilePatch, type ProfileEdit } from './profile.ts'
 import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related.ts'
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
-import { MAX_PHOTOS, photoPaths } from './photo.ts'
+import { MAX_PHOTOS, PHOTO_URL_TTL_MS, photoPaths, splitCachedUrls, type CachedPhotoUrl } from './photo.ts'
 import { supabase } from './supabase.ts'
 import { quoteFields } from './quotes.ts'
 import { articleFromPick, type PaperFeedback, type PaperPick } from './papers.ts'
@@ -135,6 +136,7 @@ let gratitudeChannel: RealtimeChannel | null = null
 /** And for journal entries. */
 let journalChannel: RealtimeChannel | null = null
 let lastRefresh = 0
+const photoUrlCache = new Map<string, CachedPhotoUrl>()
 
 function setState(next: Partial<State>) {
   state = { ...state, ...next }
@@ -241,6 +243,7 @@ function reset() {
   journalChannel = null
   window.removeEventListener('online', onWake)
   document.removeEventListener('visibilitychange', onWake)
+  photoUrlCache.clear()
   state = EMPTY
   listeners.forEach((l) => l())
 }
@@ -1030,6 +1033,33 @@ export async function addTranscript(captureId: string, text: string): Promise<bo
   return true
 }
 
+/**
+ * Queues a finished photo dump to be read again from its photos, within the daily limit.
+ * Already-reviewed items stay; unreviewed items are replaced once the new reading finishes.
+ */
+export async function reReadCapture(captureId: string): Promise<boolean> {
+  if (state.sorting[captureId]) return false
+  const before = state.captures.find((c) => c.id === captureId)
+  const patch = before ? reReadPatch(before) : null
+  if (!before || !patch) return false
+  setState({ captures: state.captures.map((c) => (c.id === captureId ? { ...c, ...patch } : c)) })
+  const { data, error } = await supabase
+    .from('captures')
+    .update(patch)
+    .eq('id', captureId)
+    .eq('status', 'done')
+    .select('*')
+    .single()
+  if (error) {
+    setState({ captures: state.captures.map((c) => (c.id === captureId ? before : c)) })
+    await rollback("Couldn't queue that dump to read again", error)
+    return false
+  }
+  upsertRow('captures', data as Record<string, unknown>)
+  void sortCapture(captureId)
+  return true
+}
+
 /** Re-reads one dump and its items (Realtime normally delivers these, this is the backstop). */
 async function refreshCapture(captureId: string): Promise<void> {
   const gen = generation
@@ -1065,6 +1095,31 @@ export async function recordingUrl(path: string): Promise<string> {
   return data.signedUrl
 }
 
+/** Signed links to a dump's photos, cached in memory so switching views doesn't re-sign them. */
+export async function photoUrls(paths: readonly string[]): Promise<Record<string, string>> {
+  const now = Date.now()
+  const { urls, missing } = splitCachedUrls(paths, photoUrlCache, now)
+  if (!missing.length) return urls
+  const { data, error } = await supabase.storage.from('photos').createSignedUrls(missing, 60 * 60)
+  if (error || !data) throw error ?? new Error('No links for the photos')
+  const expiresAt = Date.now() + PHOTO_URL_TTL_MS
+  let signed = 0
+  for (const row of data) {
+    if (row.path && row.signedUrl) {
+      photoUrlCache.set(row.path, { url: row.signedUrl, expiresAt })
+      urls[row.path] = row.signedUrl
+      signed++
+    }
+  }
+  if (signed === 0) throw new Error('No links for the photos')
+  return urls
+}
+
+/** Drops cached signed photo links (for example after an image fails to load or a dump is deleted). */
+export function forgetPhotoUrls(paths: readonly string[]): void {
+  for (const path of paths) photoUrlCache.delete(path)
+}
+
 /**
  * Deletes a dump and its recording or photos, and, if asked, the items from it still waiting in
  * "Just sorted". Items already reviewed are kept (the server unlinks them). The
@@ -1091,6 +1146,7 @@ export async function deleteCapture(captureId: string, withUnreviewed: boolean):
       showToast("Couldn't delete the photos. Check your connection and try again.")
       return false
     }
+    forgetPhotoUrls(capture.image_paths)
   }
   const dropped = new Set(itemIds)
   setState({
