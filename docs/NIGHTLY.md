@@ -93,6 +93,7 @@ Each chunk has a status:
 - `done`: on `nightly`, waiting for or past review.
 - `blocked`: a question is open; see the reports.
 - `needs-you`: only the owner can do it.
+- `gemini`: for Gemini only (see [AGENTS.md](../AGENTS.md)). Claude runs skip it.
 
 ### Phase 2: voice
 Transcription uses the browser's own speech recognition, which is free. It needs a connection while you speak, and isn't available everywhere.
@@ -180,6 +181,27 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - **Mac microphone:** Tauri turns on the hardened runtime by default, which probably blocks the microphone without an audio-input entitlement. Check Apple's and Tauri's documentation, then add the entitlements file.
   - **Shortcut:** Ctrl+Alt+K is the same as AltGr+K, which types a letter on some keyboards (Serbian Latin among them). Pick one that doesn't clash, and update the README.
   - Written without building it, like N1.
+
+### Gaps found by comparing the plan with the code (12 December)
+P1, P2, P3, P5, P6, P7 and P8 are being built in the daytime; they are added here once merged.
+
+- **P4 · `todo` · after P2 and P6 are `done` here · Manage categories.**
+  - In Categories: add, rename, recolour and archive a category, and bring back a dismissed or archived one.
+  - In Reading: create reading categories by hand (scope `reading`), so articles aren't all "Unfiled" until the AI suggests one. Don't add default reading categories: that changes the core contract and needs the owner.
+  - Tests for any new logic.
+- **P9 · `todo` · after P1 is `done` here · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
+- **P10 · `todo` · A draft per account.** The unsent dump draft is saved under one key for everyone on the device (`kuteos.draft` in `DumpBox.tsx`). Key it by user, and move an old draft over once.
+
+### Design overhaul (Gemini)
+The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, warm and personal, something you open in the morning and at night by choice. Think beyond productivity-app conventions. Constraints that stay: every feature keeps working; phone first, and good on a computer; light and dark; accessible (contrast, focus, screen readers, reduced motion); no heavy UI libraries; the tests keep passing.
+
+- **D1 · `gemini` · Design directions.**
+  - Write `docs/DESIGN.md`: what the app should feel like, who it's for (the owner, family and friends), and three distinct directions. Go beyond colour: how the day is framed (a morning page, an evening wind-down), how life areas are shown (rooms, seasons, a journal), the type, motion and sound of capture.
+  - For each direction, a static mockup at phone size of Now, capture and the Idea map: `docs/design/<direction>.html`, self-contained, made from the real app's content shapes.
+  - Recommend one. Don't change the app yet.
+- **D2 · `needs-you` · after D1 · Pick a direction.** The owner reads `docs/DESIGN.md`, picks or mixes, and writes the choice at the end of it. Then D3 becomes `gemini`.
+- **D3 · after D2 · Design system.** Turn the chosen direction into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Every view still works.
+- **D4 · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
 
 ### Phase 6
 - **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
