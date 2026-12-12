@@ -3639,3 +3639,80 @@ a.read-title:hover {
 .paper + .muted {
   margin-top: 12px;
 }
+
+/* ---------- To do: urgent first, then the rest by category ---------- */
+
+.todo-urgent .item {
+  border-left: 3px solid var(--accent);
+}
+
+.todo-groups {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.todo-group > .items {
+  margin-top: var(--space-2);
+}
+
+.todo-group-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.todo-group-head::-webkit-details-marker {
+  display: none;
+}
+
+.todo-group-head::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.todo-group[open] > .todo-group-head::after {
+  transform: rotate(45deg);
+}
+
+.todo-group-head:hover {
+  border-color: var(--line-strong);
+}
+
+.todo-group-head .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.todo-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-group-link {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.todo-group-link:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
