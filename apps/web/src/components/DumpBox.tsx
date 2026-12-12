@@ -7,6 +7,7 @@ import { Link2, Mic, Square, X } from 'lucide-react'
 import { CAPTURE_EVENT } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
 import { loadDraft, saveDraft } from '../lib/draft.ts'
+import { claimShare, mergeShare } from '../lib/share.ts'
 import { addCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
 import {
   composeText,
@@ -39,6 +40,8 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+  // The box holds a link shared in from another app: it is saved as a `share` dump.
+  const fromShare = useRef(false)
 
   const support = useMemo(voiceSupport, [])
   const [voice, dispatch] = useReducer(voiceReducer, idleVoice)
@@ -50,12 +53,26 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
   const live = voice.status !== 'idle'
 
   useEffect(() => {
-    // Show this account's draft (and none at all while nobody is known).
+    // Show this account's draft (and none at all while nobody is known), plus anything
+    // shared into Kuteos from another app, after the draft on a new line.
     let draft = ''
+    let shared: string | null = null
     try {
-      if (userId) draft = loadDraft(localStorage, userId)
+      if (userId) {
+        draft = loadDraft(localStorage, userId)
+        shared = claimShare(sessionStorage)
+        if (shared) {
+          draft = mergeShare(draft, shared)
+          // Saved at once, so the shared text survives a reload before it is sent.
+          saveDraft(localStorage, userId, draft)
+        }
+      }
     } catch {
       // ignore
+    }
+    if (shared) {
+      fromShare.current = true
+      setInfo('Shared into the box. Save it when it looks right.')
     }
     setText(draft)
     setOwner(userId)
@@ -131,8 +148,11 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     setError(null)
     setInfo(null)
     try {
-      const { queued } = recording ? await addVoiceCapture(dump, recording) : await addCapture(dump)
+      const { queued } = recording
+        ? await addVoiceCapture(dump, recording)
+        : await addCapture(dump, { shared: fromShare.current })
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
+      fromShare.current = false
       setText('')
       setRecording(null)
       dispatch({ type: 'dismiss' })
@@ -167,6 +187,7 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
         readOnly={live}
         onChange={(e) => {
           setText(e.target.value)
+          if (!e.target.value.trim()) fromShare.current = false
           setInfo(null)
         }}
         onKeyDown={onKeyDown}
