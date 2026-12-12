@@ -7,7 +7,7 @@ A [Tauri](https://tauri.app) window that shows **kuteos.com** itself, with:
 Because it shows the live site, a new version of kuteos.com reaches the app on its own. A new installer is needed only when this folder (`apps/desktop`) changes.
 
 ## Online and offline
-- `src-tauri/src/main.rs` opens the window on `https://kuteos.com/`. Links to any other site open in the browser, so the window only ever shows Kuteos.
+- `src-tauri/src/main.rs` opens the window on `https://kuteos.com/`. Links to any other site open in the browser, so the window only ever shows Kuteos. Only web and email links are handed on: a `file:` link or another program's link scheme is simply stopped.
 - What kuteos.com may ask of the app is in `src-tauri/capabilities/site.json`: opening links in the browser, nothing else. The tray, the shortcut and quick capture are driven from the Rust side and need no permission.
 - After the first visit, the site's service worker keeps a copy, so the app opens and takes dumps offline. The very first start needs a connection.
 - Installs from before this change held their own copy of the site, under a different web address. After updating, sign in once more. A dump that was still waiting to be sent in the old copy stays there, so send it before updating.

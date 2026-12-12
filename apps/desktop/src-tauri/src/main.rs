@@ -31,6 +31,13 @@ fn stays_in_window(url: &Url) -> bool {
     }
 }
 
+/// Whether a page the window won't show is handed to the browser (or mail app). Anything
+/// else, such as file: or another app's own scheme (search-ms:, ms-settings:), is just stopped,
+/// so a page can never make the system open a local file or another program.
+fn opens_in_browser(url: &Url) -> bool {
+    matches!(url.scheme(), "https" | "http" | "mailto")
+}
+
 /// Cmd+Option+K on a Mac.
 #[cfg(target_os = "macos")]
 const CAPTURE_SHORTCUT: &str = "Command+Alt+K";
@@ -87,7 +94,9 @@ fn main() {
                     if stays_in_window(url) {
                         return true;
                     }
-                    let _ = browser.opener().open_url(url.as_str(), None::<&str>);
+                    if opens_in_browser(url) {
+                        let _ = browser.opener().open_url(url.as_str(), None::<&str>);
+                    }
                     false
                 })
                 .build()?;
