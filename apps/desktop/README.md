@@ -2,7 +2,7 @@
 
 A [Tauri](https://tauri.app) wrapper around the web app (`apps/web`), with:
 - a tray icon (New dump, Open, Quit); closing the window keeps Kuteos running there
-- a shortcut that opens quick capture from any app: **Ctrl+Alt+K** on Windows, **Cmd+Option+K** on a Mac
+- a shortcut that opens quick capture from any app: **Windows key+Shift+K** on Windows, **Cmd+Option+K** on a Mac
 
 The app holds its own copy of the web app, so a new web version needs a new installer.
 
@@ -29,4 +29,6 @@ The icons in `src-tauri/icons/` come from `npx @tauri-apps/cli@2 icon ../web/pub
 
 ## Good to know
 - Live text while you speak may be missing in the desktop app. The recording is still kept.
+- On a Mac, the first recording asks for the microphone. The app declares it needs one in `src-tauri/Entitlements.plist`; without that, the hardened runtime Tauri signs with blocks the microphone.
+- The Windows shortcut isn't Ctrl+Alt+K: Windows reads Ctrl+Alt as AltGr, and AltGr+K types a letter on some keyboards.
 - Confirmation and password-reset emails open in the browser; sign in to the desktop app afterwards.

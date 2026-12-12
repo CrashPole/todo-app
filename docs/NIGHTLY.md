@@ -176,7 +176,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - Titles with wide letters can spill out of their box. Make every title fit, with non-Latin letters too.
   - When an idea is picked, lines show through the faded ideas. Keep faded titles readable.
   - Tests for the title fitting.
-- **F2 · `todo` · after N1 · Desktop microphone and shortcut.**
+- **F2 · `done` · after N1 · Desktop microphone and shortcut.**
   - **Mac microphone:** Tauri turns on the hardened runtime by default, which probably blocks the microphone without an audio-input entitlement. Check Apple's and Tauri's documentation, then add the entitlements file.
   - **Shortcut:** Ctrl+Alt+K is the same as AltGr+K, which types a letter on some keyboards (Serbian Latin among them). Pick one that doesn't clash, and update the README.
   - Written without building it, like N1.
