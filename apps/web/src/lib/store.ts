@@ -11,6 +11,7 @@ import type { CaptureRow, CategoryRow, ItemLinkRow, ItemRow, MatchedItem } from 
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
+import { categoryPatch, cleanCategoryName, nextCategorySort } from './categories.ts'
 import { embedAll, type EmbedResult } from './embed.ts'
 import {
   CAPTURE_PAGE,
@@ -960,5 +961,85 @@ export async function setCategoryStatus(categoryId: string, status: CategoryRow[
     .select('*')
     .single()
   if (error) return rollback("Couldn't update that category", error)
+  upsertRow('categories', data)
+}
+
+/** Archives a category. Its items keep it and show under it again when it's brought back. */
+export async function archiveCategory(categoryId: string): Promise<void> {
+  const before = state.categories.find((c) => c.id === categoryId)
+  if (!before || before.status === 'archived') return
+  await setCategoryStatus(categoryId, 'archived')
+  if (state.categories.find((c) => c.id === categoryId)?.status !== 'archived') return
+  showToast(`Archived: ${before.name}`, {
+    label: 'Undo',
+    run: () => void setCategoryStatus(categoryId, before.status),
+  })
+}
+
+/** Adds a category by hand. Resolves to its id, or null if it couldn't be saved. */
+export async function addCategory(input: {
+  name: string
+  colour: string | null
+  scope: CategoryRow['scope']
+}): Promise<string | null> {
+  if (!state.userId) return null
+  const name = cleanCategoryName(input.name)
+  if (!name) return null
+  const now = new Date().toISOString()
+  const row: CategoryRow = {
+    id: uuid(),
+    user_id: state.userId,
+    name,
+    colour: input.colour,
+    icon: null,
+    scope: input.scope,
+    status: 'active',
+    sort: nextCategorySort(state.categories, input.scope),
+    created_at: now,
+    // Empty so the server's copy (and its own timestamps) always replaces this one.
+    updated_at: '',
+  }
+  setState({ categories: [...state.categories, row] })
+  const { data, error } = await supabase
+    .from('categories')
+    .insert({ id: row.id, name, colour: row.colour, scope: row.scope, status: row.status, sort: row.sort })
+    .select('*')
+    .single()
+  if (error) {
+    if (isDuplicate(error)) {
+      // Another device added one with this name a moment ago.
+      showToast(`There's already a category called "${name}".`)
+      setState({ categories: state.categories.filter((c) => c.id !== row.id) })
+      void refresh()
+    } else {
+      await rollback("Couldn't add that category", error)
+    }
+    return null
+  }
+  upsertRow('categories', data)
+  return row.id
+}
+
+/** Renames or recolours a category. */
+export async function updateCategory(categoryId: string, edit: { name?: string; colour?: string | null }): Promise<void> {
+  const before = state.categories.find((c) => c.id === categoryId)
+  if (!before) return
+  const patch = categoryPatch(before, edit)
+  if (!patch) return
+  setState({ categories: state.categories.map((c) => (c.id === categoryId ? { ...c, ...patch } : c)) })
+  const { data, error } = await supabase
+    .from('categories')
+    .update(patch)
+    .eq('id', categoryId)
+    .select('*')
+    .single()
+  if (error) {
+    if (isDuplicate(error)) {
+      showToast(`There's already a category called "${patch.name ?? before.name}".`)
+      setState({ categories: state.categories.map((c) => (c.id === categoryId ? before : c)) })
+      return refresh()
+    }
+    return rollback("Couldn't update that category", error)
+  }
   upsertRow('categories', data)
 }

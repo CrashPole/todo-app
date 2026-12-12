@@ -1,8 +1,9 @@
 // Saved articles, grouped by reading category: what's still to read, what's been read,
 // and what's been archived. Titles open the original.
 import type { ItemRow } from '@kuteos/core'
-import { Archive, BookOpen, Check, Pencil } from 'lucide-react'
+import { Archive, BookOpen, Check, Pencil, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ArchivedCategories, NewCategoryForm } from '../components/CategoryForm.tsx'
 import { ItemEditor } from '../components/Item.tsx'
 import {
   itemUrl,
@@ -76,12 +77,22 @@ export function ReadingView({ selected, onSelect }: { selected: string | null; o
   const current = READING_STATUSES.find((s) => s === selected) ?? 'unread'
   const articles = useMemo(() => items.filter((i) => i.kind === 'article'), [items])
   const groups = useMemo(() => readingGroups(articles, categories, current), [articles, categories, current])
+  const [adding, setAdding] = useState(false)
+  const readingCategories = categories.filter((c) => c.scope === 'reading' && c.status === 'active').length
 
   return (
     <section aria-labelledby="reading-heading">
       <div className="section-head">
         <h2 id="reading-heading">Reading</h2>
+        <button type="button" className="ghost small" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+          <Plus size={14} />
+          New reading category
+        </button>
       </div>
+      {adding && <NewCategoryForm scope="reading" onClose={() => setAdding(false)} />}
+      {!readingCategories && !adding && ready && articles.length > 0 && (
+        <p className="muted small">Add a reading category, then move articles into it with Edit.</p>
+      )}
       <nav className="cat-tabs" aria-label="Reading status">
         {READING_STATUSES.map((s) => {
           const count = articles.filter((i) => readingStatus(i) === s).length
@@ -114,6 +125,7 @@ export function ReadingView({ selected, onSelect }: { selected: string | null; o
           </ul>
         </div>
       ))}
+      <ArchivedCategories scope="reading" />
     </section>
   )
 }
