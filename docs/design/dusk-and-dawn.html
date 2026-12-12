@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuteos — Direction 3: Dusk &amp; Dawn</title>
+  <style>
+    /* =====================================================================
+       Direction 3: Dusk & Dawn
+       Atmospheric pocket sanctuary: apricot-pearl dawn & velvet twilight.
+       Self-contained phone mockup (375px) — zero external dependencies.
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+      --stage: #e8e4ec;
+      --bezel: #cfc8d8;
+
+      /* Dusk & Dawn — Light (Apricot-Pearl Dawn) */
+      --bg: #f7f5f2;
+      --sky-top: #fbf0e4;
+      --sky-mid: #f4eff8;
+      --card: #ffffff;
+      --mist: #efecf2;
+      --ink: #1f1e2a;
+      --muted: #626076;
+      --faint: #9e9cb0;
+      --line: rgba(31, 30, 42, 0.08);
+      --accent: #524b9e;
+      --accent-ink: #47408f;
+      --accent-soft: rgba(82, 75, 158, 0.11);
+      --lantern: #b06e26;
+      --lantern-soft: rgba(196, 128, 48, 0.14);
+      --aura: rgba(196, 128, 48, 0.22);
+      --shadow: 0 2px 6px rgba(31, 30, 42, 0.04), 0 12px 30px rgba(82, 75, 158, 0.07);
+
+      /* Atmospheric category tones */
+      --cat-work: #4f72c4;
+      --cat-biz: #c98034;
+      --cat-acad: #7f60c4;
+      --cat-errands: #429172;
+      --cat-aysegul: #c75884;
+      --cat-others: #548ea1;
+
+      --serif: 'Iowan Old Style', 'Charter', Georgia, serif;
+      --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme='dark'] {
+      --stage: #090a10;
+      --bezel: #27283b;
+
+      /* Dusk & Dawn — Dark (Velvet Midnight & Lantern Gold) */
+      --bg: #11121b;
+      --sky-top: #1d1d33;
+      --sky-mid: #161626;
+      --card: #1a1b28;
+      --mist: #242638;
+      --ink: #eeecf7;
+      --muted: #a19fba;
+      --faint: #676580;
+      --line: rgba(238, 236, 247, 0.09);
+      --accent: #a8a0f5;
+      --accent-ink: #c1baf9;
+      --accent-soft: rgba(168, 160, 245, 0.16);
+      --lantern: #e6b26d;
+      --lantern-soft: rgba(230, 178, 109, 0.16);
+      --aura: rgba(230, 178, 109, 0.26);
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.42);
+
+      --cat-work: #89a9f0;
+      --cat-biz: #e6a863;
+      --cat-acad: #b99ef2;
+      --cat-errands: #7ecba9;
+      --cat-aysegul: #eb8db2;
+      --cat-others: #84bfd1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 36px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 320ms var(--ease), color 320ms var(--ease);
+    }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---------- Preview bar ---------- */
+    .preview-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+    .preview-meta strong { display: block; font-family: var(--serif); font-size: 1rem; font-weight: 600; }
+    .preview-meta span { font-size: 0.76rem; color: var(--muted); }
+    .preview-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .seg {
+      display: inline-flex; padding: 3px; border-radius: 999px; background: var(--mist); gap: 2px;
+    }
+    .seg button, .theme-btn {
+      border: 0; background: transparent; color: var(--muted);
+      font: inherit; font-size: 0.78rem; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .seg button[aria-selected='true'] {
+      background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+    .theme-btn { background: var(--mist); color: var(--ink); padding: 6px 12px; }
+
+    /* ---------- Phone shell with subtle sky horizon ---------- */
+    .phone {
+      width: 375px;
+      max-width: 100%;
+      min-height: 780px;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 150px, var(--bg) 290px);
+      border-radius: 38px;
+      border: 1px solid var(--bezel);
+      box-shadow: 0 24px 64px rgba(15, 14, 30, 0.22);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px 6px;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 9px;
+      text-decoration: none; color: var(--ink);
+      font-weight: 600; font-size: 0.96rem; letter-spacing: 0.01em;
+    }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: #111111;
+      color: #ffffff; display: grid; place-items: center;
+    }
+    html[data-theme='dark'] .brand-mark {
+      background: #ffffff;
+      color: #111111;
+    }
+    .sync-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: color-mix(in srgb, var(--card) 72%, transparent);
+      border: 1px solid var(--line);
+      font-size: 0.72rem; color: var(--muted);
+    }
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cat-errands); }
+
+    .screen {
+      flex: 1;
+      padding: 12px 18px 88px;
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .screen.active { display: flex; }
+
+    /* Poetic time-of-day header */
+    .sky-head { padding: 4px 2px 2px; }
+    .sky-time {
+      margin: 0 0 3px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--lantern);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sky-head h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.54rem;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.18;
+    }
+    .sky-sub { margin: 4px 0 0; font-size: 0.84rem; color: var(--muted); }
+
+    /* ---------- Floating Sanctuary Capture Box ---------- */
+    .sanctuary {
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 15px 16px 12px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 12px;
+      transition: box-shadow 320ms var(--ease), border-color 320ms var(--ease);
+    }
+    .sanctuary.recording {
+      border-color: color-mix(in srgb, var(--lantern) 55%, transparent);
+      box-shadow: 0 0 0 4px var(--aura), var(--shadow);
+    }
+    .sanctuary-text {
+      margin: 0;
+      min-height: 76px;
+      font-size: 0.96rem;
+      color: var(--faint);
+      line-height: 1.55;
+    }
+    .sanctuary-text.filled { color: var(--ink); }
+    .sanctuary-text .interim { color: var(--muted); }
+    .sanctuary-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .hint { font-size: 0.76rem; color: var(--faint); }
+    .link-hint {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.78rem; font-weight: 600; color: var(--accent-ink);
+      min-width: 0;
+    }
+    .link-hint span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; align-items: center; gap: 8px; flex: none; }
+
+    .mic {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--line); background: var(--mist); color: var(--ink);
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .mic.on {
+      border-color: transparent;
+      background: var(--lantern-soft);
+      color: var(--lantern);
+      animation: glow 2.2s ease-in-out infinite;
+    }
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 0 0 var(--aura); }
+      50% { box-shadow: 0 0 0 7px transparent; }
+    }
+    .primary {
+      border: 0; border-radius: 999px; padding: 9px 17px;
+      background: var(--accent); color: #fff;
+      font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    html[data-theme='dark'] .primary { color: #11121b; }
+    .voice-live {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 0.82rem; font-weight: 600; color: var(--lantern);
+      font-variant-numeric: tabular-nums;
+    }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lantern); }
+
+    /* ---------- Section headers & Tray ---------- */
+    .section-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px;
+    }
+    .section-head h2 {
+      margin: 0; font-family: var(--serif); font-size: 1.08rem; font-weight: 600;
+    }
+    .count {
+      display: inline-block; margin-left: 5px; padding: 1px 7px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent-ink);
+      font-family: var(--sans); font-size: 0.72rem; font-weight: 650;
+    }
+    .ghost-btn {
+      border: 0; background: none; color: var(--muted);
+      font: inherit; font-size: 0.78rem; font-weight: 600;
+      padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    }
+    .ghost-btn:hover { background: var(--mist); color: var(--ink); }
+
+    .tray {
+      background: var(--card);
+      border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+      border-radius: 20px;
+      padding: 13px 15px 5px;
+      box-shadow: var(--shadow);
+    }
+    .tray-list { list-style: none; margin: 0; padding: 0; }
+    .tray-item { padding: 10px 0 11px; border-top: 1px solid var(--line); }
+    .tray-title { margin: 0; font-size: 0.93rem; font-weight: 600; }
+    .tray-sub { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted); }
+    .suggest-hint {
+      margin: 6px 0 0; font-size: 0.78rem; color: var(--muted);
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline;
+    }
+    .suggest-hint strong { color: var(--ink); }
+    .text-link {
+      border: 0; padding: 0; background: none;
+      color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer;
+    }
+    .text-link.muted { color: var(--muted); font-weight: 500; }
+    .tray-actions {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 9px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--mist); color: var(--ink); font-size: 0.76rem; font-weight: 550;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .keep-btn {
+      border: 0; border-radius: 999px; padding: 5px 12px;
+      background: var(--accent-soft); color: var(--accent-ink);
+      font: inherit; font-size: 0.78rem; font-weight: 650; cursor: pointer;
+    }
+
+    /* ---------- Now list ---------- */
+    .items {
+      list-style: none; margin: 0; padding: 2px 14px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    }
+    .item {
+      border-bottom: 1px solid var(--line);
+      padding: 11px 0; display: flex; align-items: flex-start; gap: 11px;
+    }
+    .item:last-child { border-bottom: 0; }
+    .check {
+      width: 21px; height: 21px; margin-top: 1px; border-radius: 50%;
+      border: 1.6px solid var(--faint); background: transparent; color: #fff;
+      display: grid; place-items: center; flex: none; cursor: pointer;
+      transition: background 240ms var(--ease), border-color 240ms var(--ease);
+    }
+    .item.done .check { background: var(--accent); border-color: var(--accent); }
+    html[data-theme='dark'] .item.done .check { color: #11121b; }
+    .item-body { min-width: 0; flex: 1; }
+    .item-title { display: block; font-size: 0.92rem; line-height: 1.38; }
+    .item.done .item-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+    .meta {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+      margin-top: 3px; font-size: 0.76rem; color: var(--muted);
+    }
+    .meta > span { display: inline-flex; align-items: center; gap: 4px; }
+    .due-today { color: var(--accent-ink); font-weight: 600; }
+    .high-tag { color: var(--lantern); font-weight: 600; }
+    .more { margin: 10px 4px 0; font-size: 0.81rem; color: var(--muted); }
+    .more a { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+
+    /* ---------- Capture pending cards ---------- */
+    .state-label {
+      margin: 0 0 6px; font-size: 0.72rem; font-weight: 650;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    }
+    .pending-card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 16px; padding: 11px 14px; display: grid; gap: 8px;
+    }
+    .pending-card p { margin: 0; font-size: 0.84rem; color: var(--muted); }
+    .pending-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 600;
+    }
+    .pill-busy { background: var(--accent-soft); color: var(--accent-ink); }
+    .pill-waiting { background: var(--mist); color: var(--muted); }
+
+    /* ---------- Idea Map (Twilight Constellation) ---------- */
+    .map-hint { margin: -8px 0 0; font-size: 0.81rem; color: var(--muted); }
+    .map-frame {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 8px;
+      box-shadow: var(--shadow);
+    }
+    .map-svg { display: block; width: 100%; height: auto; }
+    .map-cluster rect {
+      fill: var(--bg);
+      stroke: var(--line);
+      stroke-width: 1;
+    }
+    .map-cluster text {
+      font-family: var(--serif);
+      font-size: 12.5px;
+      font-weight: 600;
+      fill: var(--muted);
+    }
+    .map-link {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1.7;
+      opacity: 0.5;
+      transition: opacity 280ms var(--ease), stroke-width 280ms var(--ease);
+    }
+    .map-link.ai { stroke-dasharray: 4 5; }
+    .map-link.selected { stroke: var(--lantern); stroke-width: 2.5; opacity: 1; }
+    .map-link.faded { opacity: 0.14; }
+
+    .map-node { cursor: pointer; outline: none; }
+    .map-node rect {
+      fill: var(--card);
+      stroke-width: 1.5;
+      transition: fill 260ms var(--ease), stroke-width 260ms var(--ease), filter 260ms var(--ease);
+    }
+    .map-node text { font-size: 11.5px; fill: var(--ink); pointer-events: none; }
+    .map-node.selected rect {
+      stroke: var(--lantern) !important;
+      stroke-width: 2.5;
+      filter: drop-shadow(0 0 6px var(--aura));
+    }
+    /* Opaque faded cards so constellation lines never cut through titles */
+    .map-node.faded rect { fill: var(--bg); stroke-opacity: 0.32; }
+    .map-node.faded text { fill: var(--muted); }
+
+    .map-detail {
+      background: var(--card);
+      border: 1px solid color-mix(in srgb, var(--lantern) 30%, var(--line));
+      border-radius: 20px;
+      padding: 13px 15px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 6px;
+    }
+    .map-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .map-detail h3 { margin: 0; font-family: var(--serif); font-size: 1.02rem; font-weight: 600; }
+    .map-detail p { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
+    /* ---------- Bottom Tab Bar ---------- */
+    .tabs {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+      background: color-mix(in srgb, var(--card) 90%, transparent);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line);
+      display: flex; justify-content: space-around; padding-bottom: 4px;
+    }
+    .tab {
+      flex: 1; border: 0; background: none; color: var(--muted);
+      font: inherit; font-size: 0.67rem; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      cursor: pointer;
+    }
+    .tab[aria-current='page'] { color: var(--accent-ink); }
+    .tab-icon { position: relative; display: grid; place-items: center; }
+    .badge {
+      position: absolute; top: -4px; right: -10px;
+      min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+      background: var(--accent); color: #fff;
+      font-size: 0.62rem; font-weight: 700; line-height: 15px; text-align: center;
+    }
+    html[data-theme='dark'] .badge { color: #11121b; }
+
+    @media (max-width: 430px) {
+      body { padding: 0; background: var(--bg); }
+      .preview-bar { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+      .phone { width: 100%; border: 0; border-radius: 0; box-shadow: none; min-height: calc(100dvh - 64px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-bar" role="region" aria-label="Mockup controls">
+    <div class="preview-meta">
+      <strong>3. Dusk &amp; Dawn</strong>
+      <span>Apricot-pearl dawn &amp; velvet twilight sanctuary</span>
+    </div>
+    <div class="preview-controls">
+      <div class="seg" role="tablist" aria-label="Preview screen">
+        <button type="button" role="tab" data-go="now" aria-selected="true">Now</button>
+        <button type="button" role="tab" data-go="capture" aria-selected="false">Capture</button>
+        <button type="button" role="tab" data-go="ideas" aria-selected="false">Idea map</button>
+      </div>
+      <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle light and dark theme">Dusk</button>
+    </div>
+  </div>
+
+  <div class="phone">
+    <header class="top">
+      <a class="brand" href="#now" onclick="go('now'); return false;">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="currentColor">
+            <rect x="12" y="9.5" width="3.4" height="21" rx="0.7" />
+            <path d="M24 9.5H28L21.1 19.6C20.85 19.9 20.85 20.1 21.1 20.4L28.5 30.5H24.4L17.3 20.7C16.85 20.1 16.85 19.9 17.3 19.3Z" />
+          </svg>
+        </span>
+        <span>Kuteos</span>
+      </a>
+      <span class="sync-badge" title="Synced live across your devices">
+        <span class="sync-dot" aria-hidden="true"></span>
+        Live
+      </span>
+    </header>
+
+    <!-- ==================== SCREEN 1: NOW ==================== -->
+    <main class="screen active" id="screen-now">
+      <div class="sky-head">
+        <p class="sky-time" id="skyTime">☀ Saturday, 12 December</p>
+        <h1 id="skyGreeting">Good morning</h1>
+        <p class="sky-sub" id="skySub">Three small things to carry today — leave the rest here.</p>
+      </div>
+
+      <form class="sanctuary" onsubmit="return false;">
+        <p class="sanctuary-text">What’s on your mind? Unload tasks, half-formed ideas, or a link you want to come back to…</p>
+        <div class="sanctuary-foot">
+          <span class="hint">Private · synced across devices</span>
+          <div class="actions">
+            <button type="button" class="mic" aria-label="Record a voice dump" onclick="go('capture')">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+            </button>
+            <button type="button" class="primary">Dump it</button>
+          </div>
+        </div>
+      </form>
+
+      <section class="tray" aria-label="Just sorted">
+        <div class="section-head">
+          <h2>Just sorted <span class="count">2</span></h2>
+          <button type="button" class="ghost-btn">✓ Keep all</button>
+        </div>
+        <ul class="tray-list">
+          <li class="tray-item">
+            <p class="tray-title">Talk to 5 tutors about scheduling &amp; invoice pain</p>
+            <p class="tray-sub">Linked to: Tutor admin micro-SaaS</p>
+            <div class="tray-actions">
+              <div class="chips">
+                <span class="chip"><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+                <span class="chip">Task</span>
+              </div>
+              <button type="button" class="keep-btn">✓ Keep</button>
+            </div>
+          </li>
+          <li class="tray-item">
+            <p class="tray-title">Why small tools beat all-in-one suites</p>
+            <p class="tray-sub">↗ substack.com</p>
+            <p class="suggest-hint">
+              New reading category <strong>Craft &amp; Tools</strong>
+              <button type="button" class="text-link">Add it</button>
+              <button type="button" class="text-link muted">Dismiss</button>
+            </p>
+            <div class="tray-actions">
+              <div class="chips">
+                <span class="chip"><span class="dot" style="background: var(--cat-acad)"></span>Craft &amp; Tools</span>
+                <span class="chip">Article</span>
+              </div>
+              <button type="button" class="keep-btn">✓ Keep</button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-label="Now list">
+        <div class="section-head">
+          <h2>Now</h2>
+          <span class="hint">In reach today</span>
+        </div>
+        <ul class="items">
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Book morning focus blocks before standup</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                <span class="due-today">Today</span>
+                <span>Pinned</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Pick up fresh figs &amp; sourdough on the way home</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-aysegul)"></span>For Aysegul</span>
+                <span class="due-today">Today</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Ask about coming off the January support rota</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                <span class="high-tag">High</span>
+                <span>Mon 14 Dec</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Send Leyla notes on tutoring rates</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-others)"></span>For others</span>
+                <span>Leyla</span>
+                <span>Wed 16 Dec</span>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <p class="more">6 more waiting in <a href="#categories" onclick="return false;">Categories</a>.</p>
+      </section>
+    </main>
+
+    <!-- ==================== SCREEN 2: CAPTURE ==================== -->
+    <main class="screen" id="screen-capture">
+      <div class="sky-head">
+        <p class="sky-time">✦ Unload the moment</p>
+        <h1>Capture</h1>
+        <p class="sky-sub">Speak on a walk or drop a link before bed — nothing gets lost.</p>
+      </div>
+
+      <div>
+        <p class="state-label">Voice dump</p>
+        <div class="sanctuary recording">
+          <p class="sanctuary-text filled">
+            Aysegul mentioned the museum is looking for someone to help with collections data — could be a lovely project together.
+            <span class="interim"> Also note to check Leyla’s rates…</span>
+          </p>
+          <div class="sanctuary-foot">
+            <span class="voice-live"><span class="rec-dot"></span>Listening · 0:18</span>
+            <div class="actions">
+              <button type="button" class="mic on" aria-label="Stop recording">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg>
+              </button>
+              <button type="button" class="primary" disabled style="opacity: 0.45">Dump it</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="state-label">Link capture</p>
+        <div class="sanctuary">
+          <p class="sanctuary-text filled" style="min-height: 54px;">
+            https://example.substack.com/p/small-tools<br />
+            Good framing for the tutor idea’s pricing page.
+          </p>
+          <div class="sanctuary-foot">
+            <span class="link-hint">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>Will read example.substack.com</span>
+            </span>
+            <button type="button" class="primary">Save link</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="state-label">Settling</p>
+        <div style="display: grid; gap: 8px;">
+          <div class="pending-card">
+            <p>Walk-home thoughts about the weekly plain-English paper newsletter and how it links to the tutor tool…</p>
+            <div class="pending-foot">
+              <span class="pill pill-busy">Sorting…</span>
+              <span class="hint">Just now</span>
+            </div>
+          </div>
+          <div class="pending-card">
+            <p>Voice clip (0:34) — saved offline on the train</p>
+            <div class="pending-foot">
+              <span class="pill pill-waiting">Waiting to upload</span>
+              <button type="button" class="ghost-btn">↻ Try now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== SCREEN 3: IDEA MAP ==================== -->
+    <main class="screen" id="screen-ideas">
+      <div class="sky-head">
+        <p class="sky-time">✦ Constellations</p>
+        <h1>Idea map</h1>
+      </div>
+      <p class="map-hint">Tap any idea to illuminate what it connects to. Dashed lines are links Kuteos suggested.</p>
+
+      <div class="map-frame">
+        <svg class="map-svg" viewBox="0 0 323 356" role="group" aria-label="Ideas by category, with links between them">
+          <g class="map-cluster">
+            <rect x="4" y="4" width="315" height="162" rx="16" />
+            <circle cx="19" cy="20" r="4.5" style="fill: var(--cat-biz)" />
+            <text x="30" y="24">Business ideas</text>
+          </g>
+          <g class="map-cluster">
+            <rect x="4" y="178" width="154" height="172" rx="16" />
+            <circle cx="19" cy="194" r="4.5" style="fill: var(--cat-acad)" />
+            <text x="30" y="198">Academia</text>
+          </g>
+          <g class="map-cluster">
+            <rect x="166" y="178" width="153" height="172" rx="16" />
+            <circle cx="181" cy="194" r="4.5" style="fill: var(--cat-aysegul)" />
+            <text x="192" y="198">For Aysegul</text>
+          </g>
+
+          <path class="map-link user" data-from="umbrella" data-to="tutor" d="M 85 130 Q 100 94 85 60" />
+          <path class="map-link ai" data-from="umbrella" data-to="letter" d="M 85 130 Q 160 112 238 72" />
+          <path class="map-link ai" data-from="letter" data-to="papers" d="M 238 72 Q 186 168 81 236" />
+          <path class="map-link user" data-from="umbrella" data-to="museum" d="M 85 130 Q 182 178 242 246" />
+          <path class="map-link ai" data-from="papers" data-to="plain" d="M 81 236 Q 94 274 81 312" />
+
+          <g class="map-node" tabindex="0" role="button" data-id="tutor" onclick="pickNode('tutor')">
+            <rect x="16" y="38" width="138" height="44" rx="13" style="stroke: var(--cat-biz)" />
+            <text x="85" y="57" text-anchor="middle">Tutor admin</text>
+            <text x="85" y="72" text-anchor="middle">micro-SaaS</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="letter" onclick="pickNode('letter')">
+            <rect x="169" y="50" width="138" height="44" rx="13" style="stroke: var(--cat-biz)" />
+            <text x="238" y="69" text-anchor="middle">Weekly plain-</text>
+            <text x="238" y="84" text-anchor="middle">English papers</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="umbrella" onclick="pickNode('umbrella')">
+            <rect x="16" y="108" width="138" height="44" rx="13" style="stroke: var(--cat-biz)" />
+            <text x="85" y="127" text-anchor="middle">Organising</text>
+            <text x="85" y="142" text-anchor="middle">knowledge theme</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="recipe" onclick="pickNode('recipe')">
+            <rect x="169" y="114" width="138" height="44" rx="13" style="stroke: var(--cat-biz)" />
+            <text x="238" y="133" text-anchor="middle">Clean recipe</text>
+            <text x="238" y="148" text-anchor="middle">page clipper</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="papers" onclick="pickNode('papers')">
+            <rect x="16" y="214" width="130" height="44" rx="13" style="stroke: var(--cat-acad)" />
+            <text x="81" y="233" text-anchor="middle">PhD reading</text>
+            <text x="81" y="248" text-anchor="middle">notes index</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="plain" onclick="pickNode('plain')">
+            <rect x="16" y="290" width="130" height="44" rx="13" style="stroke: var(--cat-acad)" />
+            <text x="81" y="309" text-anchor="middle">Čitki sažeci</text>
+            <text x="81" y="324" text-anchor="middle">radova</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="museum" onclick="pickNode('museum')">
+            <rect x="178" y="224" width="130" height="44" rx="13" style="stroke: var(--cat-aysegul)" />
+            <text x="243" y="243" text-anchor="middle">Museum data</text>
+            <text x="243" y="258" text-anchor="middle">collections idea</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="map-detail" id="mapDetail">
+        <div class="map-detail-head">
+          <h3 id="detailTitle">Organising knowledge theme</h3>
+          <button type="button" class="ghost-btn" onclick="pickNode(null)">Close</button>
+        </div>
+        <p id="detailNote">All side ideas — tutor tool, plain-English newsletter, museum collections — share one quiet thread: turning messy knowledge into calm order.</p>
+        <div class="chips" id="detailMeta">
+          <span class="chip"><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+          <span class="chip">3 linked ideas</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== BOTTOM TABS ==================== -->
+    <nav class="tabs" aria-label="Views">
+      <button type="button" class="tab" data-tab="now" aria-current="page" onclick="go('now')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span class="badge">2</span>
+        </span>
+        <span>Now</span>
+      </button>
+      <button type="button" class="tab" data-tab="ideas" onclick="go('ideas')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+          <span class="badge">1</span>
+        </span>
+        <span>Categories</span>
+      </button>
+      <button type="button" class="tab" onclick="go('capture')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </span>
+        <span>Reading</span>
+      </button>
+      <button type="button" class="tab" onclick="go('now')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </span>
+        <span>Jobs</span>
+      </button>
+      <button type="button" class="tab" onclick="go('capture')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+        </span>
+        <span>Dumps</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const setTheme = (mode) => {
+      root.dataset.theme = mode;
+      const dark = mode === 'dark';
+      document.getElementById('themeToggle').textContent = dark ? 'Dawn' : 'Dusk';
+      document.getElementById('skyTime').textContent = dark ? '☾ Saturday night · 12 December' : '☀ Saturday morning · 12 December';
+      document.getElementById('skyGreeting').textContent = dark ? 'Good evening' : 'Good morning';
+      document.getElementById('skySub').textContent = dark
+        ? 'Empty your head before sleep — tomorrow can wait.'
+        : 'A few quiet things for today — leave the rest here.';
+    };
+    setTheme(prefersDark ? 'dark' : 'light');
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+
+    function go(name) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
+      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === name)));
+      document.querySelectorAll('.tab').forEach((t) => {
+        if (t.dataset.tab === name || (name === 'capture' && t.dataset.tab === 'now')) t.setAttribute('aria-current', 'page');
+        else t.removeAttribute('aria-current');
+      });
+    }
+    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+
+    function toggleDone(btn) {
+      const li = btn.closest('.item');
+      li.classList.toggle('done');
+      btn.textContent = li.classList.contains('done') ? '✓' : '';
+    }
+
+    const DETAILS = {
+      umbrella: { title: 'Organising knowledge theme', note: 'All side ideas — tutor tool, plain-English newsletter, museum collections — share one quiet thread: turning messy knowledge into calm order.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '3 linked ideas' },
+      tutor: { title: 'Tutor admin micro-SaaS', note: 'Scheduling, parent reminders, lesson notes and invoices for private tutors tired of WhatsApp + spreadsheets.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '1 linked idea' },
+      letter: { title: 'Weekly plain-English papers', note: 'Explain one research paper a week for curious readers outside academia — low marginal effort alongside PhD reading.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '2 linked ideas' },
+      recipe: { title: 'Clean recipe page clipper', note: 'Tiny browser extension that keeps only ingredients and steps. Check existing options first.', cat: 'Business ideas', color: 'var(--cat-biz)', count: 'Unlinked so far' },
+      papers: { title: 'PhD reading notes index', note: 'Keep short plain-language takeaways after every paper so they feed directly into writing.', cat: 'Academia', color: 'var(--cat-acad)', count: '2 linked ideas' },
+      plain: { title: 'Čitki sažeci radova', note: 'Bilingual glossary & concise structure for explaining research methods clearly.', cat: 'Academia', color: 'var(--cat-acad)', count: '1 linked idea' },
+      museum: { title: 'Museum data collections idea', note: 'Aysegul mentioned the museum needs help organising collections data — a potential project together.', cat: 'For Aysegul', color: 'var(--cat-aysegul)', count: '1 linked idea' },
+    };
+
+    let selectedId = 'umbrella';
+    function pickNode(id) {
+      selectedId = selectedId === id ? null : id;
+      const links = Array.from(document.querySelectorAll('.map-link'));
+      const near = new Set();
+      links.forEach((l) => {
+        const match = selectedId && (l.dataset.from === selectedId || l.dataset.to === selectedId);
+        if (match) { near.add(l.dataset.from); near.add(l.dataset.to); }
+        l.classList.toggle('selected', Boolean(match));
+        l.classList.toggle('faded', Boolean(selectedId && !match));
+      });
+      document.querySelectorAll('.map-node').forEach((n) => {
+        const nid = n.dataset.id;
+        n.classList.toggle('selected', nid === selectedId);
+        n.classList.toggle('faded', Boolean(selectedId && nid !== selectedId && !near.has(nid)));
+      });
+      const detail = document.getElementById('mapDetail');
+      if (!selectedId) { detail.style.display = 'none'; return; }
+      const d = DETAILS[selectedId];
+      detail.style.display = 'grid';
+      document.getElementById('detailTitle').textContent = d.title;
+      document.getElementById('detailNote').textContent = d.note;
+      document.getElementById('detailMeta').innerHTML =
+        `<span class="chip"><span class="dot" style="background:${d.color}"></span>${d.cat}</span><span class="chip">${d.count}</span>`;
+    }
+    document.querySelectorAll('.map-node').forEach((n) => {
+      n.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickNode(n.dataset.id); }
+      });
+    });
+    pickNode('umbrella');
+  </script>
+</body>
+</html>
