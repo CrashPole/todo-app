@@ -12,8 +12,14 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-/// Ctrl+Alt+K on Windows, Cmd+Option+K on a Mac.
-const CAPTURE_SHORTCUT: &str = "CommandOrControl+Alt+K";
+/// Cmd+Option+K on a Mac.
+#[cfg(target_os = "macos")]
+const CAPTURE_SHORTCUT: &str = "Command+Alt+K";
+/// Windows key+Shift+K elsewhere. Not Ctrl+Alt+K: Windows treats Ctrl+Alt as AltGr, and
+/// AltGr+K types a letter on some keyboards (Serbian Latin among them). Windows key+Alt+K
+/// is taken too: it mutes the microphone on Windows 11.
+#[cfg(not(target_os = "macos"))]
+const CAPTURE_SHORTCUT: &str = "Super+Shift+K";
 
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
