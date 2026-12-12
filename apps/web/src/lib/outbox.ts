@@ -10,7 +10,7 @@ import type { CaptureRow } from '@kuteos/core'
 export interface OutboxEntry {
   client_id: string
   user_id: string
-  source: 'text' | 'voice' | 'link'
+  source: 'text' | 'voice' | 'link' | 'share'
   /** The typed text, or the transcript of a voice dump ('' if there is none). */
   text: string
   /** The link of a link dump; `text` is then everything that was typed, link included. */

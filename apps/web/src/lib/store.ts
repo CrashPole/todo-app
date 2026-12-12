@@ -673,16 +673,16 @@ let flushing: Promise<void> | null = null
  * Saves a typed dump (or a pasted link, alone or with a short note): first on this
  * device, then on the server, then asks the sorter to process it. If the upload fails
  * the dump waits in the outbox (`queued`). Throws only if the dump couldn't be kept
- * anywhere.
+ * anywhere. A link that came in from the share sheet (`shared`) is saved as a `share` dump.
  */
-export async function addCapture(text: string): Promise<AddResult> {
+export async function addCapture(text: string, options: { shared?: boolean } = {}): Promise<AddResult> {
   const userId = state.userId
   if (!userId) throw new Error('Not signed in')
   const url = dumpLink(text)
   return saveDump({
     client_id: uuid(),
     user_id: userId,
-    source: url ? 'link' : 'text',
+    source: url ? (options.shared ? 'share' : 'link') : 'text',
     text,
     url,
     created_at: new Date().toISOString(),

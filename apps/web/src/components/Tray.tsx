@@ -106,7 +106,7 @@ export function PendingCaptures() {
       {outbox.map((o) => (
         <div key={o.client_id} className="pending-row">
           <p className="pending-text">
-            {o.preview || (o.source === 'voice' ? 'Voice dump' : o.source === 'link' ? 'Link dump' : 'Dump')}
+            {o.preview || (o.source === 'voice' ? 'Voice dump' : o.source === 'link' || o.source === 'share' ? 'Link dump' : 'Dump')}
           </p>
           <div className="pending-foot">
             <span className="pill pill-waiting" title={o.last_error ?? undefined}>
