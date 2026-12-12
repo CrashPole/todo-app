@@ -1,8 +1,10 @@
 // Dumps still being sorted, and the "Just sorted" tray of items waiting for a quick
-// look: keep, rename, move to another category or kind, or delete.
+// look: keep, rename, move to another category or kind, set a due date, person or
+// priority, or delete.
 import type { CaptureRow, ItemRow } from '@kuteos/core'
-import { Check, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Check, ChevronDown, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { detailsButtonLabel } from '../lib/details.ts'
 import { byNewest, captureState, isAudioOnly, linkHost, waitingNote } from '../lib/logic.ts'
 import {
   acceptItems,
@@ -13,7 +15,7 @@ import {
   updateItem,
   useAppState,
 } from '../lib/store.ts'
-import { CategoryPicker, categoryById, KindPicker, ItemMeta } from './Item.tsx'
+import { CategoryPicker, categoryById, DetailFields, KindPicker, ItemMeta } from './Item.tsx'
 import { LinkList } from './Related.tsx'
 
 /** The sorter filed this item under a category it is only suggesting: add or dismiss it in one tap. */
@@ -44,7 +46,7 @@ function ItemLinkLine({ item }: { item: ItemRow }) {
     [data.company, data.site, data.author, data.location]
       .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
       .slice(0, 2)
-      .join(' · ') || linkHost(url)
+      .join(' Â· ') || linkHost(url)
   return (
     <p className="tray-link">
       <a href={url} target="_blank" rel="noreferrer noopener">
@@ -135,6 +137,8 @@ export function PendingCaptures() {
 function TrayItem({ item }: { item: ItemRow }) {
   const [title, setTitle] = useState(item.title)
   const [last, setLast] = useState(item.title)
+  const [more, setMore] = useState(false)
+  const detailsId = useId()
   if (item.title !== last) {
     setLast(item.title)
     setTitle(item.title)
@@ -163,6 +167,16 @@ function TrayItem({ item }: { item: ItemRow }) {
         <div className="chips">
           <CategoryPicker item={item} />
           <KindPicker item={item} />
+          <button
+            type="button"
+            className="chip tray-more"
+            aria-expanded={more}
+            aria-controls={detailsId}
+            onClick={() => setMore((v) => !v)}
+          >
+            {more ? 'Hide details' : detailsButtonLabel(item)}
+            <ChevronDown size={14} className={more ? 'flip' : undefined} aria-hidden="true" />
+          </button>
         </div>
         <div className="tray-buttons">
           <button
@@ -184,6 +198,11 @@ function TrayItem({ item }: { item: ItemRow }) {
           </button>
         </div>
       </div>
+      {more && (
+        <div id={detailsId} className="tray-details editor-grid" role="group" aria-label={`Details for "${item.title}"`}>
+          <DetailFields item={item} />
+        </div>
+      )}
     </li>
   )
 }
