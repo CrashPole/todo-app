@@ -46,7 +46,7 @@ function ItemLinkLine({ item }: { item: ItemRow }) {
     [data.company, data.site, data.author, data.location]
       .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
       .slice(0, 2)
-      .join(' Â· ') || linkHost(url)
+      .join(' · ') || linkHost(url)
   return (
     <p className="tray-link">
       <a href={url} target="_blank" rel="noreferrer noopener">
