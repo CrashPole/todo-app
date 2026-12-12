@@ -195,6 +195,8 @@ describe('the service worker push handlers (public/push-sw.js)', () => {
     expect(viteConfig).toContain("importScripts: ['push-sw.js']")
     expect(viteConfig).toContain('navigateFallbackDenylist: [/^\\/classic(\\/|$)/, /^\\/next(\\/|$)/]')
     expect(viteConfig).toContain('share_target')
+    expect(viteConfig).toContain('skipWaiting: true')
+    expect(viteConfig).toContain('clientsClaim: true')
     expect(viteConfig).toMatch(/globPatterns: \['\*\*\/\*\.\{js,css,html,svg,png,webmanifest\}'\]/)
   })
 })
