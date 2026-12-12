@@ -102,3 +102,21 @@ export interface MatchedItem {
   category_id: Uuid | null
   similarity: number
 }
+
+/** Settings, one row per user (see supabase/migrations/*_profiles.sql). */
+export interface ProfileRow {
+  user_id: Uuid
+  /** IANA time zone, e.g. "Europe/London". Set from the device on first open. */
+  time_zone: string
+  /** "HH:MM:SS" as Postgres returns a `time`. */
+  morning_time: string
+  evening_time: string
+  /** Keywords, a few paper titles, optionally an ORCID: what the paper picks search for. */
+  research_interests: string
+  /** RSS or Atom feed URLs. */
+  news_feeds: string[]
+  /** Notification choices, filled in by the notifications chunk. */
+  notifications: Record<string, unknown>
+  created_at: Timestamp
+  updated_at: Timestamp
+}
