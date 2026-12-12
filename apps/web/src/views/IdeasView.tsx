@@ -75,10 +75,10 @@ function Node({
       <title>{item.title}</title>
       <defs>
         <clipPath id={clipId}>
-          <rect x={x + 4} y={y + 2} width={Math.max(0, w - 8)} height={Math.max(0, h - 4)} rx={8} />
+          <rect x={x + 4} y={y + 2} width={Math.max(0, w - 8)} height={Math.max(0, h - 4)} rx={12} />
         </clipPath>
       </defs>
-      <rect x={x} y={y} width={w} height={h} rx={12} style={{ stroke: node.colour ?? undefined }} />
+      <rect x={x} y={y} width={w} height={h} rx={16} style={{ stroke: node.colour ?? undefined }} />
       <text x={x + w / 2} textAnchor="middle" aria-hidden="true" clipPath={`url(#${clipId})`}>
         {lines.map((line, i) => (
           <tspan key={i} x={x + w / 2} y={y + h / 2 + 4.5 + (i - (lines.length - 1) / 2) * 16}>
@@ -103,9 +103,16 @@ export function MapSvg({ map, selectedId, onSelect }: { map: IdeaMap; selectedId
     >
       {map.clusters.map((c) => (
         <g key={c.key} className="map-cluster">
-          <rect x={c.x} y={c.y} width={c.w} height={c.h} rx={16} />
-          <circle cx={c.x + 20} cy={c.y + 23} r={5} style={{ fill: c.colour ?? 'var(--faint)' }} />
-          <text x={c.x + 33} y={c.y + 28}>
+          <rect
+            x={c.x}
+            y={c.y}
+            width={c.w}
+            height={c.h}
+            rx={22}
+            style={c.colour ? { fill: `color-mix(in srgb, ${c.colour} 10%, var(--surface))` } : undefined}
+          />
+          <circle cx={c.x + 20} cy={c.y + 22} r={4.5} style={{ fill: c.colour ?? 'var(--faint)' }} />
+          <text x={c.x + 32} y={c.y + 26}>
             {c.label}
           </text>
         </g>
