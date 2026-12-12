@@ -1265,6 +1265,71 @@ export function setFavourite(item: ItemRow, favourite: boolean): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Reading list from News
+// ---------------------------------------------------------------------------
+
+export interface NewArticle {
+  title: string
+  url: string
+  site?: string | null
+  summary?: string | null
+}
+
+/**
+ * Saves a headline to the reading list as an unread article, already accepted. A link that is
+ * already on the list isn't added twice. Returns the item's id, or null if nothing was saved.
+ */
+export async function addArticle(input: NewArticle): Promise<string | null> {
+  if (!state.userId) return null
+  const title = input.title.trim().slice(0, 300)
+  if (!title || !/^https?:\/\//i.test(input.url)) return null
+  const existing = state.items.find((i) => i.kind === 'article' && i.data?.url === input.url)
+  if (existing) return existing.id
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'article',
+    title,
+    body: input.summary?.trim() || null,
+    category_id: null,
+    status: 'unread',
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: { url: input.url, site: input.site?.trim() || null, author: null },
+    reviewed: true,
+    pinned: false,
+    created_at: now,
+    // Empty so the server's copy (and its own timestamps) always replaces this one.
+    updated_at: '',
+    done_at: null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      body: row.body,
+      status: row.status,
+      data: row.data,
+      reviewed: true,
+    })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't save that to your reading list", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  return row.id
+}
+
+// ---------------------------------------------------------------------------
 // Shelf: books, podcasts and audiobooks
 // ---------------------------------------------------------------------------
 

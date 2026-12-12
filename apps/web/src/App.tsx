@@ -34,6 +34,7 @@ import { ReadingView } from './views/ReadingView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
 import { ShelfView } from './views/ShelfView.tsx'
 import { TodayView } from './views/TodayView.tsx'
+import { NewsView } from './components/News.tsx'
 import { WeatherView } from './components/Weather.tsx'
 
 type AuthState =
@@ -107,6 +108,7 @@ const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
 const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
   reading: 'Reading list',
   quotes: 'Quotes',
+  news: 'News',
   papers: 'Papers',
   shelf: 'Shelf',
 }
@@ -212,7 +214,6 @@ function Shell({ email }: { email: string }) {
           </>
         ) : route.tab === 'read' ? (
           <>
-            {/* News joins these as a sub-tab later. */}
             <nav className="subtabs" aria-label="Read">
               {READ_PAGES.map((page) => (
                 <a
@@ -225,7 +226,9 @@ function Shell({ email }: { email: string }) {
                 </a>
               ))}
             </nav>
-            {route.page === 'papers' ? (
+            {route.page === 'news' ? (
+              <NewsView />
+            ) : route.page === 'papers' ? (
               <PapersView />
             ) : route.page === 'quotes' ? (
               <QuotesView />

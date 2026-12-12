@@ -74,6 +74,9 @@ describe('news feeds', () => {
     expect(cleanFeedUrl('not a url')).toBeNull()
     expect(cleanFeedUrl('javascript:alert(1)')).toBeNull()
     expect(cleanFeedUrl('ftp://example.com/feed')).toBeNull()
+    expect(cleanFeedUrl('http://localhost/feed')).toBeNull()
+    expect(cleanFeedUrl('http://printer.local/rss')).toBeNull()
+    expect(cleanFeedUrl('http://app.localhost/rss')).toBeNull()
   })
 
   it('explains why a feed cannot be added', () => {
@@ -81,6 +84,8 @@ describe('news feeds', () => {
     expect(feedProblem(feeds, 'nope')).toMatch(/web address/)
     expect(feedProblem(feeds, 'HTTPS://example.com/feed.xml')).toMatch(/already/)
     expect(feedProblem(feeds, 'other.com/feed')).toBeNull()
+    const full = Array.from({ length: 20 }, (_, i) => `https://f${i}.com/rss`)
+    expect(feedProblem(full, 'other.com/feed')).toMatch(/up to 20/)
   })
 
   it('adds and removes feeds without changing the original list', () => {

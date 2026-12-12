@@ -3,7 +3,10 @@
 // leave the field), so there is no Save button to forget.
 import { Plus, X } from 'lucide-react'
 import { useId, useMemo, useState, type FormEvent } from 'react'
+import { FeedSuggestions } from '../components/News.tsx'
+import { suggestionName } from '../lib/news.ts'
 import {
+  addFeed,
   cleanFeedUrl,
   deviceTimeZone,
   feedList,
@@ -132,12 +135,15 @@ function Feeds({ feeds, onChange }: { feeds: string[]; onChange: (feeds: string[
   return (
     <div className="settings-group">
       <h3 id="feeds-heading">News feeds</h3>
-      <p className="muted small">RSS or Atom addresses of the publishers you want headlines from.</p>
+      <p className="muted small">
+        RSS or Atom addresses of the publishers you want headlines from, on Today and in Read. A
+        publisher's home page works too if it names its feed.
+      </p>
       {feeds.length > 0 ? (
         <ul className="settings-feeds" aria-labelledby="feeds-heading">
           {feeds.map((url) => (
             <li key={url}>
-              <span className="settings-feed-url">{url}</span>
+              <span className="settings-feed-url">{suggestionName(url) ?? url}</span>
               <button
                 type="button"
                 className="icon-button"
@@ -152,6 +158,7 @@ function Feeds({ feeds, onChange }: { feeds: string[]; onChange: (feeds: string[
       ) : (
         <p className="empty">No feeds yet.</p>
       )}
+      <FeedSuggestions feeds={feeds} onAdd={(url) => onChange(addFeed(feeds, url))} />
       <form className="settings-add" onSubmit={add} aria-label="Add a news feed">
         <label className="field">
           <span>Feed address</span>

@@ -15,6 +15,7 @@ const SUPABASE_STANDINS = `
   create schema storage;
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -29,7 +30,7 @@ const SUPABASE_STANDINS = `
   -- Supabase grants new tables and functions to both roles; migrations must take that back.
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on functions to anon, authenticated;
-  grant usage on schema public, auth, extensions, storage to anon, authenticated;
+  grant usage on schema public, auth, extensions, storage to anon, authenticated, service_role;
   grant select, insert, update, delete on storage.objects to authenticated;
 `
 
@@ -415,6 +416,70 @@ describe('profiles', () => {
 
   it('refuses feeds that are not a list', async () => {
     await expect(as(A, `update profiles set news_feeds = '{}'`)).rejects.toThrow(/check constraint/)
+  })
+})
+
+describe('news feed cache', () => {
+  const FOLLOWED = 'https://news.example.com/feed.xml'
+  const OTHER = 'https://other.example.com/rss'
+
+  /** Runs `sql` as the news Edge Function does, with the service role. */
+  async function asService<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+    await db.exec('set role service_role')
+    try {
+      return (await db.query<T>(sql, params)).rows
+    } finally {
+      await db.exec('reset role')
+    }
+  }
+
+  const store = (url: string, items: unknown = []) =>
+    asService(`insert into news_feed_cache (url, title, items) values ($1, 'A feed', $2)
+               on conflict (url) do update set items = excluded.items returning url`, [url, JSON.stringify(items)])
+
+  it('lets the service role write feeds, shared by address', async () => {
+    await store(FOLLOWED, [{ title: 'Hello', url: 'https://news.example.com/1', published: null, summary: null }])
+    await store(OTHER)
+    await store(FOLLOWED, [{ title: 'Again', url: 'https://news.example.com/2', published: null, summary: null }])
+    const rows = await asService<{ url: string }>('select url from news_feed_cache order by url')
+    expect(rows.map((r) => r.url)).toEqual([FOLLOWED, OTHER])
+  })
+
+  it('shows a user only the feeds on their own profile', async () => {
+    // A's profile (from the profiles tests) follows https://example.com/feed.xml only.
+    expect(await as(A, 'select url from news_feed_cache')).toHaveLength(0)
+    await as(A, `update profiles set news_feeds = $1`, [JSON.stringify([FOLLOWED])])
+    const rows = await as<{ url: string; items: { title: string }[] }>(A, 'select url, items from news_feed_cache')
+    expect(rows.map((r) => r.url)).toEqual([FOLLOWED])
+    expect(rows[0].items[0].title).toBe('Again')
+    // B has no profile, so follows nothing.
+    expect(await as(B, 'select url from news_feed_cache')).toHaveLength(0)
+    await expect(as(null, 'select * from news_feed_cache')).rejects.toThrow(/permission denied/)
+  })
+
+  it('never lets a user write the cache', async () => {
+    await expect(as(A, `insert into news_feed_cache (url) values ('https://evil.example.com/')`))
+      .rejects.toThrow(/permission denied/)
+    await expect(as(A, `update news_feed_cache set title = 'hacked'`)).rejects.toThrow(/permission denied/)
+    await expect(as(A, `delete from news_feed_cache`)).rejects.toThrow(/permission denied/)
+    await expect(as(null, `insert into news_feed_cache (url) values ('https://evil.example.com/')`))
+      .rejects.toThrow(/permission denied/)
+  })
+
+  it('refuses addresses that are not http(s), and items that are not a list', async () => {
+    await expect(store('javascript:alert(1)')).rejects.toThrow(/check constraint/)
+    await expect(store('file:///etc/passwd')).rejects.toThrow(/check constraint/)
+    await expect(asService(`insert into news_feed_cache (url, site) values ('https://x.example.com/', 'javascript:x')`))
+      .rejects.toThrow(/check constraint/)
+    await expect(asService(`insert into news_feed_cache (url, items) values ('https://x.example.com/', '{}')`))
+      .rejects.toThrow(/check constraint/)
+  })
+
+  it('stamps updated_at when a feed is read again', async () => {
+    await db.exec(`update news_feed_cache set updated_at = '2000-01-01' where url = '${FOLLOWED}'`)
+    await asService(`update news_feed_cache set fetched_at = now(), error = null where url = $1`, [FOLLOWED])
+    const [row] = await asService<{ updated_at: Date }>('select updated_at from news_feed_cache where url = $1', [FOLLOWED])
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
   })
 })
 

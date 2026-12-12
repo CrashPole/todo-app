@@ -8,6 +8,7 @@ import { DumpBox } from '../components/DumpBox.tsx'
 import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import { ArticleOfTheDay, EncouragementLine, WeekNumbersCard } from '../components/Morning.tsx'
+import { NewsTile } from '../components/News.tsx'
 import { DayNumbersCard, ReminderStrip, RoutinePill } from '../components/Routine.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
 import { WeatherTile } from '../components/Weather.tsx'
@@ -141,6 +142,8 @@ export function TodayView() {
       )}
 
       {article && <ArticleOfTheDay item={article} />}
+
+      <NewsTile />
 
       {ready && <WeekNumbersCard week={week} />}
     </>
