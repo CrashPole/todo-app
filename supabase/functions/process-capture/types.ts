@@ -67,6 +67,8 @@ export interface SorterNewCategory {
 }
 
 export interface SorterOutput {
+  /** Photo dumps only: what the pages say, line by line, written out before sorting. */
+  transcript?: string
   summary: string
   items: SorterItem[]
   links: SorterLink[]
@@ -76,7 +78,7 @@ export interface SorterOutput {
 // ---------------------------------------------------------------------------
 // Database rows (the columns this function reads or writes).
 // ---------------------------------------------------------------------------
-export type CaptureSource = 'text' | 'voice' | 'link' | 'share'
+export type CaptureSource = 'text' | 'voice' | 'link' | 'share' | 'photo'
 export type CaptureStatus = 'queued' | 'transcribing' | 'sorting' | 'done' | 'failed'
 
 export interface CaptureRow {
@@ -86,6 +88,8 @@ export interface CaptureRow {
   raw_text: string | null
   url: string | null
   audio_path: string | null
+  /** A photo dump's photos in the private `photos` bucket: "<user id>/<capture id>-<n>.jpg". */
+  image_paths?: string[] | null
   transcript: string | null
   summary: string | null
   status: CaptureStatus

@@ -1,6 +1,6 @@
 import type { CaptureRow } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
-import { captureState, isAudioOnly, isKeptUnsorted, isPhotoOnly } from '../src/lib/logic.ts'
+import { captureState, isAudioOnly, isPhotoDump, retryLabel } from '../src/lib/logic.ts'
 import {
   addPhotos,
   fitSize,
@@ -82,7 +82,7 @@ describe('picking photos', () => {
   })
 })
 
-describe('photo dumps before reading photos is built', () => {
+describe('photo dumps are read like any other dump', () => {
   const photo = (over: Partial<CaptureRow> = {}): CaptureRow => ({
     id: 'c',
     user_id: 'u',
@@ -102,28 +102,34 @@ describe('photo dumps before reading photos is built', () => {
     ...over,
   })
 
-  it('shows a photo dump without words as saved, not as waiting or failed', () => {
-    expect(isPhotoOnly(photo())).toBe(true)
-    expect(isKeptUnsorted(photo())).toBe(true)
+  it('sends a photo dump to be read, with or without words typed alongside', () => {
+    expect(isPhotoDump(photo())).toBe(true)
     expect(isAudioOnly(photo())).toBe(false)
-    const saved = { label: 'Saved as photo, reading comes soon', tone: 'done', canRetry: false }
-    expect(captureState(photo(), false, 0)).toEqual(saved)
-    // Even if a sort was tried and turned it away as empty.
-    expect(captureState(photo({ status: 'failed', error: 'This dump is empty.' }), false, 0)).toEqual(saved)
+    expect(captureState(photo(), false, 0)).toEqual({ label: 'Waiting to be read', tone: 'waiting', canRetry: true })
+    expect(captureState(photo({ raw_text: 'shopping list' }), false, 0).label).toBe('Waiting to be read')
+    expect(captureState(photo(), true, 0)).toEqual({ label: 'Reading…', tone: 'busy', canRetry: false })
+    expect(captureState(photo({ status: 'sorting' }), false, 0, new Date('2026-12-12T12:00:30.000Z')).label).toBe('Reading…')
+    expect(captureState(photo({ status: 'failed', error: 'x' }), false, 0)).toEqual({
+      label: "Couldn't read this one",
+      tone: 'failed',
+      canRetry: true,
+    })
+    expect(captureState(photo({ status: 'done', transcript: 'Buy milk' }), false, 2).label).toBe('Sorted · 2 items')
   })
 
-  it('sorts a photo dump that has words typed with it as usual', () => {
-    expect(isPhotoOnly(photo({ raw_text: 'shopping list' }))).toBe(false)
-    expect(isPhotoOnly(photo({ raw_text: '   ' }))).toBe(true)
-    expect(captureState(photo({ raw_text: 'shopping list' }), false, 0).label).toBe('Waiting to be sorted')
-    expect(captureState(photo({ status: 'done' }), false, 2).label).toBe('Sorted · 2 items')
+  it('offers Read now for a photo dump that is waiting, such as one saved before photos could be read', () => {
+    expect(retryLabel(photo())).toBe('Read now')
+    expect(retryLabel(photo({ status: 'failed' }))).toBe('Try again')
+    expect(retryLabel({ ...photo(), source: 'text', raw_text: 'x', image_paths: null })).toBe('Sort now')
   })
 
   it('needs photos to count as a photo dump, and copes with an old cached row', () => {
-    expect(isPhotoOnly(photo({ image_paths: [] }))).toBe(false)
-    expect(isPhotoOnly(photo({ image_paths: null }))).toBe(false)
+    expect(isPhotoDump(photo({ image_paths: [] }))).toBe(false)
+    expect(isPhotoDump(photo({ image_paths: null }))).toBe(false)
     const { image_paths: _, ...old } = photo()
-    expect(isPhotoOnly(old as CaptureRow)).toBe(false)
-    expect(isKeptUnsorted({ ...photo(), source: 'text', raw_text: 'x', image_paths: null })).toBe(false)
+    expect(isPhotoDump(old as CaptureRow)).toBe(false)
+    expect(captureState({ ...photo(), source: 'text', raw_text: 'x', image_paths: null }, false, 0).label).toBe(
+      'Waiting to be sorted',
+    )
   })
 })

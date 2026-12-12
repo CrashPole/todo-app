@@ -13,7 +13,7 @@ import type {
 } from './types.ts'
 
 const CAPTURE_COLUMNS =
-  'id,user_id,source,raw_text,url,audio_path,transcript,summary,status,error,created_at,updated_at,processed_at'
+  'id,user_id,source,raw_text,url,audio_path,image_paths,transcript,summary,status,error,created_at,updated_at,processed_at'
 const CATEGORY_COLUMNS = 'id,name,scope,status,sort,colour,icon'
 // Everything except `embedding`, which only the server uses.
 const ITEM_COLUMNS =
@@ -188,12 +188,29 @@ export class SupabaseStore implements Store {
     return (data ?? []) as ItemLinkRow[]
   }
 
-  async finishCapture(id: string, summary: string): Promise<void> {
+  async finishCapture(id: string, summary: string, transcript?: string | null): Promise<void> {
     const { error } = await this.db
       .from('captures')
-      .update({ summary, status: 'done', error: null, processed_at: new Date().toISOString() })
+      .update({
+        summary,
+        status: 'done',
+        error: null,
+        processed_at: new Date().toISOString(),
+        ...(transcript !== undefined ? { transcript } : {}),
+      })
       .eq('id', id)
     check(error, 'marking the dump as sorted')
+  }
+
+  /**
+   * Downloads a photo as the signed-in user, so the bucket's own-folder policy applies on
+   * top of the path check in photos.ts.
+   */
+  async loadPhoto(path: string): Promise<Uint8Array> {
+    const { data, error } = await this.db.storage.from('photos').download(path)
+    check(error, 'loading a photo')
+    if (!data) throw new Error('Storage returned no photo')
+    return new Uint8Array(await data.arrayBuffer())
   }
 
   async failCapture(id: string, message: string): Promise<void> {

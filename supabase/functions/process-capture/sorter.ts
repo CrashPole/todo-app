@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { photoOutputSchema } from './contract.ts'
 import { ProcessError } from './errors.ts'
+import { PHOTO_LIMITS } from './photos.ts'
 import { createGeminiSorter, DEFAULT_GEMINI_MODEL } from './gemini.ts'
 import type { SortFn } from './pipeline.ts'
 import { readSorterMessage } from './result.ts'
@@ -139,7 +141,25 @@ export function createClaudeSorter(options: ClaudeSorterOptions): SortFn {
   const effort = options.effort ?? DEFAULT_EFFORT
   const deadlineMs = options.deadlineMs ?? DEFAULT_DEADLINE_MS
 
-  return async ({ system, user }) => {
+  return async ({ system, user, images = [] }) => {
+    if (images.some((image) => image.bytes > PHOTO_LIMITS.claudeImageBytes)) {
+      throw new ProcessError(
+        `A photo in this dump is over ${PHOTO_LIMITS.claudeImageBytes / 1024 / 1024} MB, too large for Claude to read. Your dump is saved: take the photo again, or try fewer pages.`,
+        422,
+        'bad_request',
+      )
+    }
+    // Photos go as image blocks, in page order, before the text.
+    const content: Anthropic.Beta.BetaContentBlockParam[] | string = images.length
+      ? [
+        ...images.map((image) => ({
+          type: 'image' as const,
+          source: { type: 'base64' as const, media_type: image.mimeType, data: image.data },
+        })),
+        { type: 'text' as const, text: user },
+      ]
+      : user
+    const schema = images.length ? photoOutputSchema(options.contract) : options.contract.outputSchema
     let message: Anthropic.Beta.BetaMessage
     try {
       // Streamed so a long answer never hits an HTTP idle timeout; finalMessage() collects it.
@@ -150,11 +170,11 @@ export function createClaudeSorter(options: ClaudeSorterOptions): SortFn {
           thinking: { type: 'adaptive' },
           output_config: {
             effort,
-            format: { type: 'json_schema', schema: options.contract.outputSchema },
+            format: { type: 'json_schema', schema },
           },
           // The system prompt only depends on the contract, so it is cached across dumps.
           system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: user }],
+          messages: [{ role: 'user', content }],
           // If a safety classifier declines, the API retries on the model Anthropic
           // recommends for that refusal category, inside the same request.
           betas: ['server-side-fallback-2026-07-01'],

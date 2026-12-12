@@ -13,7 +13,7 @@ const { data, error } = await supabase.functions.invoke('process-capture', {
 ## What it does
 1. Checks the caller's session. Every query runs as that user, so Row Level Security applies.
 2. Loads the capture. If it is already `done`, it returns its items and does nothing else, so calling twice is safe. Otherwise it sets status `sorting`, if the capture is `queued` or `failed`. A capture already `sorting` is left alone (409), unless it has been stuck there (or in `transcribing`) for 10 minutes.
-3. Works out what to sort: the transcript, else the raw text. A link dump may be just the link. A dump with audio but no words fails here with `not_supported` (the app shows it as "Saved as audio only"), and an empty one with `bad_request`. Neither uses up a sort.
+3. Works out what to sort: the transcript, else the raw text. A link dump may be just the link. A dump with audio but no words fails here with `not_supported` (the app shows it as "Saved as audio only"), and an empty one with `bad_request`. Neither uses up a sort. A photo dump (`image_paths`) is read from its photos every time, with any typed words as context; see **Photos** below.
 4. Uses up one of the user's sorts for the day (`take_sort_slot` in the database; 20 a day, UTC). Every attempt counts, retries included. Past the limit the sorter isn't called: the capture goes back to `queued` with a note, and the answer is 429 `daily_limit`.
 5. Builds the prompt:
    - the user's active and suggested categories, with the default-category hints
@@ -42,9 +42,12 @@ It doesn't embed anything itself: it asks the separate `embed` function for the 
 
 **Voice:** the function never hears audio. The app turns speech into text in the browser and saves it as the capture's `transcript`, so a voice dump is sorted like a typed one. A voice dump with audio but no words (`audio_path` only) fails with 422 `not_supported`, and the app shows it as "Saved as audio only". `pipeline.ts` still has an optional `TranscribeFn` hook for sending audio to a speech-to-text service, but `index.ts` doesn't pass one.
 
+**Photos:** a photo dump's 1 to 4 photos are downloaded from the private `photos` bucket as the signed-in user (so the bucket's own-folder policy applies), after checking every path is `<the dump owner's id>/<file>`; any other path turns the dump away (403) before anything is downloaded. Each photo must be a JPEG, PNG or WebP by its bytes, and together under 13 MB: Gemini takes at most 20 MB of inline data per request, prompt and base64 included. All of this happens before the daily sort is used. Gemini gets the photos as `inlineData` parts before the text; Claude gets them as base64 image blocks (5 MB each at most). The answer's schema gains a `transcript` field, first, so the model writes the pages out line by line before sorting them; it is saved as the capture's `transcript`. The prompt's "Photos of handwritten pages" section covers ticks and crossings-out (`done`), indents and arrows (sub-points), written dates (`due_on`), unreadable words (`[?]`) and a photo with no writing (no items, said plainly in the summary). A photo dump is one sort however many pages it has. Logs carry ids, the image count and token counts only.
+
 ## Files
 | File | |
 |---|---|
+| `photos.ts` | path checks, loading and size limits for photo dumps |
 | `index.ts` | HTTP handler: CORS, auth, request parsing |
 | `pipeline.ts` | claim → daily limit → context → sort → save, behind a `Store` interface |
 | `contract.ts` | loads `../_shared/sorter-contract.json` and the helpers that read it |

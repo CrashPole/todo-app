@@ -37,6 +37,7 @@ export function capture(extra: Partial<CaptureRow> = {}): CaptureRow {
     raw_text: 'call mum tonight, buy milk',
     url: null,
     audio_path: null,
+    image_paths: null,
     transcript: null,
     summary: null,
     status: 'queued',
@@ -131,6 +132,9 @@ export class FakeStore implements Store {
   relatedTexts: string[] = []
   /** Make a method throw, e.g. failOn = 'insertItems'. */
   failOn: string | null = null
+  /** Files in the `photos` bucket, by path, and the paths asked for. */
+  photos = new Map<string, Uint8Array>()
+  photosLoaded: string[] = []
 
   constructor(init: { capture?: CaptureRow; categories?: CategoryRow[]; items?: ItemRow[] } = {}) {
     if (init.capture) this.captures.set(init.capture.id, init.capture)
@@ -248,15 +252,27 @@ export class FakeStore implements Store {
     return Promise.resolve(this.links.filter((l) => itemIds.includes(l.from_item) || itemIds.includes(l.to_item)))
   }
 
-  finishCapture(id: string, summary: string) {
+  finishCapture(id: string, summary: string, transcript?: string | null) {
     this.step('finishCapture')
     Object.assign(this.captures.get(id)!, {
       status: 'done',
       summary,
       error: null,
       processed_at: '2026-12-09T08:16:00.000Z',
+      ...(transcript !== undefined ? { transcript } : {}),
     })
     return Promise.resolve()
+  }
+
+  loadPhoto(path: string) {
+    this.photosLoaded.push(path)
+    try {
+      this.step('loadPhoto')
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    const file = this.photos.get(path)
+    return file ? Promise.resolve(file) : Promise.reject(new Error('Object not found'))
   }
 
   failCapture(id: string, error: string) {

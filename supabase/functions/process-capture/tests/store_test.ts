@@ -95,3 +95,30 @@ Deno.test('related items: none when the embed function gives no embedding', asyn
   assert.deepEqual(await store.relatedItems('a dump', 12, [], CAPTURE_ID), [])
   assert.equal(requests.length, 1)
 })
+
+Deno.test('a photo is downloaded from the photos bucket as the user', async () => {
+  const requests: { url: URL; headers: Headers }[] = []
+  const fetch = (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(input, init)
+    requests.push({ url: new URL(request.url), headers: request.headers })
+    return Promise.resolve(new Response(new Uint8Array([0xff, 0xd8, 0xff, 7]), { status: 200, headers: { 'Content-Type': 'image/jpeg' } }))
+  }
+  const db = createClient('https://example.supabase.co', 'anon-key', {
+    global: { fetch, headers: { Authorization: 'Bearer user-token' } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const store = new SupabaseStore(db, USER_ID)
+  const bytes = await store.loadPhoto(`${USER_ID}/${CAPTURE_ID}-1.jpg`)
+  assert.deepEqual([...bytes], [0xff, 0xd8, 0xff, 7])
+  assert.equal(requests[0].url.pathname, `/storage/v1/object/photos/${USER_ID}/${CAPTURE_ID}-1.jpg`)
+  assert.equal(requests[0].headers.get('Authorization'), 'Bearer user-token')
+})
+
+Deno.test('finishing a photo dump saves its transcript; other dumps leave it alone', async () => {
+  const { store, requests } = recordingStore(null)
+  await store.finishCapture(CAPTURE_ID, 'Sorted.', 'Buy milk')
+  await store.finishCapture(CAPTURE_ID, 'Sorted.')
+  const [photo, text] = requests.map((r) => r.body as Record<string, unknown>)
+  assert.equal(photo.transcript, 'Buy milk')
+  assert.equal('transcript' in text, false)
+})

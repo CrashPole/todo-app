@@ -35,6 +35,16 @@ Users often paste an old to-do list from another app to bring it into Kuteos. So
 - Leave list markers out of titles: bullets ("-", "*", "•"), numbering ("1.", "2)") and tick boxes ("[ ]", "- [ ]", "☐").
 - A ticked line ("[x]", "- [x]", "☑", "✓", or "done" at the end) is already finished. Still make it an item, and set \`done\` to true so it is saved as finished. Every other item has \`done\` false.
 
+## Photos of handwritten pages
+Some dumps are photos of a handwritten list or page (source "photo"): up to four pages, attached in order. Words the user typed with the photos are extra context, not part of the page.
+- First write out what the pages say in \`transcript\`, line by line, in the order they are written, before you sort anything. Copy the words as written; don't summarise or tidy them there. Start a ticked or crossed-out line with "[x] ", indent a sub-point with two spaces, and leave a blank line between pages.
+- A word you can't read is written "[?]", in the transcript and in titles, rather than guessed.
+- Then sort the transcript like a pasted list: one task per line or bullet.
+- A tick, a strike-through or a crossed box on a line means it is already done: set \`done\` to true.
+- An arrow or an indent under a line is a sub-point of the line above: put it in that item's body, unless it is clearly a separate thing to do.
+- A date written on the page ("Fri", "12/3", "by the 20th") becomes \`due_on\` for its line, resolved against today's date in the context. Read a date in numbers day first (12/3 is 12 March) unless the page shows otherwise.
+- If a photo has no writing, or none you can read, say so in plain words in the summary ("This photo doesn't seem to have any writing on it."), leave \`transcript\` "" and make no items from it.
+
 ## Kinds
 ${kinds}
 
@@ -69,9 +79,14 @@ Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every
 
 export interface DumpInput {
   source: CaptureSource
-  /** The typed text, or the transcript of a voice dump. May be empty for a bare link. */
+  /**
+   * The typed text, or the transcript of a voice dump. May be empty for a bare link, or for
+   * photos with nothing typed alongside.
+   */
   text: string
   url: string | null
+  /** How many photos come with the dump (attached to the request as images). */
+  photos?: number
 }
 
 export interface PromptContext {
@@ -105,7 +120,9 @@ export function buildUserMessage(ctx: PromptContext, contract: SorterContract): 
     formatDump(ctx.dump),
     ...(ctx.page ? ['', formatPage(ctx.page)] : []),
     '',
-    'Sort this dump.',
+    ctx.dump.photos
+      ? 'First write out what the photos say in `transcript`, line by line, then sort it.'
+      : 'Sort this dump.',
   ]
   return parts.join('\n')
 }
@@ -240,6 +257,11 @@ function formatDump(dump: DumpInput): string {
   const text = dump.text.replaceAll('</dump>', '<\\/dump>').trim()
   const lines = [`<dump source="${dump.source}">`]
   if (dump.url) lines.push(`Shared link: ${dump.url}`)
+  if (dump.photos) {
+    const pages = dump.photos === 1 ? 'one photo' : `${dump.photos} photos, in page order`
+    lines.push(`The user photographed handwritten notes: ${pages}, attached to this message.`)
+    if (text) lines.push('They also typed this with the photos:')
+  }
   if (text) lines.push(text)
   lines.push('</dump>')
   return lines.join('\n')
