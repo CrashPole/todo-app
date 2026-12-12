@@ -60,6 +60,7 @@ import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
 import { quoteFields } from './quotes.ts'
+import { articleFromPick, type PaperFeedback, type PaperPick } from './papers.ts'
 import type { BookFormat, ShelfStatus } from './shelf.ts'
 import { showToast } from './toast.ts'
 
@@ -368,9 +369,14 @@ async function fetchLinks(): Promise<ItemLinkRow[]> {
 /** How far back habit logs are loaded: enough for a year of streaks and "this month last year". */
 export const HABIT_LOG_DAYS = 400
 
-/** Today in the owner's time zone: the one in Settings, or the device's until that loads. */
+/** The owner's time zone: the one in Settings, or the device's until that loads. */
+export function ownerTimeZone(): string {
+  return state.profile?.time_zone ?? timeZone() ?? 'UTC'
+}
+
+/** Today in the owner's time zone. */
 export function habitToday(): string {
-  return todayIn(state.profile?.time_zone ?? timeZone() ?? 'UTC')
+  return todayIn(ownerTimeZone())
 }
 
 async function fetchHabits(): Promise<HabitRow[]> {
@@ -1190,6 +1196,67 @@ export async function addQuote(input: NewQuote): Promise<string | null> {
   upsertRow('items', data as unknown as Record<string, unknown>)
   queueEmbedding()
   return row.id
+}
+
+// ---------------------------------------------------------------------------
+// Papers: today's pick is fetched by views/PapersView.tsx; saving one puts it on the
+// reading list, and the owner's choice is stored on the pick for later rankings.
+// ---------------------------------------------------------------------------
+
+/**
+ * Saves today's paper to the reading list (an unread article, already accepted) and marks
+ * the pick saved. Resolves to the new item's id, or null if it couldn't be saved.
+ */
+export async function savePaper(pick: PaperPick): Promise<string | null> {
+  if (!state.userId) return null
+  const article = articleFromPick(pick)
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'article',
+    title: article.title,
+    body: article.body,
+    category_id: null,
+    status: 'unread',
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: { url: article.url, site: article.site, author: article.author },
+    reviewed: true,
+    pinned: false,
+    created_at: now,
+    updated_at: '',
+    done_at: null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({ id: row.id, kind: row.kind, title: row.title, body: row.body, status: row.status, data: row.data, reviewed: true })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't save that paper", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  if (!(await setPaperFeedback(pick.id, 'saved', row.id))) return null
+  return row.id
+}
+
+/** Stores the owner's save, skip or "more like this" on a pick (null clears it). Resolves to whether it was stored. */
+export async function setPaperFeedback(pickId: string, feedback: PaperFeedback | null, itemId?: string): Promise<boolean> {
+  const patch: Record<string, unknown> = { feedback, feedback_at: feedback ? new Date().toISOString() : null }
+  if (itemId !== undefined) patch.item_id = itemId
+  const { error } = await supabase.from('paper_picks').update(patch).eq('id', pickId)
+  if (error) {
+    console.warn("Kuteos: couldn't store paper feedback", error)
+    showToast("Couldn't save that choice. Check your connection and try again.")
+    return false
+  }
+  return true
 }
 
 /** Marks a quote as a favourite, or not. */

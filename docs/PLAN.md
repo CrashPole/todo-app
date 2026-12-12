@@ -98,6 +98,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
    - Mac and Windows through Tauri: global shortcut for quick capture, tray icon
    - the Windows installer is built by GitHub Actions
 6. **Switch-over** (not done; needs the user): the new app goes to the kuteos.com root and the old app to `/classic/` with redirects.
+2b. **Paper notes** (planned): photograph a handwritten list; Gemini reads it, ticked lines come in as done, and the photo sits beside the items in the tray. See PH1 to PH3 in [NIGHTLY.md](NIGHTLY.md).
 7. **Life organiser** (planned): a Today dashboard, practices with streaks (meditation, gratitude, journal, habits), quotes, news, research papers, a shelf of books and podcasts, Strava, and numbers. See [LIFE.md](LIFE.md).
 
 ## What the user needs to set up (with costs)
