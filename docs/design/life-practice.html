@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuteos Life — Practice: Meditate, Gratitude &amp; Journal (Warm Rooms)</title>
+  <style>
+    /* =====================================================================
+       D5: Practice (Meditate, Gratitude, Journal) — Warm Rooms
+       Phone 375px & Desktop 1280px · Light & Dark · Self-contained HTML
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+      --stage: #e4e1d8;
+      --bezel: #cbc5b8;
+
+      --bg: #f4f2ec;
+      --surface: #fdfcf9;
+      --surface-2: #eae6dc;
+      --text: #1f2421;
+      --muted: #5d665f;
+      --faint: #98a099;
+      --line: rgba(31, 36, 33, 0.08);
+      --line-strong: rgba(31, 36, 33, 0.14);
+      --accent: #3a6653;
+      --accent-ink: #fdfcf9;
+      --accent-text: #2f5645;
+      --accent-soft: rgba(58, 102, 83, 0.12);
+      --amber: #a86b24;
+      --amber-soft: rgba(184, 122, 46, 0.14);
+      --shadow-sm: 0 1px 3px rgba(31, 36, 33, 0.05);
+      --shadow: 0 2px 6px rgba(31, 36, 33, 0.04), 0 12px 28px rgba(31, 36, 33, 0.05);
+
+      --font-sans: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --radius-sm: 12px;
+      --radius: 18px;
+      --radius-lg: 24px;
+      --radius-pill: 999px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme='dark'] {
+      --stage: #0c0f0d;
+      --bezel: #27302a;
+
+      --bg: #131715;
+      --surface: #1b211e;
+      --surface-2: #242d28;
+      --text: #eaece8;
+      --muted: #9aa69d;
+      --faint: #5e6a61;
+      --line: rgba(234, 236, 232, 0.09);
+      --line-strong: rgba(234, 236, 232, 0.16);
+      --accent: #7fb89e;
+      --accent-ink: #131715;
+      --accent-text: #9ad0b7;
+      --accent-soft: rgba(127, 184, 158, 0.16);
+      --amber: #e2b06b;
+      --amber-soft: rgba(226, 176, 107, 0.16);
+      --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.28);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.32);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.52;
+      color: var(--text);
+      background: var(--stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---------- Preview Bar ---------- */
+    .preview-bar {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 16px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-sm);
+    }
+    .preview-bar strong { display: block; font-size: 0.96rem; }
+    .preview-bar span { font-size: 0.78rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex; padding: 3px; border-radius: var(--radius-pill);
+      background: var(--surface-2); gap: 2px;
+    }
+    .seg button {
+      border: 0; background: transparent; color: var(--muted);
+      font: inherit; font-size: 0.78rem; font-weight: 600;
+      padding: 5px 11px; border-radius: var(--radius-pill); cursor: pointer;
+    }
+    .seg button[aria-selected='true'] {
+      background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm);
+    }
+
+    /* ---------- Frame ---------- */
+    .frame {
+      width: 375px;
+      max-width: 100%;
+      min-height: 820px;
+      background: var(--bg);
+      border: 1px solid var(--bezel);
+      border-radius: 36px;
+      box-shadow: 0 24px 64px rgba(18, 24, 20, 0.16);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      transition: width 240ms var(--ease), border-radius 240ms var(--ease);
+    }
+    .frame.desktop { width: 1280px; border-radius: 20px; min-height: 840px; }
+
+    /* ---------- Header & 5-Tab Bar ---------- */
+    .top {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px 18px 10px; background: var(--bg);
+    }
+    .frame.desktop .top { max-width: 1120px; width: 100%; margin: 0 auto; padding: 18px 28px 12px; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      color: var(--text); text-decoration: none; font-weight: 650; font-size: 1.06rem;
+    }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: #111111; color: #ffffff; display: grid; place-items: center;
+    }
+    html[data-theme='dark'] .brand-mark { background: #ffffff; color: #111111; }
+
+    .tabs {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+      padding: 0 6px 4px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      display: flex; justify-content: space-around; z-index: 20;
+    }
+    .tab {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: var(--muted); text-decoration: none; font-size: 0.68rem; font-weight: 600;
+    }
+    .tab[aria-current='page'] { color: var(--accent-text); }
+    .tab-icon { display: inline-grid; place-items: center; padding: 3px 12px; border-radius: var(--radius-pill); }
+    .tab[aria-current='page'] .tab-icon { background: var(--accent-soft); }
+
+    .frame.desktop .tabs {
+      position: static; height: auto; margin-left: auto; padding: 0; gap: 4px;
+      background: none; backdrop-filter: none; border-top: 0;
+    }
+    .frame.desktop .tab { flex: none; flex-direction: row; gap: 6px; padding: 8px 13px; border-radius: var(--radius-pill); font-size: 0.88rem; }
+    .frame.desktop .tab[aria-current='page'] { background: var(--accent-soft); }
+    .frame.desktop .tab[aria-current='page'] .tab-icon, .frame.desktop .tab-icon { background: none; padding: 0; }
+
+    .quick-cap {
+      margin-left: auto; border: 1px solid var(--line); background: var(--surface);
+      color: var(--text); border-radius: var(--radius-pill);
+      padding: 6px 12px; font: inherit; font-size: 0.79rem; font-weight: 600; cursor: pointer;
+    }
+    .frame.desktop .quick-cap { margin-left: 8px; }
+
+    /* ---------- Main Content ---------- */
+    .main {
+      flex: 1;
+      padding: 8px 16px 88px;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .frame.desktop .main {
+      max-width: 1120px; width: 100%; margin: 0 auto;
+      padding: 12px 28px 44px;
+    }
+
+    .head-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .head-row h1 { margin: 0; font-size: 1.48rem; font-weight: 650; letter-spacing: -0.02em; }
+    .sub-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sub-tab {
+      border: 1px solid var(--line); background: var(--surface); color: var(--text);
+      padding: 8px 15px; border-radius: var(--radius-pill);
+      font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    .sub-tab[aria-selected='true'] {
+      background: var(--accent-soft); border-color: transparent; color: var(--accent-text);
+    }
+
+    .panel { display: none; gap: 16px; }
+    .panel.active { display: grid; }
+    .frame.desktop .panel.two-col {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius-lg); padding: 18px 18px; box-shadow: var(--shadow-sm);
+    }
+    .micro {
+      margin: 0 0 10px; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+    }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.82rem; }
+    .primary {
+      border: 0; border-radius: var(--radius-pill); padding: 10px 20px;
+      background: var(--accent); color: var(--accent-ink);
+      font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    }
+    .ghost-pill {
+      border: 0; border-radius: var(--radius-pill); padding: 7px 13px;
+      background: var(--surface-2); color: var(--text);
+      font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .ghost-pill.on { background: var(--accent-soft); color: var(--accent-text); }
+
+    /* ---------- 1. Meditate (Timer + Monthly Calendar) ---------- */
+    .timer-card {
+      display: grid; justify-items: center; gap: 16px; text-align: center;
+      padding: 24px 18px;
+    }
+    .timer-ring {
+      width: 204px; height: 204px; border-radius: 50%;
+      background: radial-gradient(circle, var(--surface) 64%, var(--accent-soft) 65%);
+      border: 2px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+      display: grid; place-items: center; align-content: center;
+      position: relative;
+    }
+    .timer-ring.running {
+      box-shadow: 0 0 0 10px var(--accent-soft);
+      animation: breath 6s ease-in-out infinite;
+    }
+    @keyframes breath {
+      0%, 100% { box-shadow: 0 0 0 6px var(--accent-soft); }
+      50% { box-shadow: 0 0 0 16px transparent; }
+    }
+    .timer-clock { font-size: 2.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
+    .timer-phase { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .bell-row {
+      width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+      padding-top: 10px; border-top: 1px solid var(--line);
+    }
+
+    .cal-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;
+    }
+    .cstat {
+      padding: 10px 8px; border-radius: var(--radius-sm); background: var(--surface-2); text-align: center;
+    }
+    .cstat strong { display: block; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+    .cstat span { font-size: 0.71rem; color: var(--muted); }
+
+    .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+    }
+    .cal-dow { text-align: center; font-size: 0.68rem; color: var(--muted); font-weight: 650; padding-bottom: 2px; }
+    .cal-day {
+      aspect-ratio: 1; border-radius: 10px; background: var(--surface-2);
+      display: grid; place-items: center; align-content: center;
+      font-size: 0.72rem; font-variant-numeric: tabular-nums;
+    }
+    .cal-day.m1 { background: color-mix(in srgb, var(--accent) 20%, var(--surface-2)); }
+    .cal-day.m2 { background: color-mix(in srgb, var(--accent) 44%, var(--surface-2)); color: var(--text); font-weight: 600; }
+    .cal-day.m3 { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+    .cal-day.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .cal-day small { font-size: 0.6rem; opacity: 0.8; line-height: 1; }
+
+    /* ---------- 2. Gratitude (Three Good Things) ---------- */
+    .grat-form { display: grid; gap: 10px; }
+    .grat-line {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--surface-2);
+    }
+    .grat-num {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--surface); color: var(--accent-text);
+      font-size: 0.78rem; font-weight: 700; display: grid; place-items: center; flex: none;
+    }
+    .grat-line input {
+      flex: 1; border: 0; background: transparent; color: var(--text);
+      font: inherit; font-size: 16px; min-width: 0;
+    }
+    .grat-line input:focus { outline: none; }
+    .memory-card {
+      padding: 14px 16px; border-radius: var(--radius);
+      background: var(--amber-soft); border: 1px solid var(--line);
+    }
+    .week-entry {
+      padding: 12px 0; border-top: 1px solid var(--line);
+    }
+    .week-entry:first-of-type { border-top: 0; padding-top: 0; }
+    .week-entry ul { margin: 5px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; }
+
+    /* ---------- 3. Journal (Private by default) ---------- */
+    .privacy-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: var(--radius-pill);
+      background: var(--accent-soft); color: var(--accent-text);
+      font-size: 0.76rem; font-weight: 600;
+    }
+    .prompt-banner {
+      padding: 11px 14px; border-radius: var(--radius-sm);
+      background: var(--surface-2); color: var(--muted); font-size: 0.86rem;
+      margin: 12px 0;
+    }
+    .journal-area {
+      width: 100%; min-height: 200px; padding: 14px;
+      border-radius: var(--radius); border: 1px solid var(--line-strong);
+      background: var(--bg); color: var(--text);
+      font: inherit; font-size: 16px; line-height: 1.65; resize: vertical;
+    }
+    .journal-area:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .journal-foot {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-top: 12px;
+    }
+
+    @media (max-width: 430px) {
+      body { padding: 0; background: var(--bg); }
+      .preview-bar { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+      .frame, .frame.desktop { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-bar" role="region" aria-label="Mockup controls">
+    <div>
+      <strong>D5 · Practice: Meditate, Gratitude &amp; Journal</strong>
+      <span>Warm Rooms · Timer + calendar · Private by default · Phone &amp; Desktop</span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Viewport size">
+        <button type="button" data-size="phone" aria-selected="true">Phone 375 px</button>
+        <button type="button" data-size="desktop" aria-selected="false">Desktop 1280 px</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="Theme">
+        <button type="button" data-theme="light" aria-selected="true">Light</button>
+        <button type="button" data-theme="dark" aria-selected="false">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame" id="frame">
+    <header class="top">
+      <a class="brand" href="life-today.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="currentColor">
+            <rect x="12" y="9.5" width="3.4" height="21" rx="0.7" />
+            <path d="M24 9.5H28L21.1 19.6C20.85 19.9 20.85 20.1 21.1 20.4L28.5 30.5H24.4L17.3 20.7C16.85 20.1 16.85 19.9 17.3 19.3Z" />
+          </svg>
+        </span>
+        <span>Kuteos</span>
+      </a>
+      <nav class="tabs" aria-label="Views">
+        <a class="tab" href="life-today.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+          <span>Today</span>
+        </a>
+        <a class="tab" href="warm-rooms.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+          <span>Do</span>
+        </a>
+        <a class="tab" href="#read" onclick="return false;">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+          <span>Read</span>
+        </a>
+        <a class="tab" href="life-practice.html" aria-current="page">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22c4-3 7-6.5 7-11a7 7 0 0 0-14 0c0 4.5 3 8 7 11Z"/><circle cx="12" cy="11" r="2.5"/></svg></span>
+          <span>Practice</span>
+        </a>
+        <a class="tab" href="life-numbers.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+          <span>Numbers</span>
+        </a>
+      </nav>
+      <button type="button" class="quick-cap" onclick="location.href='life-today.html'">+ Dump</button>
+    </header>
+
+    <main class="main">
+      <div class="head-row">
+        <h1>Practice</h1>
+        <div class="sub-tabs" role="tablist" aria-label="Practice rooms">
+          <button type="button" class="sub-tab" data-panel="meditate" aria-selected="true">Meditate</button>
+          <button type="button" class="sub-tab" data-panel="gratitude" aria-selected="false">Gratitude</button>
+          <button type="button" class="sub-tab" data-panel="journal" aria-selected="false">Journal</button>
+        </div>
+      </div>
+
+      <!-- ==================== MEDITATE ==================== -->
+      <section class="panel two-col active" id="panel-meditate" aria-label="Meditate">
+        <div class="card timer-card">
+          <div class="timer-ring" id="timerRing">
+            <span class="timer-clock" id="timerClock">10:00</span>
+            <span class="timer-phase" id="timerPhase">Ready · Screen stays awake</span>
+          </div>
+
+          <div class="presets" role="group" aria-label="Duration presets">
+            <button type="button" class="ghost-pill" onclick="setMins(5, this)">5 min</button>
+            <button type="button" class="ghost-pill on" onclick="setMins(10, this)">10 min</button>
+            <button type="button" class="ghost-pill" onclick="setMins(20, this)">20 min</button>
+            <button type="button" class="ghost-pill" onclick="setMins(15, this)">Custom</button>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+            <button type="button" class="primary" id="timerBtn" onclick="toggleTimer()">Begin session</button>
+            <button type="button" class="ghost-pill" onclick="resetTimer()">Reset</button>
+          </div>
+
+          <div class="bell-row">
+            <button type="button" class="ghost-pill on" onclick="this.classList.toggle('on')">Warm-up: 10s</button>
+            <button type="button" class="ghost-pill on" onclick="this.classList.toggle('on')">Start &amp; end bell</button>
+            <button type="button" class="ghost-pill" onclick="this.classList.toggle('on')">Halfway bell</button>
+          </div>
+          <p class="small muted" style="margin: 0;">Gentle Web Audio bells · no external files. Counts from start time even if screen sleeps.</p>
+        </div>
+
+        <div class="card">
+          <div class="cal-head">
+            <h2 class="micro" style="margin: 0;">December · Minutes per day</h2>
+            <button type="button" class="ghost-pill">+ Log past session</button>
+          </div>
+          <div class="cal-stats">
+            <div class="cstat"><strong>12 days</strong><span>Current streak</span></div>
+            <div class="cstat"><strong>85 min</strong><span>This week</span></div>
+            <div class="cstat"><strong>145 min</strong><span>December</span></div>
+          </div>
+          <div class="cal-grid" id="calGrid" aria-label="Meditation calendar"></div>
+          <p class="small muted" style="margin: 12px 0 0;">Longest streak: 12 days · Deeper shade = longer sit.</p>
+        </div>
+      </section>
+
+      <!-- ==================== GRATITUDE ==================== -->
+      <section class="panel two-col" id="panel-gratitude" aria-label="Gratitude">
+        <div class="card">
+          <div class="cal-head" style="margin-bottom: 12px;">
+            <h2 class="micro" style="margin: 0;">Three good things · Today</h2>
+            <span class="privacy-pill">9-day streak</span>
+          </div>
+          <form class="grat-form" onsubmit="return false;">
+            <label class="grat-line">
+              <span class="grat-num">1</span>
+              <input type="text" value="Quiet coffee and two uninterrupted hours of deep work" aria-label="First good thing" />
+            </label>
+            <label class="grat-line">
+              <span class="grat-num">2</span>
+              <input type="text" value="Dinner talk with Aysegul about the museum collection idea" aria-label="Second good thing" />
+            </label>
+            <label class="grat-line">
+              <span class="grat-num">3</span>
+              <input type="text" placeholder="One more small thing worth keeping…" aria-label="Third good thing" />
+            </label>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
+              <span class="small muted">Private · never sent to AI</span>
+              <button type="button" class="primary">Save entry</button>
+            </div>
+          </form>
+        </div>
+
+        <div style="display: grid; gap: 14px;">
+          <div class="memory-card">
+            <p class="micro" style="margin-bottom: 4px;">Remembering · 3 weeks ago</p>
+            <p style="margin: 0; font-size: 0.92rem;">“Crisp autumn run along the river before sunrise, and finding an out-of-print book at the corner shop.”</p>
+          </div>
+          <div class="card">
+            <h2 class="micro">Past entries · This week</h2>
+            <div class="week-entry">
+              <strong class="small">Friday, 11 December</strong>
+              <ul>
+                <li>Finished the tough draft without checking messages</li>
+                <li>Fresh bread from the bakery downstairs</li>
+                <li>Long call with family</li>
+              </ul>
+            </div>
+            <div class="week-entry">
+              <strong class="small">Thursday, 10 December</strong>
+              <ul>
+                <li>First rain after a dry week</li>
+                <li>Found a paper that unlocked chapter three</li>
+                <li>20 minutes of quiet stretching before sleep</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== JOURNAL ==================== -->
+      <section class="panel two-col" id="panel-journal" aria-label="Journal">
+        <div class="card">
+          <div class="cal-head" style="flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <div class="sub-tabs" role="tablist" aria-label="Journal form">
+              <button type="button" class="ghost-pill on" onclick="pickForm(this)">Diary</button>
+              <button type="button" class="ghost-pill" onclick="pickForm(this)">Affirmations</button>
+              <button type="button" class="ghost-pill" onclick="pickForm(this)">Short story</button>
+              <button type="button" class="ghost-pill" onclick="pickForm(this)">Free write</button>
+            </div>
+            <span class="privacy-pill">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Private · never sent to AI
+            </span>
+          </div>
+
+          <div class="prompt-banner">
+            <strong>Prompt of the day (optional):</strong> What felt effortless this week, and how could next week hold more of it?
+          </div>
+
+          <textarea class="journal-area" id="journalText" oninput="countWords()">I notice I feel much calmer on the days I write or read before checking messages. Even 45 minutes of quiet focus changes the shape of the whole afternoon.</textarea>
+
+          <div class="journal-foot">
+            <span class="small muted" id="wordCount">28 words · Saved</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="ghost-pill" title="Only sends this entry to the sorter when you tap">Sort this into tasks</button>
+              <button type="button" class="primary">Save entry</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="micro">Recent journal entries</h2>
+          <p class="small muted" style="margin: 0 0 12px;">Streak: Rest day · Longest: 11 days</p>
+          <div class="week-entry">
+            <strong class="small">Diary · Thursday, 10 Dec · 214 words</strong>
+            <p class="small muted" style="margin: 4px 0 0;">Walked home without headphones and realised most of my side projects orbit the same theme: turning scattered reading into clarity…</p>
+          </div>
+          <div class="week-entry">
+            <strong class="small">Affirmations · Tuesday, 8 Dec · 64 words</strong>
+            <p class="small muted" style="margin: 4px 0 0;">Slow, steady days add up further than frantic sprints…</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const frame = document.getElementById('frame');
+
+    function setTheme(mode) {
+      root.dataset.theme = mode;
+      document.querySelectorAll('[data-theme]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.theme === mode)));
+    }
+    setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+
+    document.querySelectorAll('[data-size]').forEach((b) => {
+      b.addEventListener('click', () => {
+        frame.classList.toggle('desktop', b.dataset.size === 'desktop');
+        document.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      });
+    });
+
+    function showPanel(name) {
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
+      document.querySelectorAll('.sub-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.panel === name)));
+    }
+    document.querySelectorAll('.sub-tab').forEach((b) => b.addEventListener('click', () => showPanel(b.dataset.panel)));
+    if (location.hash === '#gratitude') showPanel('gratitude');
+    if (location.hash === '#journal') showPanel('journal');
+
+    // Interactive meditation timer preview
+    let totalSec = 600, leftSec = 600, iv = null;
+    function renderClock() {
+      const m = Math.floor(leftSec / 60), s = leftSec % 60;
+      document.getElementById('timerClock').textContent = `${m}:${String(s).padStart(2, '0')}`;
+    }
+    function setMins(m, btn) {
+      clearInterval(iv); iv = null;
+      totalSec = leftSec = m * 60;
+      renderClock();
+      document.getElementById('timerRing').classList.remove('running');
+      document.getElementById('timerBtn').textContent = 'Begin session';
+      document.getElementById('timerPhase').textContent = 'Ready · Screen stays awake';
+      btn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+    }
+    function toggleTimer() {
+      const ring = document.getElementById('timerRing');
+      const btn = document.getElementById('timerBtn');
+      if (iv) {
+        clearInterval(iv); iv = null;
+        ring.classList.remove('running');
+        btn.textContent = 'Resume';
+        document.getElementById('timerPhase').textContent = 'Paused';
+        return;
+      }
+      ring.classList.add('running');
+      btn.textContent = 'Pause';
+      document.getElementById('timerPhase').textContent = 'Breathing · Screen awake';
+      iv = setInterval(() => {
+        if (leftSec > 0) { leftSec--; renderClock(); }
+        else { clearInterval(iv); iv = null; ring.classList.remove('running'); btn.textContent = 'Done'; document.getElementById('timerPhase').textContent = 'Session logged'; }
+      }, 1000);
+    }
+    function resetTimer() {
+      clearInterval(iv); iv = null;
+      leftSec = totalSec; renderClock();
+      document.getElementById('timerRing').classList.remove('running');
+      document.getElementById('timerBtn').textContent = 'Begin session';
+      document.getElementById('timerPhase').textContent = 'Ready · Screen stays awake';
+    }
+
+    // Build December calendar heatmap (Dec 1 2026 is Tuesday)
+    const minsByDay = { 1: 10, 2: 10, 3: 15, 4: 10, 5: 20, 6: 10, 7: 10, 8: 15, 9: 10, 10: 15, 11: 10, 12: 10 };
+    const cal = document.getElementById('calGrid');
+    ['M','T','W','T','F','S','S'].forEach((d) => {
+      const el = document.createElement('div'); el.className = 'cal-dow'; el.textContent = d; cal.appendChild(el);
+    });
+    // 1 leading blank cell (Monday)
+    cal.appendChild(document.createElement('div'));
+    for (let d = 1; d <= 31; d++) {
+      const m = minsByDay[d] || 0;
+      const cls = m >= 18 ? 'm3' : m >= 12 ? 'm2' : m > 0 ? 'm1' : '';
+      const cell = document.createElement('div');
+      cell.className = `cal-day ${cls} ${d === 12 ? 'today' : ''}`;
+      cell.innerHTML = `<span>${d}</span>${m ? `<small>${m}m</small>` : ''}`;
+      cal.appendChild(cell);
+    }
+
+    function pickForm(btn) {
+      btn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+    }
+    function countWords() {
+      const words = document.getElementById('journalText').value.trim().split(/\s+/).filter(Boolean).length;
+      document.getElementById('wordCount').textContent = `${words} word${words === 1 ? '' : 's'} · Saved`;
+    }
+  </script>
+</body>
+</html>
