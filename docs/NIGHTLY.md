@@ -255,6 +255,35 @@ The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a
 ### Phase 6
 - **S1 · `done` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
 
+### From using the live app (12 December)
+Claude went through every screen signed in, at desktop and phone width, after the switch-over. These are in order of how much they get in the way. Don't change what the sorter does or the database unless the chunk says so.
+
+- **U1 · `todo` · Tasks count straight away.** The owner has 34 tasks waiting in "Just sorted" and none kept. `todoSections` and `isUrgent` (`lib/logic.ts`) only take reviewed items, so To do says "Nothing here yet" under Urgent and Today's "Next" says "Nothing pressing", while the real list sits unreviewed. Reviewing is optional from now on:
+  - Open, unarchived tasks count whether reviewed or not: in Urgent, in the category groups, in Today's "Next" and in the category views. An unreviewed one has a small "New" mark and its Keep button stays on the row; editing it, ticking it done or moving it keeps it too.
+  - The tray becomes a compact strip at the top of To do: "34 new from your dumps", the newest five with Keep and Remove, "Show all" and "Keep all". Ideas, notes, articles, quotes, books and jobs still wait there as now, since they don't belong in the task list.
+  - On a phone a tray row is about 260 px tall (category, kind and details each on their own line); make the strip's rows one line plus a details toggle.
+  - Tests in `apps/web/test/logic.test.ts` for the new rules (an unreviewed overdue task is urgent; an unreviewed idea is not in the groups).
+- **PA2 · `todo` · after PA1 · Papers finds nothing on the server.** Today's paper says "No new papers on your interests in the last month" every day, and `paper_picks` has never had a row. The same code run on the Windows PC with the owner's four interests finds 32 papers, all on topic (for example "Agentic AI red teaming framework in the military domain"). So on the Edge Function every OpenAlex request fails, arXiv's answer parses to nothing, and `searchPapers` returns an empty list instead of throwing, which reads as "none found".
+  - Log per source and term: HTTP status or error name, and how many papers parsed. Counts and codes only, never the interests or titles.
+  - Send a `User-Agent` naming Kuteos and the `mailto` OpenAlex asks for (a secret `OPENALEX_MAILTO`; the owner sets it, never in the code). Allow 12 s, and retry once after a 429 or 5xx.
+  - arXiv: the query puts each whole interest in quotes, which matches almost nothing. Use the key words of each interest joined with AND, the interests joined with OR.
+  - When every request failed, answer "Couldn't reach the paper sources right now" (a new status), not "none found". When the last 30 days find nothing, try the last 180 before giving up.
+  - Tests with the network mocked, including OpenAlex failing while arXiv answers empty. Needs a function deploy, then check the logs.
+- **B2 · `todo` · after B1 · Better shelf suggestions.** This week's suggestion is "Treaty Occupationay Toxicology" (a misspelt Open Library record) "on Artificial intelligence in military and defence". The subject search in `shelf-suggest/suggest.ts` takes the first Open Library hit.
+  - A book found by subject must share at least two of the interest's main words with its title or subjects, be in English, and have more than one edition or some ratings. Prefer books the AI names by title and author; fall back to a subject search only when that fails, and say nothing rather than suggest a poor match.
+  - Tests with mocked Open Library answers, including the junk record above. Needs a function deploy.
+- **T2 · `todo` · after U1 · A shorter Today.** On a phone the dump box is the fifth thing down. The evening practices show four times: the "0 of 2 evening practices" pill, the Gratitude and Journal cards, the streak chips, and the "Habits today" list. "Today in numbers" and "This week in numbers" sit apart with overlapping figures.
+  - Order: greeting, dump box, Next (with "34 new to check" when there are some), the routine's open practices as cards (streak on each card), then one numbers row with today and this week together.
+  - Drop the separate streak chip row; the "Habits today" list moves to Practice, which already has it. Rename "All of Now" to "All of To do".
+  - Keep every block's data as it is; this is layout only. Update the Today tests that look for removed text.
+- **V1 · `gemini` · Small visual fixes.** The look only, nothing the app does:
+  - The Do tab's count badge sits on top of its icon and label in the desktop header.
+  - Jobs and the Idea map use a wider page than the other screens, so the header jumps sideways when you open them.
+  - The Quotes and Shelf add forms are indented from their heading and narrower than the list below.
+  - Rain's place field is a plain grey box in dark mode; style it like the other fields, and make "Use my location" look like a button.
+  - At 390 px the Read sub-tabs run off the right edge ("Shelf" is hidden) with no hint they scroll. Make all five fit, or fade the edge.
+  - Weekly review opens on last week; on the last day of a week, or once this week has some numbers, open on this week.
+
 ## Setup (done once)
 ### Windows PC
 1. **Claude app:** install the Claude desktop app and sign in with the same Claude account.
