@@ -276,6 +276,7 @@ Claude went through every screen signed in, at desktop and phone width, after th
   - Order: greeting, dump box, Next (with "34 new to check" when there are some), the routine's open practices as cards (streak on each card), then one numbers row with today and this week together.
   - Drop the separate streak chip row; the "Habits today" list moves to Practice, which already has it. Rename "All of Now" to "All of To do".
   - Keep every block's data as it is; this is layout only. Update the Today tests that look for removed text.
+  - Already done by Gemini's Today design pass (merged with #53): the streak chips are gone, the link reads "All to-dos", and Weather with the quote, Next with Habits, and the article with News sit in pairs on wide screens. Still to do: the dump box near the top on a phone (in the evening it comes after the practice cards and "Today in numbers"); the new-items tray now shows on Today too, so keep it to the short strip there or link to To do instead; one numbers row; Habits today off Today.
 - **V1 · `gemini` · Small visual fixes.** The look only, nothing the app does:
   - The Do tab's count badge sits on top of its icon and label in the desktop header.
   - Jobs and the Idea map use a wider page than the other screens, so the header jumps sideways when you open them.
