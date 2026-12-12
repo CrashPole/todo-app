@@ -6,6 +6,7 @@ import { weekCells, weekNumbers } from '../src/lib/morning.ts'
 import {
   defaultReview,
   dismissReview,
+  hasWeekActivity,
   isReviewDismissed,
   isSunday,
   reviewDismissKey,
@@ -110,9 +111,24 @@ describe('isSunday and reviewWeek', () => {
     expect(reviewWeek(SUNDAY, 'last').from).toBe('2026-11-30')
   })
 
-  it('Numbers opens on this week on Sunday, last week otherwise', () => {
+  it('Numbers opens on this week on Sunday or once this week has activity, last week otherwise', () => {
     expect(defaultReview(SUNDAY)).toBe('this')
     expect(defaultReview(WEDNESDAY)).toBe('last')
+    expect(defaultReview(WEDNESDAY, false)).toBe('last')
+    expect(defaultReview(WEDNESDAY, true)).toBe('this')
+  })
+
+  it('detects whether this week already has completed tasks or logged practices', () => {
+    const meditate = habit({ name: 'Meditate' })
+    const oldHabit = habit({ name: 'Old', archived_at: '2026-06-01T00:00:00Z' })
+    const lastWeekTask = item({ status: 'done', done_at: '2026-12-05T10:00:00Z' })
+    const thisWeekTask = item({ status: 'done', done_at: '2026-12-08T10:00:00Z' })
+
+    expect(hasWeekActivity([lastWeekTask], [meditate], [], WEDNESDAY, ZONE)).toBe(false)
+    expect(hasWeekActivity([thisWeekTask], [meditate], [], WEDNESDAY, ZONE)).toBe(true)
+    expect(hasWeekActivity([], [meditate], [log(meditate, '2026-12-08', { source: 'rest' })], WEDNESDAY, ZONE)).toBe(false)
+    expect(hasWeekActivity([], [oldHabit], [log(oldHabit, '2026-12-08')], WEDNESDAY, ZONE)).toBe(false)
+    expect(hasWeekActivity([], [meditate], [log(meditate, '2026-12-08')], WEDNESDAY, ZONE)).toBe(true)
   })
 })
 

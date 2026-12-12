@@ -114,7 +114,7 @@ export function QuotesView() {
   const archivedCount = quotes.filter(isArchivedQuote).length
 
   return (
-    <section aria-labelledby="quotes-heading">
+    <section className="reading-view quotes-view" aria-labelledby="quotes-heading">
       <div className="section-head">
         <h1 id="quotes-heading" className="page-title">Quotes</h1>
       </div>

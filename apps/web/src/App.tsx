@@ -1,8 +1,10 @@
-import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Settings, Sprout, Sun } from 'lucide-react'
+import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Search, Settings, Sprout, Sun } from 'lucide-react'
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
+import { SearchModal } from './components/SearchModal.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
+import { searchShortcut } from './lib/keys.ts'
 import { keepForDumpBox, SHARE_EVENT, watchNativeShares } from './lib/native.ts'
 import { addCapture, closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
 import {
@@ -170,6 +172,7 @@ const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
 
 function Shell({ email }: { email: string }) {
   const { items, categories, setupError, sync } = useAppState()
+  const [searchOpen, setSearchOpen] = useState(false)
   const route = parseRoute(useHash())
   const key = routeKey(route)
   useEffect(() => {
@@ -184,6 +187,31 @@ function Shell({ email }: { email: string }) {
     }
     window.addEventListener(CAPTURE_EVENT, onCapture)
     return () => window.removeEventListener(CAPTURE_EVENT, onCapture)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((v) => !v)
+        return
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = e.target as HTMLElement | null
+        const typing =
+          el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
+        if (!typing) {
+          e.preventDefault()
+          setSearchOpen(true)
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   }, [])
 
   const unreviewed = items.filter((i) => !i.reviewed).length
@@ -222,7 +250,19 @@ function Shell({ email }: { email: string }) {
             label="Numbers"
           />
         </nav>
-        <Account email={email} sync={sync} />
+        <div className="top-actions">
+          <button
+            type="button"
+            className="search-btn"
+            aria-label={`Search (${searchShortcut()})`}
+            title={`Search (${searchShortcut()})`}
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search size={18} strokeWidth={1.8} />
+            <kbd className="search-kbd">{searchShortcut()}</kbd>
+          </button>
+          <Account email={email} sync={sync} />
+        </div>
       </header>
 
       <main className="content">
@@ -334,6 +374,7 @@ function Shell({ email }: { email: string }) {
           </ViewBoundary>
         )}
       </main>
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <Toasts />
     </div>
   )
@@ -353,12 +394,26 @@ function Tab({
   badge?: number
 }) {
   return (
-    <a className="tab" href={href} aria-current={active ? 'page' : undefined}>
-      <span className="tab-icon">
-        {icon}
-        {badge ? <span className="badge" aria-label={`${badge} new`}>{badge}</span> : null}
-      </span>
+    <a
+      className="tab"
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      onClick={(e) => {
+        if (!active) return
+        // Tapping the active tab scrolls smoothly back to the top (iOS muscle memory).
+        if (window.scrollY > 0) {
+          e.preventDefault()
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+      }}
+    >
+      <span className="tab-icon">{icon}</span>
       <span className="tab-label">{label}</span>
+      {badge ? (
+        <span className="badge" aria-label={`${badge} new`}>
+          {badge}
+        </span>
+      ) : null}
     </a>
   )
 }

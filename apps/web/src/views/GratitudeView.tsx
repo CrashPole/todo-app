@@ -63,7 +63,7 @@ export function GratitudeView() {
           weeks.map((week) => (
             <div key={week.start} className="gratitude-week">
               <h3 className="gratitude-week-label">{weekLabel(week.start, today)}</h3>
-              <ul className="items gratitude-entries">
+              <ul className="items card-items gratitude-entries">
                 {week.entries.map((g) => (
                   <Past key={g.id} entry={g} />
                 ))}
