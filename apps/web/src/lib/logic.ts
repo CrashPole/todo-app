@@ -513,6 +513,24 @@ export function isAudioOnly(capture: CaptureRow): boolean {
 }
 
 /**
+ * A photo dump with no words: kept with its photos. Reading the photos (PH2) isn't built
+ * yet, and the sorter would turn an empty dump away, so it isn't sent to be sorted.
+ */
+export function isPhotoOnly(capture: CaptureRow): boolean {
+  return (
+    capture.source === 'photo' &&
+    Boolean(capture.image_paths?.length) &&
+    !(capture.transcript ?? capture.raw_text ?? '').trim() &&
+    capture.status !== 'done'
+  )
+}
+
+/** A dump that is saved but not sent to the sorter: audio only, or photos only. */
+export function isKeptUnsorted(capture: CaptureRow): boolean {
+  return isAudioOnly(capture) || isPhotoOnly(capture)
+}
+
+/**
  * The change that gives an audio-only dump the words the user typed in, ready to be
  * sorted. Null when there is nothing to save (no words, or the dump already has some).
  */
@@ -536,6 +554,7 @@ export function captureState(
     return { label: `Sorted · ${n}`, tone: 'done', canRetry: false }
   }
   if (isAudioOnly(capture)) return { label: 'Saved as audio only', tone: 'done', canRetry: false }
+  if (isPhotoOnly(capture)) return { label: 'Saved as photo, reading comes soon', tone: 'done', canRetry: false }
   if (inFlight) return { label: 'Sorting…', tone: 'busy', canRetry: false }
   if (capture.status === 'failed') return { label: "Couldn't sort this one", tone: 'failed', canRetry: true }
   if (capture.status === 'transcribing' || capture.status === 'sorting') {

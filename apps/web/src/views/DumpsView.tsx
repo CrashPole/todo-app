@@ -1,8 +1,9 @@
 import type { CaptureRow } from '@kuteos/core'
-import { History, Keyboard, Play, Trash2 } from 'lucide-react'
+import { Camera, History, Keyboard, Play, Trash2 } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
 import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
-import { byNewest, dumpCount, isAudioOnly, whenLabel } from '../lib/logic.ts'
+import { byNewest, dumpCount, isAudioOnly, isPhotoOnly, whenLabel } from '../lib/logic.ts'
+import { photoCountLabel } from '../lib/photo.ts'
 import { addTranscript, deleteCapture, loadOlderCaptures, recordingUrl, useAppState } from '../lib/store.ts'
 
 /** Plays a voice dump's recording. The signed URL is fetched only when asked for. */
@@ -68,7 +69,7 @@ function DeleteDump({ capture, unreviewed }: { capture: CaptureRow; unreviewed: 
   return (
     <div className="dump-delete" role="group" aria-label="Delete this dump">
       <p>
-        Delete this dump{capture.audio_path ? ' and its recording' : ''}? This can't be undone. Items already
+        Delete this dump{capture.audio_path ? ' and its recording' : capture.image_paths?.length ? ' and its photos' : ''}? This can't be undone. Items already
         sorted from it are kept.
       </p>
       {unreviewed > 0 ? (
@@ -170,6 +171,8 @@ function DumpCard({
   const isLink = capture.source === 'link' || capture.source === 'share'
   const hasRaw = Boolean(capture.raw_text || capture.transcript || capture.url)
   const audioOnly = isAudioOnly(capture)
+  const photoOnly = isPhotoOnly(capture)
+  const photos = capture.image_paths?.length ?? 0
   return (
     <article className="dump-card">
       <header>
@@ -191,8 +194,16 @@ function DumpCard({
       ) : spoken ? (
         <p className="muted small">No words, just the recording.</p>
       ) : null}
+      {photos ? (
+        <p className="muted small dump-photos">
+          <Camera size={14} aria-hidden="true" />
+          <span>
+            {photoCountLabel(photos)} saved.{photoOnly ? ' Kuteos will read them soon; for now they are kept as they are.' : ''}
+          </span>
+        </p>
+      ) : null}
       {/* An audio-only dump's old error ("can't be sorted yet") is answered by typing the words. */}
-      {audioOnly ? null : <CaptureError capture={capture} />}
+      {audioOnly || photoOnly ? null : <CaptureError capture={capture} />}
       <div className="dump-card-foot">
         <RetryButton capture={capture} />
         {capture.audio_path ? <RecordingPlayer path={capture.audio_path} /> : null}

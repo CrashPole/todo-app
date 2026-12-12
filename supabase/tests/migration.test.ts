@@ -600,3 +600,60 @@ describe('paper picks', () => {
     expect(count.n).toBe(3)
   })
 })
+
+describe('photo dumps', () => {
+  it('keeps a photo dump without words, listing up to four photos', async () => {
+    const [cap] = await as<{ source: string; image_paths: string[]; status: string }>(A,
+      `insert into captures (source, image_paths, client_id)
+       values ('photo', array['${A}/c-1.jpg', '${A}/c-2.jpg'], gen_random_uuid()) returning source, image_paths, status`)
+    expect(cap).toMatchObject({ source: 'photo', image_paths: [`${A}/c-1.jpg`, `${A}/c-2.jpg`], status: 'queued' })
+  })
+
+  it('refuses an empty dump, an empty photo list, more than four photos and unknown sources', async () => {
+    await expect(as(A, `insert into captures (source) values ('photo')`)).rejects.toThrow(/check constraint/)
+    await expect(as(A, `insert into captures (source, image_paths) values ('photo', '{}')`)).rejects.toThrow(/check constraint/)
+    await expect(
+      as(A, `insert into captures (source, image_paths) values ('photo', array['a', 'b', 'c', 'd', 'e'])`),
+    ).rejects.toThrow(/check constraint/)
+    await expect(as(A, `insert into captures (source, raw_text) values ('fax', 'x')`)).rejects.toThrow(/check constraint/)
+    // The older sources still work.
+    await as(A, `insert into captures (source, raw_text) values ('voice', 'call mum')`)
+  })
+
+  it('creates the private photos bucket: 8 MB, images only', async () => {
+    const [bucket] = (await db.query<{ public: boolean; file_size_limit: string; allowed_mime_types: string[] }>(
+      `select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'photos'`)).rows
+    expect(bucket.public).toBe(false)
+    expect(Number(bucket.file_size_limit)).toBe(8 * 1024 * 1024)
+    expect(bucket.allowed_mime_types).toEqual(['image/jpeg', 'image/png', 'image/webp'])
+  })
+
+  it('lets each user add, read, change and delete only the photos in their own folder', async () => {
+    await as(A, `insert into storage.objects (bucket_id, name) values ('photos', '${A}/cap-1.jpg')`)
+    await expect(
+      as(A, `insert into storage.objects (bucket_id, name) values ('photos', '${B}/cap-1.jpg')`),
+    ).rejects.toThrow(/row-level security/)
+    await expect(
+      as(A, `insert into storage.objects (bucket_id, name) values ('photos', 'cap-1.jpg')`),
+    ).rejects.toThrow(/row-level security/)
+    await expect(as(null, `insert into storage.objects (bucket_id, name) values ('photos', '${A}/x.jpg')`)).rejects.toThrow()
+
+    const photos = `select name from storage.objects where bucket_id = 'photos'`
+    expect(await as(A, photos)).toEqual([{ name: `${A}/cap-1.jpg` }])
+    expect(await as(B, photos)).toHaveLength(0)
+
+    // B can neither rename nor delete A's photo.
+    expect(await as(B, `update storage.objects set name = '${B}/stolen.jpg' where bucket_id = 'photos' returning name`)).toHaveLength(0)
+    expect(await as(B, `delete from storage.objects where bucket_id = 'photos' returning name`)).toHaveLength(0)
+    // A can't move it into B's folder.
+    await expect(
+      as(A, `update storage.objects set name = '${B}/cap-1.jpg' where bucket_id = 'photos'`),
+    ).rejects.toThrow(/row-level security/)
+    expect(await as(A, `delete from storage.objects where bucket_id = 'photos' returning name`)).toEqual([{ name: `${A}/cap-1.jpg` }])
+  })
+
+  it('keeps voice files out of the photos rules', async () => {
+    await as(A, `insert into storage.objects (bucket_id, name) values ('voice', '${A}/clip.webm')`)
+    expect(await as(A, `select name from storage.objects where bucket_id = 'photos'`)).toHaveLength(0)
+  })
+})
