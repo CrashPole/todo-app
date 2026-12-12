@@ -601,6 +601,93 @@ describe('paper picks', () => {
   })
 })
 
+describe('push subscriptions', () => {
+  const P256DH = 'B' + 'A'.repeat(86)
+  const AUTH = 'a'.repeat(22)
+  const ENDPOINT = 'https://push.example.com/send/abc'
+
+  const save = (user: string | null, endpoint = ENDPOINT, morning = true, evening = false) =>
+    as<{ id: string; user_id: string; morning: boolean; evening: boolean; label: string | null; last_sent: string | null }>(user,
+      `select * from save_push_subscription($1, $2, $3, $4, $5, $6)`,
+      [endpoint, P256DH, AUTH, '  Firefox on Windows  ', morning, evening])
+
+  async function asService<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+    await db.exec('set role service_role')
+    try {
+      return (await db.query<T>(sql, params)).rows
+    } finally {
+      await db.exec('reset role')
+    }
+  }
+
+  it('saves a device for the signed-in user, and updates it by endpoint', async () => {
+    const [row] = await save(A)
+    expect(row.user_id).toBe(A)
+    expect(row.label).toBe('Firefox on Windows')
+    expect([row.morning, row.evening]).toEqual([true, false])
+    const [again] = await save(A, ENDPOINT, false, true)
+    expect(again.id).toBe(row.id)
+    expect([again.morning, again.evening]).toEqual([false, true])
+    expect(await as(A, 'select id from push_subscriptions')).toHaveLength(1)
+  })
+
+  it('lets the owner change only their choices and delete the row', async () => {
+    const [row] = await as<{ morning: boolean }>(A, `update push_subscriptions set morning = true returning morning`)
+    expect(row.morning).toBe(true)
+    await expect(as(A, `update push_subscriptions set endpoint = 'https://evil.example.com/'`)).rejects.toThrow(/permission denied/)
+    await expect(as(A, `update push_subscriptions set user_id = $1`, [B])).rejects.toThrow(/permission denied/)
+    await expect(as(A, `insert into push_subscriptions (endpoint, p256dh, auth) values ('https://push.example.com/x', $1, $2)`,
+      [P256DH, AUTH])).rejects.toThrow(/permission denied/)
+  })
+
+  it("hides one user's devices from another user and from anon", async () => {
+    expect(await as(B, 'select * from push_subscriptions')).toHaveLength(0)
+    expect(await as(B, 'update push_subscriptions set morning = false returning id')).toHaveLength(0)
+    expect(await as(B, 'delete from push_subscriptions returning id')).toHaveLength(0)
+    await expect(as(null, 'select * from push_subscriptions')).rejects.toThrow(/permission denied/)
+    await expect(save(null)).rejects.toThrow(/permission denied|Sign in first/)
+  })
+
+  it('moves a browser to whoever signs in on it next, forgetting what was sent', async () => {
+    await asService(`update push_subscriptions set last_sent = '2026-12-12/morning' where endpoint = $1`, [ENDPOINT])
+    const [row] = await save(B)
+    expect(row.user_id).toBe(B)
+    expect(row.last_sent).toBeNull()
+    expect(await as(A, 'select * from push_subscriptions')).toHaveLength(0)
+    const [mine] = await save(B)
+    expect(mine.user_id).toBe(B)
+    const [own] = await asService<{ n: number }>('select count(*)::int as n from push_subscriptions')
+    expect(own.n).toBe(1)
+  })
+
+  it('keeps the sent mark when the same user saves again', async () => {
+    await asService(`update push_subscriptions set last_sent = '2026-12-12/evening' where endpoint = $1`, [ENDPOINT])
+    const [row] = await save(B, ENDPOINT, true, true)
+    expect(row.last_sent).toBe('2026-12-12/evening')
+  })
+
+  it('refuses endpoints that are not https and keys that are not base64url', async () => {
+    await expect(save(A, 'http://push.example.com/x')).rejects.toThrow(/check constraint/)
+    await expect(save(A, 'javascript:alert(1)')).rejects.toThrow(/check constraint/)
+    await expect(as(A, `select * from save_push_subscription($1, $2, $3, null, true, true)`,
+      ['https://push.example.com/y', 'not base64 at all!'.padEnd(87, '!'), AUTH])).rejects.toThrow(/check constraint/)
+    await expect(as(A, `select * from save_push_subscription($1, $2, $3, null, true, true)`,
+      ['https://push.example.com/y', P256DH, 'short'])).rejects.toThrow(/check constraint/)
+  })
+
+  it('lets the service role stamp and remove rows, and removes them with the user', async () => {
+    await asService(`update push_subscriptions set last_ok_at = now() where endpoint = $1`, [ENDPOINT])
+    await asService(`delete from push_subscriptions where endpoint = $1`, [ENDPOINT])
+    expect(await as(B, 'select * from push_subscriptions')).toHaveLength(0)
+    await save(A, 'https://push.example.com/gone')
+    await db.exec(`insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000cc')`)
+    await save('00000000-0000-4000-8000-0000000000cc', 'https://push.example.com/cascade')
+    await db.exec(`delete from auth.users where id = '00000000-0000-4000-8000-0000000000cc'`)
+    const rows = await asService<{ endpoint: string }>('select endpoint from push_subscriptions')
+    expect(rows.map((r) => r.endpoint)).toEqual(['https://push.example.com/gone'])
+  })
+})
+
 describe('photo dumps', () => {
   it('keeps a photo dump without words, listing up to four photos', async () => {
     const [cap] = await as<{ source: string; image_paths: string[]; status: string }>(A,
