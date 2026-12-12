@@ -6,8 +6,17 @@
 //   fetched again, because Realtime doesn't replay what was missed.
 // - Changes show at once (optimistic) and are rolled back to the server's copy if the
 //   write fails.
-import { DEFAULT_CATEGORIES } from '@kuteos/core'
-import type { CaptureRow, CategoryRow, ItemLinkRow, ItemRow, MatchedItem, ProfileRow } from '@kuteos/core'
+import { addDays, BUILT_IN_HABITS, cleanHabitName, DEFAULT_CATEGORIES, missingBuiltIns, todayIn } from '@kuteos/core'
+import type {
+  CaptureRow,
+  CategoryRow,
+  HabitLogRow,
+  HabitRow,
+  ItemLinkRow,
+  ItemRow,
+  MatchedItem,
+  ProfileRow,
+} from '@kuteos/core'
 import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
@@ -59,6 +68,10 @@ export interface State {
   olderCaptures: number
   /** Connections between items. */
   links: ItemLinkRow[]
+  /** Habits, archived ones included (they keep their history). */
+  habits: HabitRow[]
+  /** Habit logs from the last HABIT_LOG_DAYS days, newest first. */
+  habitLogs: HabitLogRow[]
   /** Settings. Null until loaded, or if the server doesn't have the profiles table yet. */
   profile: ProfileRow | null
   /** Data (cached or fresh) is in. */
@@ -81,6 +94,8 @@ const EMPTY: State = {
   captures: [],
   olderCaptures: 0,
   links: [],
+  habits: [],
+  habitLogs: [],
   profile: null,
   ready: false,
   fresh: false,
@@ -95,6 +110,11 @@ const listeners = new Set<() => void>()
 /** Bumped on every sign-in/sign-out so late answers for a previous user are dropped. */
 let generation = 0
 let channel: RealtimeChannel | null = null
+/**
+ * Habits have their own channel, joined once their tables answer, so a server without
+ * the habits migration yet still syncs everything else.
+ */
+let habitChannel: RealtimeChannel | null = null
 let lastRefresh = 0
 
 function setState(next: Partial<State>) {
@@ -126,9 +146,18 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    const { userId, ready, categories, items, captures, links, profile } = state
+    const { userId, ready, categories, items, captures, links, habits, habitLogs, profile } = state
     if (!userId || !ready) return
-    void writeSnapshot(userId, { categories, items, captures, links, profile, savedAt: new Date().toISOString() })
+    void writeSnapshot(userId, {
+      categories,
+      items,
+      captures,
+      links,
+      habits,
+      habitLogs,
+      profile,
+      savedAt: new Date().toISOString(),
+    })
   }, 500)
 }
 
@@ -151,6 +180,8 @@ export function openUser(userId: string): void {
       items: snapshot.items,
       captures: snapshot.captures,
       links: snapshot.links ?? [],
+      habits: snapshot.habits ?? [],
+      habitLogs: snapshot.habitLogs ?? [],
       profile: snapshot.profile ?? null,
       ready: true,
     })
@@ -164,7 +195,7 @@ export function connect(): void {
   setState({ sync: 'connecting' })
   void refresh().then(queueEmbedding)
   void flushOutbox()
-  channel = subscribe(userId)
+  channel = subscribe(userId, TABLES)
   window.addEventListener('online', onWake)
   document.addEventListener('visibilitychange', onWake)
 }
@@ -180,10 +211,9 @@ function reset() {
   clearTimeout(saveTimer)
   clearTimeout(offlineTimer)
   clearTimeout(retryTimer)
-  if (channel) {
-    void supabase.removeChannel(channel)
-    channel = null
-  }
+  for (const ch of [channel, habitChannel]) if (ch) void supabase.removeChannel(ch)
+  channel = null
+  habitChannel = null
   window.removeEventListener('online', onWake)
   document.removeEventListener('visibilitychange', onWake)
   state = EMPTY
@@ -312,6 +342,71 @@ async function fetchLinks(): Promise<ItemLinkRow[]> {
   }
 }
 
+/** How far back habit logs are loaded: enough for a year of streaks and "this month last year". */
+export const HABIT_LOG_DAYS = 400
+
+/** Today in the owner's time zone: the one in Settings, or the device's until that loads. */
+export function habitToday(): string {
+  return todayIn(state.profile?.time_zone ?? timeZone() ?? 'UTC')
+}
+
+async function fetchHabits(): Promise<HabitRow[]> {
+  const { data, error } = await supabase.from('habits').select('*').order('sort').order('created_at')
+  if (error) throw error
+  return data as HabitRow[]
+}
+
+async function fetchHabitLogs(): Promise<HabitLogRow[]> {
+  const since = addDays(habitToday(), -HABIT_LOG_DAYS)
+  const page = 1000
+  const all: HabitLogRow[] = []
+  for (let from = 0; ; from += page) {
+    const { data, error } = await supabase
+      .from('habit_logs')
+      .select('*')
+      .gte('local_date', since)
+      .order('local_date', { ascending: false })
+      .order('id')
+      .range(from, from + page - 1)
+    if (error) throw error
+    all.push(...(data as HabitLogRow[]))
+    if (data.length < page) return all
+  }
+}
+
+/** Habits and their recent logs; null while the server doesn't have the habits tables yet. */
+async function fetchHabitData(): Promise<{ habits: HabitRow[]; logs: HabitLogRow[] } | null> {
+  try {
+    const [habits, logs] = await Promise.all([fetchHabits(), fetchHabitLogs()])
+    return { habits, logs }
+  } catch (e) {
+    if (isMissingTable(e)) return null
+    throw e
+  }
+}
+
+/** First open: give the user the built-in habits they don't have yet. */
+async function seedHabits(habits: HabitRow[]): Promise<HabitRow[]> {
+  const missing = missingBuiltIns(habits)
+  if (!missing.length) return habits
+  const rows = missing.map((b) => ({
+    key: b.key,
+    name: b.name,
+    cadence: b.cadence,
+    weekly_target: b.weekly_target,
+    weekly_measure: b.weekly_measure,
+    unit: b.unit,
+    routine: b.routine,
+    source: b.source,
+    sort: BUILT_IN_HABITS.indexOf(b),
+  }))
+  const { data, error } = await supabase.from('habits').insert(rows).select('*')
+  // Another device added them a moment ago: use those.
+  if (error?.code === '23505') return fetchHabits()
+  if (error) throw error
+  return [...habits, ...(data as HabitRow[])].sort((a, b) => a.sort - b.sort)
+}
+
 async function fetchProfile(): Promise<ProfileRow | null> {
   const { data, error } = await supabase.from('profiles').select('*').maybeSingle()
   if (error) throw error
@@ -394,26 +489,32 @@ export function refresh(): Promise<void> {
 
 async function doRefresh(): Promise<void> {
   const gen = generation
-  if (!state.userId) return
+  const userId = state.userId
+  if (!userId) return
   try {
-    let [categories, items, dumps, links, profile] = await Promise.all([
+    let [categories, items, dumps, links, habitData, profile] = await Promise.all([
       fetchCategories(),
       fetchItems(),
       fetchCaptures(oldestCapture(state.captures)),
       fetchLinks(),
+      fetchHabitData(),
       loadProfile(),
     ])
     if (gen !== generation) return
     if (categories.length === 0) categories = await seedCategories()
+    if (habitData) habitData.habits = await seedHabits(habitData.habits)
     if (gen !== generation) return
     lastRefresh = Date.now()
     const { captures, older } = keepOlderPages(dumps.captures, dumps.older, state.captures)
+    if (habitData && !habitChannel && channel) habitChannel = subscribe(userId, HABIT_TABLES, 'kuteos-habits')
     setState({
       categories,
       items,
       captures,
       olderCaptures: older,
       links,
+      habits: habitData?.habits ?? [],
+      habitLogs: habitData?.logs ?? [],
       profile: profile === undefined ? state.profile : newerProfile(state.profile, profile),
       ready: true,
       fresh: true,
@@ -439,20 +540,28 @@ async function doRefresh(): Promise<void> {
 // Realtime
 // ---------------------------------------------------------------------------
 
-type Table = 'items' | 'captures' | 'categories' | 'links'
+type Table = 'items' | 'captures' | 'categories' | 'links' | 'habits' | 'habitLogs'
 /** The database's names, where they differ. */
-const TABLES: Record<Table, string> = {
+const TABLES: Partial<Record<Table, string>> = {
   items: 'items',
   captures: 'captures',
   categories: 'categories',
   links: 'item_links',
 }
+const HABIT_TABLES: Partial<Record<Table, string>> = {
+  habits: 'habits',
+  habitLogs: 'habit_logs',
+}
 type Row = { id: string; updated_at?: string }
 
-function subscribe(userId: string): RealtimeChannel {
-  const ch = supabase.channel(`kuteos:${userId}`)
-  for (const table of Object.keys(TABLES) as Table[]) {
-    const name = TABLES[table]
+/**
+ * Listens for changes to `tables`. Only the main channel (`kuteos`) sets the sync state
+ * and catches up after a reconnect; that refresh covers every table.
+ */
+function subscribe(userId: string, tables = TABLES, topic = 'kuteos'): RealtimeChannel {
+  const main = tables === TABLES
+  const ch = supabase.channel(`${topic}:${userId}`)
+  for (const [table, name] of Object.entries(tables) as [Table, string][]) {
     const filter = `user_id=eq.${userId}`
     ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: name, filter }, (p) =>
       upsertRow(table, p.new),
@@ -473,6 +582,12 @@ function subscribe(userId: string): RealtimeChannel {
     )
   }
   ch.subscribe((status) => {
+    if (!main) {
+      if (habitChannel === ch && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+        console.warn('Kuteos: habit sync', status)
+      }
+      return
+    }
     if (channel !== ch) return
     if (status === 'SUBSCRIBED') {
       clearTimeout(offlineTimer)
@@ -1097,6 +1212,157 @@ export async function updateCategory(categoryId: string, edit: { name?: string; 
     return rollback("Couldn't update that category", error)
   }
   upsertRow('categories', data)
+}
+
+// ---------------------------------------------------------------------------
+// Habits (streaks and totals: packages/core habits.ts)
+// ---------------------------------------------------------------------------
+
+export interface HabitLogInput {
+  /** Minutes, km, entries ...; 1 for a plain tick. */
+  value?: number
+  /** The owner's local date; today when left out. */
+  date?: string
+  /** 'manual' when left out; 'rest' marks a rest day. */
+  source?: string
+  /** The session, entry or activity it came from: logged once however often it's sent. */
+  refId?: string | null
+  note?: string | null
+}
+
+/** Logs a habit (shows at once). Resolves to the log's id, or null if it wasn't saved. */
+export async function logHabit(habitId: string, input: HabitLogInput = {}): Promise<string | null> {
+  const userId = state.userId
+  if (!userId || !state.habits.some((h) => h.id === habitId)) return null
+  const gen = generation
+  const row: HabitLogRow = {
+    id: uuid(),
+    user_id: userId,
+    habit_id: habitId,
+    local_date: input.date ?? habitToday(),
+    value: input.value ?? (input.source === 'rest' ? 0 : 1),
+    source: input.source ?? 'manual',
+    ref_id: input.refId ?? null,
+    note: input.note ?? null,
+    created_at: new Date().toISOString(),
+  }
+  setState({ habitLogs: [row, ...state.habitLogs] })
+  const { id, habit_id, local_date, value, source, ref_id, note } = row
+  const { data, error } = await supabase
+    .from('habit_logs')
+    .insert({ id, habit_id, local_date, value, source, ref_id, note })
+    .select('*')
+    .single()
+  if (gen !== generation) return null
+  if (error) {
+    setState({ habitLogs: state.habitLogs.filter((l) => l.id !== row.id) })
+    // Already logged from this session or activity (another device, or a retry).
+    if (row.ref_id && isDuplicate(error)) {
+      void refresh()
+      return null
+    }
+    await rollback("Couldn't log that", error)
+    return null
+  }
+  upsertRow('habitLogs', data as Record<string, unknown>)
+  return row.id
+}
+
+/**
+ * Takes a log back: the one given by `logId`, or else every log of the habit on `date`
+ * (today when left out), which unticks it.
+ */
+export async function unlogHabit(habitId: string, options: { date?: string; logId?: string } = {}): Promise<void> {
+  const date = options.date ?? habitToday()
+  const gone = state.habitLogs.filter((l) =>
+    options.logId ? l.id === options.logId : l.habit_id === habitId && l.local_date === date,
+  )
+  if (!gone.length) return
+  const ids = new Set(gone.map((l) => l.id))
+  setState({ habitLogs: state.habitLogs.filter((l) => !ids.has(l.id)) })
+  const { error } = await supabase.from('habit_logs').delete().in('id', [...ids])
+  if (error) await rollback("Couldn't undo that", error)
+}
+
+export interface NewHabit {
+  name: string
+  cadence?: HabitRow['cadence']
+  weekly_target?: number | null
+  weekly_measure?: HabitRow['weekly_measure']
+  unit?: string | null
+  routine?: HabitRow['routine']
+}
+
+/** Adds one of the owner's own habits. Resolves to its id, or null if it couldn't be saved. */
+export async function addHabit(input: NewHabit): Promise<string | null> {
+  const userId = state.userId
+  const name = cleanHabitName(input.name)
+  if (!userId || !name) return null
+  const gen = generation
+  const now = new Date().toISOString()
+  const cadence = input.cadence ?? 'daily'
+  const row: HabitRow = {
+    id: uuid(),
+    user_id: userId,
+    key: null,
+    name,
+    cadence,
+    weekly_target: cadence === 'weekly' ? (input.weekly_target ?? null) : null,
+    weekly_measure: input.weekly_measure ?? 'count',
+    unit: input.unit?.trim() || null,
+    routine: input.routine ?? 'any',
+    source: 'manual',
+    sort: Math.max(-1, ...state.habits.map((h) => h.sort)) + 1,
+    archived_at: null,
+    created_at: now,
+    // Empty so the server's copy (and its own timestamps) always replaces this one.
+    updated_at: '',
+  }
+  setState({ habits: [...state.habits, row] })
+  const { user_id: _, created_at: __, updated_at: ___, ...insert } = row
+  const { data, error } = await supabase.from('habits').insert(insert).select('*').single()
+  if (gen !== generation) return null
+  if (error) {
+    setState({ habits: state.habits.filter((h) => h.id !== row.id) })
+    await rollback("Couldn't add that habit", error)
+    return null
+  }
+  upsertRow('habits', data as Record<string, unknown>)
+  return row.id
+}
+
+export type HabitPatch = Partial<
+  Pick<HabitRow, 'name' | 'cadence' | 'weekly_target' | 'weekly_measure' | 'unit' | 'routine' | 'sort' | 'archived_at'>
+>
+
+/** Edits a habit (name, cadence, target, unit, routine, order, archived). */
+export async function updateHabit(habitId: string, patch: HabitPatch): Promise<void> {
+  const before = state.habits.find((h) => h.id === habitId)
+  if (!before) return
+  const clean: HabitPatch = { ...patch }
+  if (patch.name !== undefined) {
+    const name = cleanHabitName(patch.name)
+    if (!name) return
+    clean.name = name
+  }
+  if (patch.unit !== undefined) clean.unit = patch.unit?.trim() || null
+  if (Object.keys(clean).length === 0) return
+  setState({ habits: state.habits.map((h) => (h.id === habitId ? { ...h, ...clean } : h)) })
+  const { data, error } = await supabase.from('habits').update(clean).eq('id', habitId).select('*').single()
+  if (error) {
+    setState({ habits: state.habits.map((h) => (h.id === habitId ? before : h)) })
+    return rollback("Couldn't save that habit", error)
+  }
+  upsertRow('habits', data as Record<string, unknown>)
+}
+
+/** Archives a habit (its logs are kept), or brings it back. */
+export async function archiveHabit(habitId: string, archived = true): Promise<void> {
+  const before = state.habits.find((h) => h.id === habitId)
+  if (!before || !!before.archived_at === archived) return
+  await updateHabit(habitId, { archived_at: archived ? new Date().toISOString() : null })
+  if (!archived || !state.habits.find((h) => h.id === habitId)?.archived_at) return
+  showToast(`Archived: ${before.name}`, { label: 'Undo', run: () => void archiveHabit(habitId, false) })
 }
 
 // ---------------------------------------------------------------------------
