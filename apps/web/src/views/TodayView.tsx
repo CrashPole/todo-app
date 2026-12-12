@@ -1,4 +1,4 @@
-// Today, the new home: greeting, capture, streaks, the next three things and today's
+// Today, the new home: greeting, capture, the quote of the day, streaks, the next three things and today's
 // habits. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
 import { useEffect, useMemo, useState } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
@@ -7,6 +7,7 @@ import { ItemRowView } from '../components/Item.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
 import { localDate } from '../lib/logic.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
+import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
 import { habitToday, useAppState } from '../lib/store.ts'
 import { activeHabits, greeting, nextThings, streakChips, streakText } from '../lib/today.ts'
 
@@ -23,8 +24,11 @@ export function useMinute(): Date {
 export function TodayView() {
   const { items, habits, habitLogs, profile, ready } = useAppState()
   const now = useMinute()
-  const hello = greeting(now, profile?.time_zone ?? deviceTimeZone())
+  const zone = profile?.time_zone ?? deviceTimeZone()
+  const hello = greeting(now, zone)
   const today = habitToday()
+  const quote = useMemo(() => quoteOfTheDay(items, today, zone), [items, today, zone])
+  const credit = quote ? quoteCredit(quote) : null
   const itemDay = localDate(now)
   const next = useMemo(() => nextThings(items, itemDay), [items, itemDay])
   const chips = useMemo(() => streakChips(habits, habitLogs, today), [habits, habitLogs, today])
@@ -39,6 +43,15 @@ export function TodayView() {
 
       <DumpBox />
       <PendingCaptures />
+
+      {quote && (
+        <section aria-label="Quote of the day">
+          <a className="today-quote" href="#quotes">
+            <blockquote className="quote-text">{quoteText(quote)}</blockquote>
+            {credit && <span className="muted small">{credit}</span>}
+          </a>
+        </section>
+      )}
 
       {chips.length > 0 && (
         <section aria-label="Streaks">

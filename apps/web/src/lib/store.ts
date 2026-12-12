@@ -54,6 +54,7 @@ import { deviceTimeZone, profilePatch, type ProfileEdit } from './profile.ts'
 import { otherEnd, RELATED_LIMIT, RELATED_SIMILARITY, samePair } from './related.ts'
 import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { supabase } from './supabase.ts'
+import { quoteFields } from './quotes.ts'
 import { showToast } from './toast.ts'
 
 export type SyncState = 'idle' | 'connecting' | 'live' | 'offline'
@@ -1062,6 +1063,71 @@ async function restoreItem(item: ItemRow, links: ItemLinkRow[]): Promise<void> {
   // Links to anything deleted in the meantime stay gone.
   const kept = links.filter((l) => state.items.some((i) => i.id === otherEnd(l, item.id)))
   for (const link of kept) await saveLink(link)
+}
+
+// ---------------------------------------------------------------------------
+// Quotes
+// ---------------------------------------------------------------------------
+
+export interface NewQuote {
+  text: string
+  author?: string | null
+  source?: string | null
+}
+
+/** Saves a quote typed or pasted on the Quotes page: the exact words, already accepted. */
+export async function addQuote(input: NewQuote): Promise<string | null> {
+  if (!state.userId) return null
+  const text = input.text.trim()
+  if (!text) return null
+  const { title, body } = quoteFields(text)
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'quote',
+    title,
+    body,
+    category_id: null,
+    status: 'saved',
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: { author: input.author?.trim() || null, source: input.source?.trim() || null, url: null, favourite: false },
+    reviewed: true,
+    pinned: false,
+    created_at: now,
+    // Empty so the server's copy (and its own timestamps) always replaces this one.
+    updated_at: '',
+    done_at: null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      body: row.body,
+      status: row.status,
+      data: row.data,
+      reviewed: true,
+    })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't save that quote", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  return row.id
+}
+
+/** Marks a quote as a favourite, or not. */
+export function setFavourite(item: ItemRow, favourite: boolean): Promise<void> {
+  return updateItem(item.id, { data: { ...item.data, favourite } })
 }
 
 // ---------------------------------------------------------------------------

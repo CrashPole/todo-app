@@ -94,6 +94,24 @@
         "location": "job_location",
         "salary": "job_salary"
       }
+    },
+    {
+      "id": "quote",
+      "label": "Quote",
+      "scope": "reading",
+      "statuses": [
+        "saved",
+        "archived"
+      ],
+      "doneStatuses": [
+        "archived"
+      ],
+      "aiHint": "A quotation: words someone said or wrote that the user wants to keep, with or without an author (\"The obstacle is the way. Marcus Aurelius\", a line in quotation marks). Keep the exact words, never paraphrase, shorten or correct them, and leave out the quotation marks and the author. A short quote (up to about 15 words) is the title, with an empty body. A longer one has the full exact words in the body and its first few words followed by \"…\" as the title. Put who said it in `quote_author` and the book or talk in `quote_source`. File it under a reading category if one fits, otherwise leave its category \"\".",
+      "dataKeys": {
+        "author": "quote_author",
+        "source": "quote_source",
+        "url": "quote_url"
+      }
     }
   ],
   "defaultCategories": [
@@ -163,9 +181,10 @@
                 "idea",
                 "note",
                 "article",
-                "job"
+                "job",
+                "quote"
               ],
-              "description": "What this item is. \"task\": Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks. \"idea\": A project, business or research idea, a \"what if\", something to explore rather than a clear action. Keep the user's own wording in the body; ideas often link to other ideas. \"note\": A thought, reflection, fact or piece of information worth keeping that is neither an action nor an idea to develop (e.g. \"Aysegul prefers the Tuesday slot\", a feeling about work). \"article\": Something to read, watch or listen to: a Substack post, article, Instagram or Facebook post, video, podcast. File it under a reading category (scope \"reading\"), and put a one or two sentence summary of what it is about in the body when the content is known. \"job\": A job posting or role the user might apply to. Use the application deadline as `due_on`. Title it \"Role at Company\". File it under the Work category unless the user says otherwise."
+              "description": "What this item is. \"task\": Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks. \"idea\": A project, business or research idea, a \"what if\", something to explore rather than a clear action. Keep the user's own wording in the body; ideas often link to other ideas. \"note\": A thought, reflection, fact or piece of information worth keeping that is neither an action nor an idea to develop (e.g. \"Aysegul prefers the Tuesday slot\", a feeling about work). \"article\": Something to read, watch or listen to: a Substack post, article, Instagram or Facebook post, video, podcast. File it under a reading category (scope \"reading\"), and put a one or two sentence summary of what it is about in the body when the content is known. \"job\": A job posting or role the user might apply to. Use the application deadline as `due_on`. Title it \"Role at Company\". File it under the Work category unless the user says otherwise. \"quote\": A quotation: words someone said or wrote that the user wants to keep, with or without an author (\"The obstacle is the way. Marcus Aurelius\", a line in quotation marks). Keep the exact words, never paraphrase, shorten or correct them, and leave out the quotation marks and the author. A short quote (up to about 15 words) is the title, with an empty body. A longer one has the full exact words in the body and its first few words followed by \"…\" as the title. Put who said it in `quote_author` and the book or talk in `quote_source`. File it under a reading category if one fits, otherwise leave its category \"\"."
             },
             "title": {
               "type": "string",
@@ -257,6 +276,18 @@
                 "job_salary": {
                   "type": "string",
                   "description": "Only for job items: As written in the posting. \"\" for other kinds, or when not known."
+                },
+                "quote_author": {
+                  "type": "string",
+                  "description": "Only for quote items: Who said or wrote it, as given; \"\" if not said. \"\" for other kinds, or when not known."
+                },
+                "quote_source": {
+                  "type": "string",
+                  "description": "Only for quote items: Book, talk, film or article it comes from, if given. \"\" for other kinds, or when not known."
+                },
+                "quote_url": {
+                  "type": "string",
+                  "description": "Only for quote items: Link to where it was found, exactly as given. \"\" for other kinds, or when not known."
                 }
               },
               "required": [
@@ -270,7 +301,10 @@
                 "job_company",
                 "job_role",
                 "job_location",
-                "job_salary"
+                "job_salary",
+                "quote_author",
+                "quote_source",
+                "quote_url"
               ],
               "additionalProperties": false,
               "description": "Fields for particular kinds. Fill only the ones that start with this item's kind (for example `task_effort` for a task) and leave every other one \"\"."

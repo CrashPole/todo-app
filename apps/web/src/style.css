@@ -1265,6 +1265,40 @@ a.article-title:hover {
   margin-left: 0;
 }
 
+/* ---------- Quotes ---------- */
+
+.quote-form {
+  margin: 0 0 var(--space-4);
+}
+
+.quote-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+a.today-quote {
+  display: grid;
+  gap: 4px;
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.today-quote .quote-text {
+  font-style: italic;
+}
+
+a.today-quote:hover {
+  background: color-mix(in srgb, var(--surface-2) 85%, var(--text));
+}
+
 /* ---------- Jobs board ---------- */
 
 .app.wide {

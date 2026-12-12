@@ -4,7 +4,7 @@ import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
 import { closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
-import { doHref, doSubTab, DO_PAGES, parseRoute, routeKey, TAB_HREF } from './lib/routes.ts'
+import { doHref, doSubTab, DO_PAGES, parseRoute, readHref, READ_PAGES, routeKey, TAB_HREF } from './lib/routes.ts'
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
 import { CategoriesView } from './views/CategoriesView.tsx'
@@ -14,6 +14,7 @@ import { JobsView } from './views/JobsView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { NumbersView } from './views/NumbersView.tsx'
 import { PracticeView } from './views/PracticeView.tsx'
+import { QuotesView } from './views/QuotesView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
 import { TodayView } from './views/TodayView.tsx'
@@ -84,6 +85,11 @@ const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
   categories: 'Categories',
   jobs: 'Jobs',
   dumps: 'Dumps',
+}
+
+const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
+  reading: 'Reading list',
+  quotes: 'Quotes',
 }
 
 function Shell({ email }: { email: string }) {
@@ -179,8 +185,26 @@ function Shell({ email }: { email: string }) {
             )}
           </>
         ) : route.tab === 'read' ? (
-          // Quotes, News, Papers and Shelf join Reading here as sub-tabs later.
-          <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+          <>
+            {/* News, Papers and Shelf join Reading and Quotes here as sub-tabs later. */}
+            <nav className="subtabs" aria-label="Read">
+              {READ_PAGES.map((page) => (
+                <a
+                  key={page}
+                  className="subtab"
+                  href={readHref(page)}
+                  aria-current={route.page === page ? 'page' : undefined}
+                >
+                  {READ_LABELS[page]}
+                </a>
+              ))}
+            </nav>
+            {route.page === 'quotes' ? (
+              <QuotesView />
+            ) : (
+              <ReadingView selected={route.sub} onSelect={(status) => window.location.replace(`#reading/${status}`)} />
+            )}
+          </>
         ) : route.tab === 'practice' ? (
           <PracticeView />
         ) : route.tab === 'numbers' ? (
