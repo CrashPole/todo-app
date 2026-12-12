@@ -142,3 +142,13 @@ Why *Morning Paper* fits Kuteos best:
 
 - **Chosen direction:** Warm Rooms (the owner's pick, 12 December).
 - **Things to keep / tweak:** use its palette, rounded type, room tints and Idea map as described in section 3. Use the new black-and-white logo ([logo.svg](design/logo.svg)) for the app icon, favicon and header. Sounds stay off.
+
+---
+
+## 6. Life organiser mockups (D5 — Warm Rooms)
+
+Self-contained phone (`375 px`) and desktop (`1280 px`), light and dark mockups extending Warm Rooms into the five-tab life organiser described in [LIFE.md](LIFE.md):
+
+- **Today dashboard (all 10 blocks, Morning & Evening order):** [docs/design/life-today.html](design/life-today.html)
+- **Practice (Meditate timer & calendar, Gratitude, Private Journal):** [docs/design/life-practice.html](design/life-practice.html)
+- **Numbers (Streaks, 7d / 30d / 12m plain SVG charts, CSV export, Sunday weekly review):** [docs/design/life-numbers.html](design/life-numbers.html)

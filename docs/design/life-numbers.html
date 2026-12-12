@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuteos Life — Numbers, Streaks &amp; Charts (Warm Rooms)</title>
+  <style>
+    /* =====================================================================
+       D5: Numbers (Streaks, Plain SVG Charts, CSV Export, Weekly Review)
+       Warm Rooms · Phone 375px & Desktop 1280px · Light & Dark
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+      --stage: #e4e1d8;
+      --bezel: #cbc5b8;
+
+      --bg: #f4f2ec;
+      --surface: #fdfcf9;
+      --surface-2: #eae6dc;
+      --text: #1f2421;
+      --muted: #5d665f;
+      --faint: #98a099;
+      --line: rgba(31, 36, 33, 0.08);
+      --line-strong: rgba(31, 36, 33, 0.14);
+      --accent: #3a6653;
+      --accent-ink: #fdfcf9;
+      --accent-text: #2f5645;
+      --accent-soft: rgba(58, 102, 83, 0.12);
+      --blue: #4b709c;
+      --ochre: #b87a35;
+      --plum: #79629c;
+      --shadow-sm: 0 1px 3px rgba(31, 36, 33, 0.05);
+      --shadow: 0 2px 6px rgba(31, 36, 33, 0.04), 0 12px 28px rgba(31, 36, 33, 0.05);
+
+      --font-sans: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --radius-sm: 12px;
+      --radius: 18px;
+      --radius-lg: 24px;
+      --radius-pill: 999px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme='dark'] {
+      --stage: #0c0f0d;
+      --bezel: #27302a;
+
+      --bg: #131715;
+      --surface: #1b211e;
+      --surface-2: #242d28;
+      --text: #eaece8;
+      --muted: #9aa69d;
+      --faint: #5e6a61;
+      --line: rgba(234, 236, 232, 0.09);
+      --line-strong: rgba(234, 236, 232, 0.16);
+      --accent: #7fb89e;
+      --accent-ink: #131715;
+      --accent-text: #9ad0b7;
+      --accent-soft: rgba(127, 184, 158, 0.16);
+      --blue: #85add9;
+      --ochre: #dfa460;
+      --plum: #b39cd4;
+      --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.28);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.32);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.52;
+      color: var(--text);
+      background: var(--stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---------- Preview Bar ---------- */
+    .preview-bar {
+      width: 100%; max-width: 1280px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 16px; padding: 10px 16px;
+      border-radius: 18px; background: var(--surface); border: 1px solid var(--line);
+      box-shadow: var(--shadow-sm);
+    }
+    .preview-bar strong { display: block; font-size: 0.96rem; }
+    .preview-bar span { font-size: 0.78rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex; padding: 3px; border-radius: var(--radius-pill);
+      background: var(--surface-2); gap: 2px;
+    }
+    .seg button {
+      border: 0; background: transparent; color: var(--muted);
+      font: inherit; font-size: 0.78rem; font-weight: 600;
+      padding: 5px 11px; border-radius: var(--radius-pill); cursor: pointer;
+    }
+    .seg button[aria-selected='true'] {
+      background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm);
+    }
+
+    /* ---------- Frame ---------- */
+    .frame {
+      width: 375px; max-width: 100%; min-height: 820px;
+      background: var(--bg); border: 1px solid var(--bezel); border-radius: 36px;
+      box-shadow: 0 24px 64px rgba(18, 24, 20, 0.16);
+      overflow: hidden; position: relative; display: flex; flex-direction: column;
+      transition: width 240ms var(--ease), border-radius 240ms var(--ease);
+    }
+    .frame.desktop { width: 1280px; border-radius: 20px; min-height: 860px; }
+
+    /* ---------- Header & 5-Tab Bar ---------- */
+    .top {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px 18px 10px; background: var(--bg);
+    }
+    .frame.desktop .top { max-width: 1120px; width: 100%; margin: 0 auto; padding: 18px 28px 12px; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      color: var(--text); text-decoration: none; font-weight: 650; font-size: 1.06rem;
+    }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: #111111; color: #ffffff; display: grid; place-items: center;
+    }
+    html[data-theme='dark'] .brand-mark { background: #ffffff; color: #111111; }
+
+    .tabs {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+      padding: 0 6px 4px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      display: flex; justify-content: space-around; z-index: 20;
+    }
+    .tab {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: var(--muted); text-decoration: none; font-size: 0.68rem; font-weight: 600;
+    }
+    .tab[aria-current='page'] { color: var(--accent-text); }
+    .tab-icon { display: inline-grid; place-items: center; padding: 3px 12px; border-radius: var(--radius-pill); }
+    .tab[aria-current='page'] .tab-icon { background: var(--accent-soft); }
+
+    .frame.desktop .tabs {
+      position: static; height: auto; margin-left: auto; padding: 0; gap: 4px;
+      background: none; backdrop-filter: none; border-top: 0;
+    }
+    .frame.desktop .tab { flex: none; flex-direction: row; gap: 6px; padding: 8px 13px; border-radius: var(--radius-pill); font-size: 0.88rem; }
+    .frame.desktop .tab[aria-current='page'] { background: var(--accent-soft); }
+    .frame.desktop .tab[aria-current='page'] .tab-icon, .frame.desktop .tab-icon { background: none; padding: 0; }
+
+    .quick-cap {
+      margin-left: auto; border: 1px solid var(--line); background: var(--surface);
+      color: var(--text); border-radius: var(--radius-pill);
+      padding: 6px 12px; font: inherit; font-size: 0.79rem; font-weight: 600; cursor: pointer;
+    }
+    .frame.desktop .quick-cap { margin-left: 8px; }
+
+    /* ---------- Main Content ---------- */
+    .main {
+      flex: 1;
+      padding: 8px 16px 88px;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+    .frame.desktop .main {
+      max-width: 1120px; width: 100%; margin: 0 auto;
+      padding: 12px 28px 44px;
+    }
+
+    .head-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .head-row h1 { margin: 0; font-size: 1.48rem; font-weight: 650; letter-spacing: -0.02em; }
+    .head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .ghost-pill {
+      border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 6px 12px;
+      background: var(--surface); color: var(--text);
+      font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .primary {
+      border: 0; border-radius: var(--radius-pill); padding: 8px 16px;
+      background: var(--accent); color: var(--accent-ink);
+      font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+
+    /* Summary KPI strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .frame.desktop .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-sm);
+    }
+    .kpi-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .kpi-val { display: block; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin: 2px 0; }
+    .kpi-sub { font-size: 0.76rem; color: var(--muted); }
+
+    /* Charts 2-column grid on desktop */
+    .charts-grid {
+      display: grid;
+      gap: 14px;
+    }
+    .frame.desktop .charts-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
+    }
+    .chart-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+    }
+    .micro {
+      margin: 0; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+    }
+    .chart-total { font-size: 0.85rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .chart-svg { display: block; width: 100%; height: 130px; }
+    .chart-svg text { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+    .chart-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 0.76rem; color: var(--muted); }
+
+    /* Sunday weekly review card */
+    .review-card {
+      background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .review-card h2 { margin: 0 0 4px; font-size: 1.06rem; }
+    .review-card p { margin: 0; font-size: 0.88rem; color: var(--muted); max-width: 620px; }
+
+    @media (max-width: 430px) {
+      body { padding: 0; background: var(--bg); }
+      .preview-bar { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+      .frame, .frame.desktop { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-bar" role="region" aria-label="Mockup controls">
+    <div>
+      <strong>D5 · Numbers: Streaks, SVG Charts &amp; Weekly Review</strong>
+      <span>Warm Rooms · 7d / 30d / 12m · Plain SVG · CSV export · Phone &amp; Desktop</span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Viewport size">
+        <button type="button" data-size="phone" aria-selected="true">Phone 375 px</button>
+        <button type="button" data-size="desktop" aria-selected="false">Desktop 1280 px</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="Theme">
+        <button type="button" data-theme="light" aria-selected="true">Light</button>
+        <button type="button" data-theme="dark" aria-selected="false">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame" id="frame">
+    <header class="top">
+      <a class="brand" href="life-today.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="currentColor">
+            <rect x="12" y="9.5" width="3.4" height="21" rx="0.7" />
+            <path d="M24 9.5H28L21.1 19.6C20.85 19.9 20.85 20.1 21.1 20.4L28.5 30.5H24.4L17.3 20.7C16.85 20.1 16.85 19.9 17.3 19.3Z" />
+          </svg>
+        </span>
+        <span>Kuteos</span>
+      </a>
+      <nav class="tabs" aria-label="Views">
+        <a class="tab" href="life-today.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+          <span>Today</span>
+        </a>
+        <a class="tab" href="warm-rooms.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+          <span>Do</span>
+        </a>
+        <a class="tab" href="#read" onclick="return false;">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+          <span>Read</span>
+        </a>
+        <a class="tab" href="life-practice.html">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22c4-3 7-6.5 7-11a7 7 0 0 0-14 0c0 4.5 3 8 7 11Z"/><circle cx="12" cy="11" r="2.5"/></svg></span>
+          <span>Practice</span>
+        </a>
+        <a class="tab" href="life-numbers.html" aria-current="page">
+          <span class="tab-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+          <span>Numbers</span>
+        </a>
+      </nav>
+      <button type="button" class="quick-cap" onclick="location.href='life-today.html'">+ Dump</button>
+    </header>
+
+    <main class="main">
+      <div class="head-row">
+        <h1>Numbers</h1>
+        <div class="head-actions">
+          <div class="seg" role="tablist" aria-label="Time range">
+            <button type="button" data-range="7d" aria-selected="true">7 days</button>
+            <button type="button" data-range="30d" aria-selected="false">30 days</button>
+            <button type="button" data-range="12m" aria-selected="false">12 months</button>
+          </div>
+          <button type="button" class="ghost-pill" onclick="this.textContent='CSV ready ✓'">↓ Export CSV</button>
+        </div>
+      </div>
+
+      <!-- Honest Streaks & Totals -->
+      <section class="kpi-grid" aria-label="Totals and streaks">
+        <div class="kpi">
+          <span class="kpi-label">Meditation</span>
+          <strong class="kpi-val" id="kpiMed">85 min</strong>
+          <span class="kpi-sub">12-day streak · Longest 12</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Running</span>
+          <strong class="kpi-val" id="kpiRun">18.4 km</strong>
+          <span class="kpi-sub">5-week streak · Powered by Strava</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Gratitude &amp; Journal</span>
+          <strong class="kpi-val" id="kpiRef">11 entries</strong>
+          <span class="kpi-sub">Gratitude 9d · Journal longest 11d</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Tasks &amp; Reading</span>
+          <strong class="kpi-val" id="kpiDo">26 done</strong>
+          <span class="kpi-sub">19 tasks · 5 articles · 2 papers · 3 quotes</span>
+        </div>
+      </section>
+
+      <!-- Plain SVG Charts -->
+      <section class="charts-grid" aria-label="Charts">
+        <article class="card">
+          <div class="chart-head">
+            <h2 class="micro">Minutes meditated</h2>
+            <span class="chart-total" id="totMed">85 min</span>
+          </div>
+          <svg class="chart-svg" id="svgMed" viewBox="0 0 320 130" role="img" aria-label="Minutes meditated bar chart"></svg>
+          <div class="chart-foot"><span>Daily sits</span><span>Avg <strong id="avgMed">12 min</strong></span></div>
+        </article>
+
+        <article class="card">
+          <div class="chart-head">
+            <h2 class="micro">Kilometres run</h2>
+            <span class="chart-total" id="totRun">18.4 km</span>
+          </div>
+          <svg class="chart-svg" id="svgRun" viewBox="0 0 320 130" role="img" aria-label="Kilometres run bar chart"></svg>
+          <div class="chart-foot"><span>Powered by Strava</span><span>Target: 20 km / wk</span></div>
+        </article>
+
+        <article class="card">
+          <div class="chart-head">
+            <h2 class="micro">Gratitude &amp; Journal days</h2>
+            <span class="chart-total" id="totRef">6 / 7 days</span>
+          </div>
+          <svg class="chart-svg" id="svgRef" viewBox="0 0 320 130" role="img" aria-label="Gratitude and journal cadence chart"></svg>
+          <div class="chart-foot"><span>● Gratitude · ● Journal</span><span>Private · never sent to AI</span></div>
+        </article>
+
+        <article class="card">
+          <div class="chart-head">
+            <h2 class="micro">Tasks done &amp; Reads</h2>
+            <span class="chart-total" id="totDo">19 tasks · 7 reads</span>
+          </div>
+          <svg class="chart-svg" id="svgDo" viewBox="0 0 320 130" role="img" aria-label="Tasks done and reading chart"></svg>
+          <div class="chart-foot"><span>Sage: tasks · Plum: articles &amp; papers</span><span>3 quotes saved</span></div>
+        </article>
+      </section>
+
+      <!-- Sunday Weekly Review -->
+      <section class="review-card" aria-label="Sunday weekly review">
+        <div>
+          <p class="micro" style="margin-bottom: 4px;">Sunday weekly review</p>
+          <h2>A steady, quiet week</h2>
+          <p>85 minutes of meditation, 18.4 km on foot, 19 tasks finished, and 7 articles &amp; papers read. Prompt: <em>What gave you energy this week, and what quietly drained it?</em></p>
+        </div>
+        <button type="button" class="primary" onclick="location.href='life-practice.html#journal'">Write weekly note</button>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const frame = document.getElementById('frame');
+
+    function setTheme(mode) {
+      root.dataset.theme = mode;
+      document.querySelectorAll('[data-theme]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.theme === mode)));
+    }
+    setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+
+    document.querySelectorAll('[data-size]').forEach((b) => {
+      b.addEventListener('click', () => {
+        frame.classList.toggle('desktop', b.dataset.size === 'desktop');
+        document.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      });
+    });
+
+    const DATA = {
+      '7d': {
+        labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+        med: [10, 15, 10, 15, 10, 15, 10], medTotal: '85 min', medAvg: '12 min',
+        run: [0, 6.2, 0, 5.4, 0, 6.8, 0], runTotal: '18.4 km',
+        refA: [1,1,1,1,1,1,0], refB: [1,0,1,1,1,1,0], refTotal: '6 / 7 days', kpiRef: '11 entries',
+        tasks: [3,4,2,3,4,2,1], reads: [1,1,2,1,0,1,1], doTotal: '19 tasks · 7 reads', kpiDo: '26 done',
+      },
+      '30d': {
+        labels: ['W1','W2','W3','W4','Now'],
+        med: [60, 75, 70, 90, 85], medTotal: '380 min', medAvg: '13 min',
+        run: [14.2, 21.0, 16.5, 22.4, 18.4], runTotal: '92.5 km',
+        refA: [5,6,7,6,6], refB: [4,5,4,6,5], refTotal: '27 / 30 days', kpiRef: '49 entries',
+        tasks: [18,24,19,21,19], reads: [6,8,5,9,7], doTotal: '101 tasks · 35 reads', kpiDo: '136 done',
+      },
+      '12m': {
+        labels: ['J','F','M','A','M','J','J','A','S','O','N','D'],
+        med: [180,210,240,190,280,310,295,320,340,360,390,145], medTotal: '3,260 min', medAvg: '11 min',
+        run: [42,58,64,70,82,76,88,92,84,96,90,48], runTotal: '890 km',
+        refA: [14,18,20,17,22,24,25,26,24,27,28,11], refB: [10,12,15,14,18,19,20,21,19,23,24,9], refTotal: '256 days', kpiRef: '460 entries',
+        tasks: [64,72,81,75,88,79,84,90,82,94,86,38], reads: [18,22,24,21,28,25,29,31,26,30,28,14], doTotal: '933 tasks · 296 reads', kpiDo: '1,229 done',
+      },
+    };
+
+    function drawBars(svgId, values, labels, color, dashedAt) {
+      const svg = document.getElementById(svgId);
+      const max = Math.max(...values, dashedAt || 1) * 1.15;
+      const n = values.length;
+      const step = 300 / n;
+      const bw = Math.min(26, step * 0.56);
+      let html = `<line x1="10" y1="106" x2="310" y2="106" stroke="var(--line)" stroke-width="1"/>`;
+      if (dashedAt) {
+        const ty = 106 - (dashedAt / max) * 92;
+        html += `<line x1="10" y1="${ty.toFixed(1)}" x2="310" y2="${ty.toFixed(1)}" stroke="var(--faint)" stroke-dasharray="4 4" stroke-width="1"/>`;
+      }
+      values.forEach((v, i) => {
+        const cx = 10 + step * i + step / 2;
+        const h = Math.max(v > 0 ? 4 : 0, (v / max) * 92);
+        const y = 106 - h;
+        html += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${color}"/>`;
+        html += `<text x="${cx.toFixed(1)}" y="122" text-anchor="middle">${labels[i]}</text>`;
+      });
+      svg.innerHTML = html;
+    }
+
+    function drawPaired(svgId, a, b, labels, cA, cB) {
+      const svg = document.getElementById(svgId);
+      const max = Math.max(...a, ...b, 1) * 1.15;
+      const n = a.length;
+      const step = 300 / n;
+      const bw = Math.min(12, step * 0.34);
+      let html = `<line x1="10" y1="106" x2="310" y2="106" stroke="var(--line)" stroke-width="1"/>`;
+      for (let i = 0; i < n; i++) {
+        const cx = 10 + step * i + step / 2;
+        const h1 = Math.max(a[i] > 0 ? 4 : 0, (a[i] / max) * 92);
+        const h2 = Math.max(b[i] > 0 ? 4 : 0, (b[i] / max) * 92);
+        html += `<rect x="${(cx - bw - 1.5).toFixed(1)}" y="${(106 - h1).toFixed(1)}" width="${bw.toFixed(1)}" height="${h1.toFixed(1)}" rx="4" fill="${cA}"/>`;
+        html += `<rect x="${(cx + 1.5).toFixed(1)}" y="${(106 - h2).toFixed(1)}" width="${bw.toFixed(1)}" height="${h2.toFixed(1)}" rx="4" fill="${cB}"/>`;
+        html += `<text x="${cx.toFixed(1)}" y="122" text-anchor="middle">${labels[i]}</text>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    function render(key) {
+      const d = DATA[key];
+      document.getElementById('kpiMed').textContent = d.medTotal;
+      document.getElementById('kpiRun').textContent = d.runTotal;
+      document.getElementById('kpiRef').textContent = d.kpiRef;
+      document.getElementById('kpiDo').textContent = d.kpiDo;
+      document.getElementById('totMed').textContent = d.medTotal;
+      document.getElementById('avgMed').textContent = d.medAvg;
+      document.getElementById('totRun').textContent = d.runTotal;
+      document.getElementById('totRef').textContent = d.refTotal;
+      document.getElementById('totDo').textContent = d.doTotal;
+
+      drawBars('svgMed', d.med, d.labels, 'var(--accent)', null);
+      drawBars('svgRun', d.run, d.labels, 'var(--blue)', key === '30d' ? 20 : null);
+      drawPaired('svgRef', d.refA, d.refB, d.labels, 'var(--ochre)', 'var(--plum)');
+      drawPaired('svgDo', d.tasks, d.reads, d.labels, 'var(--accent)', 'var(--plum)');
+    }
+
+    document.querySelectorAll('[data-range]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-range]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+        render(b.dataset.range);
+      });
+    });
+    render('7d');
+  </script>
+</body>
+</html>

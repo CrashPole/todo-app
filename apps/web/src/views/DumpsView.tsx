@@ -225,7 +225,7 @@ export function DumpsView() {
   }
 
   return (
-    <section aria-labelledby="dumps-heading">
+    <section className="dumps-view" aria-labelledby="dumps-heading">
       <div className="section-head">
         <h2 id="dumps-heading">Dumps</h2>
         <span className="muted small">{dumpCount(captures.length, olderCaptures)}</span>
