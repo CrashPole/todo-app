@@ -2,11 +2,14 @@ import type { HabitLogRow, HabitRow, ItemRow } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
 import {
   activeHabits,
+  dayNumbers,
   greeting,
   habitStatus,
   nextThings,
   numbersRows,
   partOfDay,
+  reminderFor,
+  ROUTINE_CHOICES,
   streakChips,
   streakText,
 } from '../src/lib/today.ts'
@@ -197,5 +200,63 @@ describe('nextThings', () => {
     expect(next.slice(0, 2).map((i) => i.id)).toEqual([pinned.id, due.id])
     expect([plain1.id, plain2.id]).toContain(next[2]!.id)
     expect(nextThings([], TODAY)).toEqual([])
+  })
+})
+
+describe('reminderFor', () => {
+  it('sends the built-ins to their page', () => {
+    const g = reminderFor(habit({ key: 'gratitude', name: 'Gratitude', source: 'auto', routine: 'evening' }), 'evening')
+    expect(g).toMatchObject({ title: 'Gratitude: three good things', href: '#gratitude', action: 'Write' })
+    const m = reminderFor(habit({ key: 'meditate', name: 'Meditate', source: 'auto', routine: 'morning' }), 'morning')
+    expect(m).toMatchObject({ href: '#meditate', action: 'Start', hint: 'Morning routine' })
+    expect(reminderFor(habit({ key: 'read', name: 'Read', source: 'auto' }), 'day')).toMatchObject({ href: '#reading' })
+    expect(reminderFor(habit({ key: 'run', name: 'Run', source: 'auto' }), 'day')).toMatchObject({ href: '#practice' })
+  })
+
+  it('says "Journal tonight" in the evening only', () => {
+    const j = habit({ key: 'journal', name: 'Journal', source: 'auto', routine: 'evening' })
+    expect(reminderFor(j, 'evening')).toMatchObject({ title: 'Journal tonight', href: '#journal' })
+    expect(reminderFor(j, 'morning').title).toBe('Journal')
+  })
+
+  it("ticks the owner's own habits in place", () => {
+    const r = reminderFor(habit({ name: 'Stretch', routine: 'any' }), 'morning')
+    expect(r).toMatchObject({ title: 'Stretch', href: null, action: 'Done', hint: 'Any time' })
+  })
+
+  it('offers every routine in the picker', () => {
+    expect(ROUTINE_CHOICES.map((c) => c.value)).toEqual(['morning', 'evening', 'any'])
+  })
+})
+
+describe('dayNumbers', () => {
+  it('counts tasks done, minutes meditated and practices done today', () => {
+    const meditate = habit({ key: 'meditate', source: 'auto', routine: 'morning' })
+    const stretch = habit()
+    const run = habit({ key: 'run', cadence: 'weekly', weekly_target: 1 })
+    const old = habit({ archived_at: '2026-01-01T00:00:00Z' })
+    const logs = [
+      log(meditate, TODAY, { value: 10, source: 'meditation' }),
+      log(meditate, TODAY, { value: 5.4, source: 'meditation' }),
+      log(meditate, '2026-12-08', { value: 20, source: 'meditation' }),
+      log(run, TODAY),
+    ]
+    const items = [
+      item({ done_at: '2026-12-09T09:00:00Z' }),
+      item({ done_at: '2026-12-08T23:30:00Z' }), // 00:30 on the 9th in Amsterdam
+      item({ done_at: '2026-12-08T10:00:00Z' }),
+      item(),
+    ]
+    expect(dayNumbers(items, [meditate, stretch, run, old], logs, TODAY, 'UTC')).toEqual({
+      tasksDone: 1,
+      minutesMeditated: 15,
+      practicesDone: 1,
+      practices: 2,
+    })
+    expect(dayNumbers(items, [meditate, stretch, run, old], logs, TODAY, 'Europe/Amsterdam').tasksDone).toBe(2)
+  })
+
+  it('is all zero on an empty day', () => {
+    expect(dayNumbers([], [], [], TODAY, 'UTC')).toEqual({ tasksDone: 0, minutesMeditated: 0, practicesDone: 0, practices: 0 })
   })
 })

@@ -1,18 +1,24 @@
-// Today, the new home: greeting, capture, the quote of the day, streaks, the next three things and today's
-// habits, the rain for the next two hours and the newest headlines. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
-import { useEffect, useMemo, useState } from 'react'
+// Today, the new home: greeting with the routine so far, capture, the reminder strip, the rain for the next two
+// hours, the quote of the day, streaks, the encouragement line, the next three things and today's habits, the
+// article of the day, and this week in numbers. In the evening the reminders and the day's numbers come first.
+// Each block links through to its tab. Calm on purpose: no red, no counters shouting.
+import { dayProgress, reminders, routinePartAt } from '@kuteos/core'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
 import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
+import { ArticleOfTheDay, EncouragementLine, WeekNumbersCard } from '../components/Morning.tsx'
 import { NewsTile } from '../components/News.tsx'
+import { DayNumbersCard, ReminderStrip, RoutinePill } from '../components/Routine.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
 import { WeatherTile } from '../components/Weather.tsx'
 import { localDate } from '../lib/logic.ts'
+import { articleOfTheDay, encouragement, weekNumbers } from '../lib/morning.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
 import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
 import { practiceHref, TAB_HREF } from '../lib/routes.ts'
 import { habitToday, useAppState } from '../lib/store.ts'
-import { activeHabits, greeting, nextThings, streakChips, streakText } from '../lib/today.ts'
+import { activeHabits, dayNumbers, greeting, nextThings, streakChips, streakText } from '../lib/today.ts'
 
 /** The current time, updated every minute so the greeting turns with the day. */
 export function useMinute(): Date {
@@ -30,22 +36,52 @@ export function TodayView() {
   const zone = profile?.time_zone ?? deviceTimeZone()
   const hello = greeting(now, zone)
   const today = habitToday()
+  const part = routinePartAt(now, zone, profile?.morning_time, profile?.evening_time)
   const quote = useMemo(() => quoteOfTheDay(items, today, zone), [items, today, zone])
   const credit = quote ? quoteCredit(quote) : null
   const itemDay = localDate(now)
   const next = useMemo(() => nextThings(items, itemDay), [items, itemDay])
   const chips = useMemo(() => streakChips(habits, habitLogs, today), [habits, habitLogs, today])
   const list = useMemo(() => activeHabits(habits), [habits])
+  const progress = useMemo(() => dayProgress(habits, habitLogs, part, today), [habits, habitLogs, part, today])
+  const open = useMemo(() => reminders(habits, habitLogs, part, today), [habits, habitLogs, part, today])
+  const numbers = useMemo(() => dayNumbers(items, habits, habitLogs, today, zone), [items, habits, habitLogs, today, zone])
+  const article = useMemo(() => articleOfTheDay(items, today, zone), [items, today, zone])
+  const week = useMemo(() => weekNumbers(items, habits, habitLogs, today, zone), [items, habits, habitLogs, today, zone])
+  const cheer = useMemo(
+    () => encouragement({ items, habits, logs: habitLogs, today, timeZone: zone, progress }, quote?.id ?? null),
+    [items, habits, habitLogs, today, zone, progress, quote],
+  )
+  const evening = part === 'evening'
+
+  const capture: ReactNode = (
+    <>
+      <DumpBox />
+      <PendingCaptures />
+    </>
+  )
+  const strip: ReactNode = <ReminderStrip habits={open} part={part} />
 
   return (
     <>
       <section className="today-greeting" aria-labelledby="today-heading">
         <h2 id="today-heading">{hello.hello}</h2>
         <p className="muted">{hello.date}</p>
+        {ready && <RoutinePill progress={progress} />}
       </section>
 
-      <DumpBox />
-      <PendingCaptures />
+      {evening ? (
+        <>
+          {strip}
+          {ready && <DayNumbersCard numbers={numbers} />}
+          {capture}
+        </>
+      ) : (
+        <>
+          {capture}
+          {strip}
+        </>
+      )}
 
       <WeatherTile />
 
@@ -72,6 +108,8 @@ export function TodayView() {
           </ul>
         </section>
       )}
+
+      {ready && cheer && <EncouragementLine line={cheer} />}
 
       <section aria-labelledby="today-next-heading">
         <div className="section-head">
@@ -103,7 +141,11 @@ export function TodayView() {
         </section>
       )}
 
+      {article && <ArticleOfTheDay item={article} />}
+
       <NewsTile />
+
+      {ready && <WeekNumbersCard week={week} />}
     </>
   )
 }

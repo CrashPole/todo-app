@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   BookOpen,
   Briefcase,
   Check,
@@ -22,6 +23,7 @@ const ICONS: Record<string, LucideIcon> = {
   book: BookOpen,
   briefcase: Briefcase,
   quote: Quote,
+  shelf: BookMarked,
   rocket: Rocket,
   cap: GraduationCap,
   bag: ShoppingBag,
