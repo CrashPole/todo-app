@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Kuteos</title>
+    <!--
+      The iPhone app shows kuteos.com itself (capacitor.config.json), and the site's service
+      worker keeps it working offline after the first visit. This page shows only when
+      kuteos.com can't be reached and isn't kept on the phone yet. It tries again by itself
+      once the phone is back online.
+    -->
+    <style>
+      :root {
+        --bg: #f4f2ec;
+        --ink: #1f2421;
+        --muted: #5d655f;
+        --accent: #3a6653;
+        --on-accent: #fdfcf9;
+        font-family: -apple-system, system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #131714;
+          --ink: #eaece8;
+          --muted: #a5aca6;
+          --accent: #7fb89e;
+          --on-accent: #131714;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--ink);
+        text-align: center;
+        padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+        box-sizing: border-box;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0 0 8px;
+      }
+      p {
+        color: var(--muted);
+        margin: 0 0 24px;
+        line-height: 1.45;
+      }
+      a {
+        display: inline-block;
+        background: var(--accent);
+        color: var(--on-accent);
+        text-decoration: none;
+        font-weight: 600;
+        padding: 12px 22px;
+        border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Kuteos can't connect</h1>
+      <p>Kuteos needs the internet the first time it opens.<br />After that it works offline too.</p>
+      <a href="https://kuteos.com/">Try again</a>
+    </main>
+    <script>
+      window.addEventListener('online', () => location.replace('https://kuteos.com/'))
+    </script>
+  </body>
+</html>
