@@ -4,6 +4,7 @@ import {
   concat,
   encryptPayload,
   fromBase64Url,
+  isPushEndpoint,
   readVapid,
   RECORD_SIZE,
   sendPush,
@@ -167,4 +168,32 @@ Deno.test('sendPush: 404 and 410 mean the subscription is gone; other errors are
     assert.deepEqual(await sendPush(target, 'x', keys, { fetch: fakeFetch }), { status, ok, gone }, String(status))
   }
   await assert.rejects(() => sendPush({ ...target, endpoint: 'http://web.push.apple.com/abc' }, 'x', keys), /https/)
+})
+
+Deno.test('only known push services are sent to', async () => {
+  for (const ok of [
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://wns2-par02p.notify.windows.com/w/?token=abc',
+  ]) assert.equal(isPushEndpoint(ok), true, ok)
+  for (const bad of [
+    'https://169.254.169.254/latest',
+    'https://localhost/x',
+    'https://example.com/push',
+    'https://fcm.googleapis.com.evil.test/x',
+    'https://evilpush.apple.com.test/x',
+    'https://fcm.googleapis.com:8443/x',
+    'https://user:pw@fcm.googleapis.com/x',
+    'http://fcm.googleapis.com/x',
+    'not a url',
+  ]) assert.equal(isPushEndpoint(bad), false, bad)
+  const keys = await vapidKeys()
+  let called = false
+  const b = await browser()
+  await assert.rejects(
+    () => sendPush({ endpoint: 'https://example.com/push', p256dh: b.p256dh, auth: b.auth }, 'x', keys, { fetch: () => { called = true; return Promise.resolve(new Response(null, { status: 201 })) } }),
+    /known push service/,
+  )
+  assert.equal(called, false)
 })
