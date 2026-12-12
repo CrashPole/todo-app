@@ -3190,3 +3190,13 @@ a.wx-open {
   border-bottom: 1px solid var(--line);
 }
 /* ===== end Rain and weather (WX1) ===== */
+
+/* Papers: today's pick in Read. */
+.paper-title {
+  margin: 0;
+  font-size: inherit;
+}
+
+.paper + .muted {
+  margin-top: 12px;
+}
