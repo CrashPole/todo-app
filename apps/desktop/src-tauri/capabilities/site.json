@@ -1,0 +1,10 @@
+{
+  "identifier": "site",
+  "description": "What kuteos.com, shown in the Kuteos window, may ask of the desktop app: open links in the browser, nothing else.",
+  "windows": ["main"],
+  "local": false,
+  "remote": {
+    "urls": ["https://kuteos.com/*"]
+  },
+  "permissions": ["opener:allow-open-url", "opener:allow-default-urls"]
+}

@@ -1,9 +1,13 @@
 {
   "appId": "com.kuteos.app",
   "appName": "Kuteos",
-  "webDir": "../web/dist",
+  "webDir": "www",
+  "server": {
+    "url": "https://kuteos.com",
+    "errorPath": "index.html"
+  },
   "ios": {
     "contentInset": "never",
-    "limitsNavigationsToAppBoundDomains": false
+    "limitsNavigationsToAppBoundDomains": true
   }
 }
