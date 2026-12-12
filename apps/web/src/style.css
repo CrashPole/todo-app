@@ -3727,6 +3727,20 @@ a.read-title:hover {
   margin-top: 12px;
 }
 
+.settings-reminders {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-reminders label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* ---------- To do: urgent first, then the rest by category ---------- */
 
 .todo-urgent .item {

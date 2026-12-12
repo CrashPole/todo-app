@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App.tsx'
 import { isDesktop } from './lib/desktop.ts'
+import { openHash } from './lib/push.ts'
 import { classicShareRedirect } from './lib/redirect.ts'
 import { takeShare } from './lib/share.ts'
 import './style.css'
@@ -28,4 +29,11 @@ if (classic) {
 // Offline app shell + "Add to Home Screen". A new version installs in the background and
 // reloads the page when it takes over; a half-typed dump survives because the draft is saved.
 // The desktop app already holds its own copy, and updates by being reinstalled.
-if (!isDesktop) registerSW({ immediate: true })
+if (!isDesktop) {
+  registerSW({ immediate: true })
+  // A reminder tapped while Kuteos is open: the service worker (public/push-sw.js) says where to go.
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    const hash = openHash(event.data)
+    if (hash) location.hash = hash
+  })
+}
