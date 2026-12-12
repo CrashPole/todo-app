@@ -325,6 +325,21 @@ Deno.test('past the daily limit a dump stays queued with a plain note, and the s
   assert.equal(store.captures.get(CAPTURE_ID)!.error, null)
 })
 
+Deno.test('a recording that failed sorts once its words are typed in', async () => {
+  const store = new FakeStore({
+    capture: capture({ source: 'voice', raw_text: null, audio_path: 'user/clip.webm' }),
+    categories: CATEGORIES,
+  })
+  await rejectsWith(processCapture(setup(store).deps, CAPTURE_ID), 'not_supported', 422)
+  // What the app saves when the user types what was said.
+  const failed = store.captures.get(CAPTURE_ID)!
+  store.captures.set(CAPTURE_ID, { ...failed, transcript: 'call mum tonight', status: 'queued', error: null })
+  const { deps, requests } = setup(store)
+  const result = await processCapture(deps, CAPTURE_ID)
+  assert.equal(result.status, 'done')
+  assert.ok(requests[0].user.includes('<dump source="voice">\ncall mum tonight'))
+})
+
 Deno.test('failed attempts use up the daily limit; a dump already sorted does not', async () => {
   const store = new FakeStore({ capture: capture(), categories: CATEGORIES })
   await assert.rejects(processCapture(setup(store, new Error('down')).deps, CAPTURE_ID))

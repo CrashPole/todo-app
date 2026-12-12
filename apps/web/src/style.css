@@ -1648,6 +1648,22 @@ a.article-title:hover {
   background: var(--warn-text);
 }
 
+.dump-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.dump-words {
+  flex-basis: 100%;
+  display: grid;
+  gap: 8px;
+  margin-left: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
 /* ---------- Toasts ---------- */
 
 .toasts {
