@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict'
 import { DIMENSIONS } from '../../_shared/embedding/embed.ts'
 import {
+  answered,
   arxivUrl,
+  type Attempt,
   cosine,
   daysBefore,
   decodeEntities,
   dedupe,
+  EMBED_BUDGET_MS,
+  EMBED_CHARS,
   EMBED_MAX,
+  paperText,
+  type PickLog,
   type Fetch,
   invertedAbstract,
+  keyWords,
   localDate,
   openAlexUrl,
   type Paper,
@@ -21,9 +28,17 @@ import {
   pickToday,
   plain,
   prerank,
+  refusalReason,
+  retryable,
+  retryDelay,
+  RETRY_MAX_MS,
+  RETRY_MS,
   score,
   searchPapers,
+  USER_AGENT,
   webUrl,
+  WIDE_WINDOW_DAYS,
+  WINDOW_DAYS,
 } from '../papers.ts'
 import { readVector } from '../store.ts'
 
@@ -123,13 +138,13 @@ Deno.test('outside text becomes plain text, and only http(s) links are kept', ()
 
 // --- OpenAlex ----------------------------------------------------------------------------
 
-Deno.test('the OpenAlex request searches one interest in the date window, with no mailto unless given', () => {
+Deno.test('the OpenAlex request searches one interest in the date window, with no key in the link', () => {
   const url = new URL(openAlexUrl('soil carbon', '2026-11-12', TODAY))
   assert.equal(url.origin + url.pathname, 'https://api.openalex.org/works')
   assert.equal(url.searchParams.get('search'), 'soil carbon')
   assert.equal(url.searchParams.get('filter'), 'from_publication_date:2026-11-12,to_publication_date:2026-12-12,has_abstract:true')
   assert.equal(url.searchParams.has('mailto'), false)
-  assert.equal(new URL(openAlexUrl('x', 'a', 'b', 'me@example.com')).searchParams.get('mailto'), 'me@example.com')
+  assert.equal(url.searchParams.has('api_key'), false)
 })
 
 Deno.test('OpenAlex abstracts are put back in word order', () => {
@@ -170,10 +185,20 @@ Deno.test('OpenAlex works become papers, preferring the open-access link, then t
 
 // --- arXiv -------------------------------------------------------------------------------
 
-Deno.test('the arXiv request asks for the newest papers on any interest', () => {
-  const url = new URL(arxivUrl(['soil carbon', 'graph "theory"']))
+Deno.test('an interest is searched by its key words: no short or common words, acronyms kept', () => {
+  assert.deepEqual(keyWords('Agentic AI red teaming framework in the military domain'), ['agentic', 'AI', 'red', 'teaming'])
+  assert.deepEqual(keyWords('Soil carbon'), ['soil', 'carbon'])
+  assert.deepEqual(keyWords('red-teaming of LLMs, using RL'), ['red', 'teaming', 'llms', 'RL'])
+  assert.deepEqual(keyWords('Carbon carbon CARBON'), ['carbon'])
+  assert.deepEqual(keyWords('a of in'), [])
+  assert.deepEqual(keyWords('one two three four five six seven', 3), ['one', 'two', 'three'])
+})
+
+Deno.test('the arXiv request asks for the newest papers on any interest, each by all its key words', () => {
+  const url = new URL(arxivUrl(['soil carbon', 'graph "theory"', 'a of']) ?? '')
   assert.equal(url.origin + url.pathname, 'https://export.arxiv.org/api/query')
-  assert.equal(url.searchParams.get('search_query'), 'all:"soil carbon" OR all:"graph theory"')
+  assert.equal(url.searchParams.get('search_query'), '(all:soil AND all:carbon) OR (all:graph AND all:theory)')
+  assert.equal(arxivUrl(['a of', 'in']), null)
   assert.equal(url.searchParams.get('sortBy'), 'submittedDate')
   assert.equal(url.searchParams.get('sortOrder'), 'descending')
 })
@@ -198,35 +223,107 @@ Deno.test('arXiv entries become open-access papers with clean text and an https 
 
 // --- Searching ---------------------------------------------------------------------------
 
-function fakeFetch(answers: { openalex?: unknown | Error | number; arxiv?: string | Error | number }) {
+/** An answer: a body, an Error to throw, a status code, or a list of these for successive tries. */
+type Reply = unknown
+function fakeFetch(answers: { openalex?: Reply; arxiv?: Reply }) {
   const calls: string[] = []
-  const reply = (a: unknown) => {
-    if (a instanceof Error) return Promise.reject(a)
-    if (typeof a === 'number') return Promise.resolve(new Response('nope', { status: a }))
-    return Promise.resolve(new Response(typeof a === 'string' ? a : JSON.stringify(a ?? { results: [] })))
+  const headers: Record<string, string>[] = []
+  const tries = new Map<string, number>()
+  const reply = (key: string, a: unknown) => {
+    const n = tries.get(key) ?? 0
+    tries.set(key, n + 1)
+    const answer = Array.isArray(a) ? a[Math.min(n, a.length - 1)] : a
+    if (answer instanceof Error) return Promise.reject(answer)
+    if (answer instanceof Response) return Promise.resolve(answer.clone())
+    if (typeof answer === 'number') return Promise.resolve(new Response('nope', { status: answer }))
+    return Promise.resolve(new Response(typeof answer === 'string' ? answer : JSON.stringify(answer ?? { results: [] })))
   }
   const fetcher: Fetch = (url, init) => {
     calls.push(url)
+    headers.push({ ...(init?.headers as Record<string, string>) })
     assert.ok(init?.signal, 'every request has a timeout')
-    return url.includes('openalex') ? reply(answers.openalex) : reply(answers.arxiv ?? '<feed></feed>')
+    return url.includes('openalex') ? reply(url, answers.openalex) : reply(url, answers.arxiv ?? '<feed></feed>')
   }
-  return { fetcher, calls }
+  return { fetcher, calls, headers }
 }
 
+const noSleep = () => Promise.resolve()
+const refusal = (reason: string, status = 429) =>
+  new Response(JSON.stringify({ error: 'Too Many Requests', reason }), { status, headers: { 'Retry-After': '2' } })
+
 Deno.test('search asks OpenAlex once per interest and arXiv once, and merges without repeats', async () => {
-  const { fetcher, calls } = fakeFetch({ openalex: { results: [work(1), work(2)] }, arxiv: ATOM })
-  const papers = await searchPapers(['soil carbon', 'ecology'], TODAY, fetcher)
+  const { fetcher, calls, headers } = fakeFetch({ openalex: { results: [work(1), work(2)] }, arxiv: ATOM })
+  const { papers, attempts } = await searchPapers(['soil carbon', 'ecology'], TODAY, fetcher)
   assert.equal(calls.filter((c) => c.includes('openalex')).length, 2)
   assert.equal(calls.filter((c) => c.includes('arxiv')).length, 1)
   assert.deepEqual(papers.map((p) => p.source_id), ['doi:10.1000/paper.1', 'doi:10.1000/paper.2', 'arxiv:2612.01234', 'arxiv:2612.09999'])
+  assert.deepEqual(attempts, [
+    { source: 'openalex', term: 0, outcome: 200, reason: null, tries: 1, found: 2 },
+    { source: 'openalex', term: 1, outcome: 200, reason: null, tries: 1, found: 2 },
+    { source: 'arxiv', term: null, outcome: 200, reason: null, tries: 1, found: 2 },
+  ])
+  for (const h of headers) assert.equal(h['User-Agent'], USER_AGENT)
+  assert.equal(headers.some((h) => 'Authorization' in h), false, 'no key, no Authorization header')
 })
 
-Deno.test('search still works when one source is down, leaves out old papers, and fails only when all are down', async () => {
+Deno.test('the OpenAlex key goes in a header to OpenAlex only, never in a link or to arXiv', async () => {
+  const { fetcher, calls, headers } = fakeFetch({ openalex: { results: [work(1)] }, arxiv: ATOM })
+  await searchPapers(['soil carbon'], TODAY, fetcher, { apiKey: 'k3y' })
+  calls.forEach((url, i) => {
+    assert.equal(url.includes('k3y'), false)
+    assert.equal(headers[i].Authorization, url.includes('openalex') ? 'Bearer k3y' : undefined)
+  })
+})
+
+Deno.test('search never throws: a source that is down is an attempt saying why, and old papers are left out', async () => {
   const old = work(9, { publication_date: '2026-01-01' })
-  const half = fakeFetch({ openalex: { results: [work(1), old] }, arxiv: new Error('timeout') })
-  assert.deepEqual((await searchPapers(['soil'], TODAY, half.fetcher)).map((p) => p.source_id), ['doi:10.1000/paper.1'])
-  const down = fakeFetch({ openalex: 503, arxiv: new Error('offline') })
-  await assert.rejects(searchPapers(['soil'], TODAY, down.fetcher), /No paper source answered/)
+  const half = fakeFetch({ openalex: { results: [work(1), old] }, arxiv: new DOMException('slow', 'TimeoutError') })
+  const result = await searchPapers(['soil'], TODAY, half.fetcher, { sleep: noSleep })
+  assert.deepEqual(result.papers.map((p) => p.source_id), ['doi:10.1000/paper.1'])
+  assert.deepEqual(result.attempts.map((a) => [a.source, a.outcome, a.found]), [['openalex', 200, 2], ['arxiv', 'TimeoutError', 0]])
+  const down = fakeFetch({ openalex: 403, arxiv: new Error('offline') })
+  const none = await searchPapers(['soil'], TODAY, down.fetcher, { sleep: noSleep })
+  assert.deepEqual(none.papers, [])
+  assert.deepEqual(none.attempts.map((a) => a.outcome), [403, 'error'])
+  assert.equal(none.attempts.some(answered), false)
+  const garbled = await searchPapers(['soil'], TODAY, fakeFetch({ openalex: 'not json' }).fetcher)
+  assert.equal(garbled.attempts[0].outcome, 'unreadable')
+})
+
+Deno.test('a 429 or 5xx is tried once more after a pause; a spent daily budget is not', async () => {
+  const waits: number[] = []
+  const sleep = (ms: number) => (waits.push(ms), Promise.resolve())
+  const flaky = fakeFetch({ openalex: [refusal('requests_per_second'), { results: [work(1)] }], arxiv: [503, ATOM] })
+  const { papers, attempts } = await searchPapers(['soil'], TODAY, flaky.fetcher, { sleep })
+  assert.equal(papers.length, 3)
+  assert.deepEqual(attempts.map((a) => [a.outcome, a.tries]), [[200, 2], [200, 2]])
+  assert.deepEqual(waits.sort(), [2000, RETRY_MS].sort())
+
+  const spent = fakeFetch({ openalex: refusal('daily_budget'), arxiv: [500, 500, ATOM] })
+  const result = await searchPapers(['soil'], TODAY, spent.fetcher, { sleep: noSleep })
+  assert.deepEqual(result.attempts.map((a) => [a.source, a.outcome, a.reason, a.tries]), [
+    ['openalex', 429, 'daily_budget', 1],
+    ['arxiv', 500, null, 2],
+  ])
+  assert.equal(spent.calls.length, 3)
+})
+
+Deno.test('retry rules: what to retry, how long to wait, and which refusal reasons are kept', () => {
+  assert.equal(retryable(429, null), true)
+  assert.equal(retryable(429, 'requests_per_second'), true)
+  assert.equal(retryable(429, 'daily_budget'), false)
+  assert.equal(retryable(503, null), true)
+  for (const s of [400, 401, 403, 404]) assert.equal(retryable(s, null), false)
+  assert.equal(retryDelay(null), RETRY_MS)
+  assert.equal(retryDelay('2'), 2000)
+  assert.equal(retryDelay('0'), 0)
+  assert.equal(retryDelay('120'), RETRY_MAX_MS)
+  assert.equal(retryDelay('Wed, 21 Oct 2026 07:28:00 GMT'), RETRY_MS)
+  assert.equal(retryDelay(''), RETRY_MS)
+  assert.equal(refusalReason('{"reason":"daily_budget"}'), 'daily_budget')
+  assert.equal(refusalReason('{"reason":"<script>"}'), null)
+  assert.equal(refusalReason('{"reason":7}'), null)
+  assert.equal(refusalReason('nope'), null)
 })
 
 Deno.test('the same paper from both sources, or with the same title, is kept once', () => {
@@ -370,17 +467,85 @@ Deno.test('"more like this" and skips steer the pick, and a paper is never picke
 Deno.test('only a shortlist is embedded, to stay inside the CPU limit', async () => {
   const many = { results: Array.from({ length: 30 }, (_, i) => work(i + 1, { display_name: `Soil paper number ${i + 1}` })) }
   const { embed, texts } = fakeEmbed({})
-  await pickToday({ store: new FakeStore('soil carbon'), fetcher: fakeFetch({ openalex: many }).fetcher, embed, now: NOW })
+  const logs: PickLog[] = []
+  await pickToday({ store: new FakeStore('soil carbon'), fetcher: fakeFetch({ openalex: many }).fetcher, embed, now: NOW, log: (e) => logs.push(e) })
   assert.equal(texts.length, EMBED_MAX + 1)
+  assert.deepEqual(logs.filter((e) => 'embedded' in e).map((e) => 'embedded' in e && [e.embedded, e.shortlist]), [[EMBED_MAX, EMBED_MAX]])
 })
 
-Deno.test('nothing new found gives none-found and stores nothing; every source down throws', async () => {
+Deno.test('a paper is embedded by its title and the start of its abstract', () => {
+  assert.equal(paperText({ title: 'T', abstract: 'a'.repeat(5000) }).length, EMBED_CHARS)
+  assert.equal(paperText({ title: 'T', abstract: null }), 'T')
+})
+
+Deno.test('embedding stops when its time is spent, and the best paper embedded so far is picked', async () => {
+  const many = { results: Array.from({ length: 30 }, (_, i) => work(i + 1, { display_name: `Soil paper number ${i + 1}` })) }
+  const { embed, texts } = fakeEmbed({})
+  // Each embedding "takes" 400 ms: the interest, then papers until more than the budget has gone.
+  let now = 0
+  const timed = (text: string) => ((now += 400), embed(text))
+  const store = new FakeStore('soil carbon')
+  const result = await pickToday({ store, fetcher: fakeFetch({ openalex: many }).fetcher, embed: timed, now: NOW, clock: () => now })
+  assert.equal(result.status, 'ok')
+  // The interest ends at 400 ms, a paper at 800, another at 1200: past the budget, so it stops.
+  assert.equal(EMBED_BUDGET_MS, 1_000)
+  assert.equal(texts.length, 3)
+  // Even when the interests alone use the budget up, one paper is still embedded and picked.
+  let slow = 0
+  const slowEmbed = (text: string) => ((slow += EMBED_BUDGET_MS * 2), embed(text))
+  const one = await pickToday({ store: new FakeStore('soil carbon'), fetcher: fakeFetch({ openalex: many }).fetcher, embed: slowEmbed, now: NOW, clock: () => slow })
+  assert.equal(one.status, 'ok')
+})
+
+Deno.test('nothing new in a month looks back six months; still nothing gives none-found and stores nothing', async () => {
   const store = new FakeStore('soil carbon', [], ['doi:10.1000/paper.1', 'doi:10.1000/paper.2', 'doi:10.1000/paper.3'])
-  const result = await pickToday({ store, fetcher: fakeFetch({ openalex: RESULTS }).fetcher, embed: fakeEmbed({}).embed, now: NOW })
+  const { fetcher, calls } = fakeFetch({ openalex: RESULTS })
+  const logged: [number, Attempt[]][] = []
+  const result = await pickToday({ store, fetcher, embed: fakeEmbed({}).embed, now: NOW, log: (e) => 'days' in e && logged.push([e.days, e.attempts]) })
   assert.deepEqual(result, { status: 'none-found' })
   assert.equal(store.picks.length, 0)
+  assert.deepEqual(logged.map(([d]) => d), [WINDOW_DAYS, WIDE_WINDOW_DAYS])
+  const from = (url: string) => new URL(url).searchParams.get('filter')?.split(',')[0]
+  assert.deepEqual(calls.filter((c) => c.includes('openalex')).map(from), [
+    'from_publication_date:2026-11-12',
+    'from_publication_date:2026-06-15',
+  ])
+})
+
+Deno.test('a paper from the last six months is picked when the last month has nothing new', async () => {
+  const older = { results: [work(4, { display_name: 'Soil carbon in winter', publication_date: '2026-09-01' })] }
+  const store = new FakeStore('soil carbon')
+  const result = await pickToday({ store, fetcher: fakeFetch({ openalex: older }).fetcher, embed: fakeEmbed({}).embed, now: NOW })
+  assert.equal(result.status === 'ok' && result.pick.title, 'Soil carbon in winter')
+})
+
+Deno.test('OpenAlex refusing while arXiv answers empty is unreachable, not none-found', async () => {
+  const store = new FakeStore('soil carbon; ecology')
+  const logged: [number, Attempt[]][] = []
+  const fetcher = fakeFetch({ openalex: refusal('daily_budget'), arxiv: '<feed></feed>' }).fetcher
+  const result = await pickToday({ store, fetcher, embed: fakeEmbed({}).embed, now: NOW, sleep: noSleep, log: (e) => 'days' in e && logged.push([e.days, e.attempts]) })
+  assert.deepEqual(result, { status: 'unreachable' })
+  assert.equal(store.picks.length, 0)
+  // arXiv answered, so it looked six months back too; every line says why OpenAlex refused.
+  assert.equal(logged.length, 2)
+  assert.deepEqual(logged[0][1].map((a) => [a.source, a.term, a.outcome, a.reason]), [
+    ['openalex', 0, 429, 'daily_budget'],
+    ['openalex', 1, 429, 'daily_budget'],
+    ['arxiv', null, 200, null],
+  ])
+  assert.equal(JSON.stringify(logged).includes('soil'), false, 'the logs never hold the interests')
+})
+
+Deno.test('every source down is unreachable after one search; arXiv alone still gives a pick', async () => {
   const down = fakeFetch({ openalex: new Error('x'), arxiv: 500 })
-  await assert.rejects(pickToday({ store, fetcher: down.fetcher, embed: fakeEmbed({}).embed, now: NOW }), /No paper source answered/)
+  const logged: number[] = []
+  const result = await pickToday({ store: new FakeStore('soil carbon'), fetcher: down.fetcher, embed: fakeEmbed({}).embed, now: NOW, sleep: noSleep, log: (e) => 'days' in e && logged.push(e.days) })
+  assert.deepEqual(result, { status: 'unreachable' })
+  assert.deepEqual(logged, [WINDOW_DAYS])
+
+  const arxivOnly = fakeFetch({ openalex: 401, arxiv: ATOM })
+  const picked = await pickToday({ store: new FakeStore('soil carbon'), fetcher: arxivOnly.fetcher, embed: fakeEmbed({}).embed, now: NOW })
+  assert.equal(picked.status === 'ok' && picked.pick.source, 'arxiv')
 })
 
 Deno.test('when another device stored a pick first, that one is returned', async () => {
