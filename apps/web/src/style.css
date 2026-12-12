@@ -1790,3 +1790,43 @@ a.article-title:hover {
   right: 4px;
   transform: translateY(-50%);
 }
+
+/* ---------- Managing categories ---------- */
+
+.editor.cat-form {
+  margin: 0 0 12px;
+}
+
+.cat-colours {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cat-colours legend {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.cat-colour {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+.cat-colour:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 600;
+}
+
+.cat-colour:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cat-archived summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}

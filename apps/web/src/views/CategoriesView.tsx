@@ -1,6 +1,7 @@
 import type { CategoryRow } from '@kuteos/core'
-import { Check, Waypoints, X } from 'lucide-react'
+import { Check, Pencil, Plus, Waypoints, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ArchivedCategories, CategoryEditor, NewCategoryForm } from '../components/CategoryForm.tsx'
 import { NamedIcon } from '../components/icons.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import {
@@ -59,6 +60,8 @@ interface Tab {
 export function CategoriesView({ selected, onSelect }: { selected: string | null; onSelect: (key: string) => void }) {
   const { categories, items, ready } = useAppState()
   const [showDone, setShowDone] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   const active = useMemo(() => activeCategories(categories), [categories])
   const byKey = useMemo(() => {
@@ -102,6 +105,7 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
             aria-current={t.key === current?.key ? 'true' : undefined}
             onClick={() => {
               setShowDone(false)
+              setEditing(false)
               onSelect(t.key)
             }}
           >
@@ -110,7 +114,29 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
             {t.open > 0 && <span className="count">{t.open}</span>}
           </button>
         ))}
+        <button
+          type="button"
+          className="chip cat-tab"
+          aria-expanded={adding}
+          onClick={() => {
+            setEditing(false)
+            setAdding((v) => !v)
+          }}
+        >
+          <Plus size={14} />
+          New category
+        </button>
       </nav>
+      {adding && (
+        <NewCategoryForm
+          scope="life"
+          onClose={() => setAdding(false)}
+          onAdded={(id) => {
+            setShowDone(false)
+            onSelect(id)
+          }}
+        />
+      )}
 
       {current && (
         <section aria-labelledby="cat-heading">
@@ -119,11 +145,28 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
               <NamedIcon name={current.category?.icon} size={20} />
             </span>
             {current.label}
-            <a className="ghost small push" href="#ideas">
+            {current.category && (
+              <button
+                type="button"
+                className="ghost small push"
+                aria-expanded={editing}
+                onClick={() => {
+                  setAdding(false)
+                  setEditing((v) => !v)
+                }}
+              >
+                <Pencil size={14} />
+                Edit<span className="sr-only"> {current.label}</span>
+              </button>
+            )}
+            <a className={current.category ? "ghost small" : "ghost small push"} href="#ideas">
               <Waypoints size={14} />
               Idea map
             </a>
           </h2>
+          {editing && current.category && (
+            <CategoryEditor key={current.category.id} category={current.category} onClose={() => setEditing(false)} />
+          )}
           {groups.length === 0 && ready && <p className="empty">Nothing open here.</p>}
           {groups.map((g) => (
             <div key={g.id} className="kind-group">
@@ -155,6 +198,7 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
           )}
         </section>
       )}
+      <ArchivedCategories />
     </>
   )
 }
