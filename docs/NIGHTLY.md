@@ -223,7 +223,7 @@ The owner sometimes writes to-dos on paper. Take a photo in Kuteos and it become
   - Claude (when chosen with `SORTER_PROVIDER`) gets the same images as image blocks. Never fall back from Gemini to Claude by itself.
   - Log ids, image counts and token counts only, never the image or the text.
   - Tests with the network mocked, including a two-photo dump and an unreadable one. Needs a function deploy.
-- **PH3 · `gemini` · after PH2 (done) · Check it against the paper.**
+- **PH3 · `done` · after PH2 (done) · Check it against the paper.**
   - In the tray, a photo dump shows the photo beside the items it made, so a misread word is easy to fix; tap a thumbnail to see it full size (signed URL).
   - Dumps history shows the photos and the transcription; deleting the dump deletes its photos.
   - "Read again" on a dump whose reading went wrong, within the daily limit.

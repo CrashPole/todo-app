@@ -6,5 +6,7 @@
   <string>Kuteos records your voice dumps.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Kuteos writes down what you say in a voice dump.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Kuteos uses your camera to photograph paper lists.</string>
 </dict>
 </plist>

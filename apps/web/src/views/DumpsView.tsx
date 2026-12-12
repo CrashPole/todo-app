@@ -1,9 +1,9 @@
 import type { CaptureRow } from '@kuteos/core'
-import { Camera, History, Keyboard, Play, Trash2 } from 'lucide-react'
+import { History, Keyboard, Play, Trash2 } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
-import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
+import { PhotoGallery } from '../components/Photos.tsx'
+import { CaptureError, CaptureStatus, ReReadButton, RetryButton } from '../components/Tray.tsx'
 import { byNewest, dumpCount, isAudioOnly, isPhotoDump, whenLabel } from '../lib/logic.ts'
-import { photoCountLabel } from '../lib/photo.ts'
 import { addTranscript, deleteCapture, loadOlderCaptures, recordingUrl, useAppState } from '../lib/store.ts'
 
 /** Plays a voice dump's recording. The signed URL is fetched only when asked for. */
@@ -69,8 +69,15 @@ function DeleteDump({ capture, unreviewed }: { capture: CaptureRow; unreviewed: 
   return (
     <div className="dump-delete" role="group" aria-label="Delete this dump">
       <p>
-        Delete this dump{capture.audio_path ? ' and its recording' : capture.image_paths?.length ? ' and its photos' : ''}? This can't be undone. Items already
-        sorted from it are kept.
+        Delete this dump
+        {capture.audio_path
+          ? ' and its recording'
+          : capture.image_paths?.length
+            ? capture.image_paths.length === 1
+              ? ' and its photo'
+              : ' and its photos'
+            : ''}
+        ? This can't be undone. Items already sorted from it are kept.
       </p>
       {unreviewed > 0 ? (
         <label>
@@ -181,7 +188,7 @@ function DumpCard({
   const isLink = capture.source === 'link' || capture.source === 'share'
   const hasRaw = Boolean(capture.raw_text || capture.transcript || capture.url)
   const audioOnly = isAudioOnly(capture)
-  const photos = capture.image_paths?.length ?? 0
+  const photoPaths = capture.image_paths ?? []
   const photographed = isPhotoDump(capture)
   return (
     <article className="dump-card">
@@ -189,6 +196,7 @@ function DumpCard({
         <time dateTime={capture.created_at}>{whenLabel(capture.created_at)}</time>
         <CaptureStatus capture={capture} itemCount={itemCount} />
       </header>
+      {photoPaths.length ? <PhotoGallery paths={photoPaths} layout="card" /> : null}
       {capture.summary ? (
         <>
           <p className="summary">{capture.summary}</p>
@@ -206,16 +214,11 @@ function DumpCard({
       ) : spoken ? (
         <p className="muted small">No words, just the recording.</p>
       ) : null}
-      {photos ? (
-        <p className="muted small dump-photos">
-          <Camera size={14} aria-hidden="true" />
-          <span>{photoCountLabel(photos)} saved.</span>
-        </p>
-      ) : null}
       {/* An audio-only dump's old error ("can't be sorted yet") is answered by typing the words. */}
       {audioOnly ? null : <CaptureError capture={capture} />}
       <div className="dump-card-foot">
         <RetryButton capture={capture} />
+        <ReReadButton capture={capture} keptCount={Math.max(0, itemCount - unreviewed)} />
         {capture.audio_path ? <RecordingPlayer path={capture.audio_path} /> : null}
         {audioOnly ? <AddWords capture={capture} /> : null}
         <DeleteDump capture={capture} unreviewed={unreviewed} />
