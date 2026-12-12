@@ -1,15 +1,18 @@
-// Today, the new home: greeting with the routine so far, capture, the reminder strip, the quote of the day, streaks, the next three things and today's
-// habits, and the rain for the next two hours. In the evening the reminders and the day's numbers come first.
+// Today, the new home: greeting with the routine so far, capture, the reminder strip, the rain for the next two
+// hours, the quote of the day, streaks, the encouragement line, the next three things and today's habits, the
+// article of the day, and this week in numbers. In the evening the reminders and the day's numbers come first.
 // Each block links through to its tab. Calm on purpose: no red, no counters shouting.
 import { dayProgress, reminders, routinePartAt } from '@kuteos/core'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
 import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
+import { ArticleOfTheDay, EncouragementLine, WeekNumbersCard } from '../components/Morning.tsx'
 import { DayNumbersCard, ReminderStrip, RoutinePill } from '../components/Routine.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
 import { WeatherTile } from '../components/Weather.tsx'
 import { localDate } from '../lib/logic.ts'
+import { articleOfTheDay, encouragement, weekNumbers } from '../lib/morning.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
 import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
 import { practiceHref, TAB_HREF } from '../lib/routes.ts'
@@ -42,6 +45,12 @@ export function TodayView() {
   const progress = useMemo(() => dayProgress(habits, habitLogs, part, today), [habits, habitLogs, part, today])
   const open = useMemo(() => reminders(habits, habitLogs, part, today), [habits, habitLogs, part, today])
   const numbers = useMemo(() => dayNumbers(items, habits, habitLogs, today, zone), [items, habits, habitLogs, today, zone])
+  const article = useMemo(() => articleOfTheDay(items, today, zone), [items, today, zone])
+  const week = useMemo(() => weekNumbers(items, habits, habitLogs, today, zone), [items, habits, habitLogs, today, zone])
+  const cheer = useMemo(
+    () => encouragement({ items, habits, logs: habitLogs, today, timeZone: zone, progress }, quote?.id ?? null),
+    [items, habits, habitLogs, today, zone, progress, quote],
+  )
   const evening = part === 'evening'
 
   const capture: ReactNode = (
@@ -99,6 +108,8 @@ export function TodayView() {
         </section>
       )}
 
+      {ready && cheer && <EncouragementLine line={cheer} />}
+
       <section aria-labelledby="today-next-heading">
         <div className="section-head">
           <h2 id="today-next-heading">Next</h2>
@@ -128,6 +139,10 @@ export function TodayView() {
           <HabitList habits={list} logs={habitLogs} today={today} />
         </section>
       )}
+
+      {article && <ArticleOfTheDay item={article} />}
+
+      {ready && <WeekNumbersCard week={week} />}
     </>
   )
 }
