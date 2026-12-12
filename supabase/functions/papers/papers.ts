@@ -5,7 +5,8 @@
 // WIDE_WINDOW_DAYS when that finds nothing new. OpenAlex needs a free API key (the
 // OPENALEX_API_KEY secret, sent as a bearer token): without one it allows a network only a few
 // searches a day, and an Edge Function shares its network with every other project. A cheap word
-// match narrows the candidates to EMBED_MAX, which are embedded with the built-in gte-small model
+// match narrows the candidates to EMBED_MAX, which are embedded (title and the start of the
+// abstract, for as long as EMBED_BUDGET_MS allows) with the built-in gte-small model
 // (the same helper as "related items", so nothing leaves Supabase and nothing is paid for) and
 // ranked by how close they are to the interests, nudged by the owner's earlier save, skip and
 // "more like this", with a small bonus for open access. Interests are sent to the two sources;
@@ -76,8 +77,15 @@ export const ARXIV_WORDS = 4
 export const MAX_TERMS = 4
 export const PER_TERM = 8
 export const ARXIV_MAX = 20
-/** Candidates embedded per pick: the free plan gives an Edge Function little CPU time. */
-export const EMBED_MAX = 10
+/**
+ * Candidates embedded per pick. The free plan gives an Edge Function about 2 s of CPU, and ten
+ * whole abstracts took more than that: the function was stopped with WORKER_RESOURCE_LIMIT.
+ */
+export const EMBED_MAX = 6
+/** Characters of a paper embedded: the title and the start of the abstract are enough to rank. */
+export const EMBED_CHARS = 600
+/** Embedding stops once this much time has gone (always after at least one paper). */
+export const EMBED_BUDGET_MS = 1_000
 export const FEEDBACK_MAX = 30
 export const WEIGHTS: Record<Feedback, number> = { more: 1, saved: 0.6, skipped: -0.6 }
 export const FEEDBACK_SCALE = 0.3
@@ -568,8 +576,9 @@ export function score(
   return fit + FEEDBACK_SCALE * taught + (paper.open_access ? OPEN_ACCESS_BONUS : 0)
 }
 
+/** What is embedded for a paper: the title, then the abstract, cut to EMBED_CHARS. */
 export function paperText(paper: Pick<Paper, 'title' | 'abstract'>): string {
-  return [paper.title, paper.abstract].filter(Boolean).join('\n')
+  return [paper.title, paper.abstract].filter(Boolean).join('\n').slice(0, EMBED_CHARS)
 }
 
 // ---------------------------------------------------------------------------
@@ -584,9 +593,13 @@ export interface PickDeps {
   /** The OpenAlex API key, if the owner has set one. */
   apiKey?: string | null
   sleep?: Sleep
-  /** Told how each search went (how many days back, and each request). */
-  log?: (days: number, attempts: Attempt[]) => void
+  /** Milliseconds, for the embedding budget. */
+  clock?: () => number
+  /** Told how each search went, and how much was embedded. Never the interests or titles. */
+  log?: (entry: PickLog) => void
 }
+
+export type PickLog = { days: number; attempts: Attempt[] } | { embedded: number; shortlist: number; ms: number }
 
 /** Today's pick: the stored one, or a new one found, ranked and stored now. */
 export async function pickToday({
@@ -596,6 +609,7 @@ export async function pickToday({
   now = new Date(),
   apiKey = null,
   sleep,
+  clock = () => performance.now(),
   log,
 }: PickDeps): Promise<PickResult> {
   const profile = await store.profile()
@@ -608,7 +622,7 @@ export async function pickToday({
   const [seen, past] = await Promise.all([store.seenIds(), store.feedback()])
   const search = async (days: number) => {
     const found = await searchPapers(terms, today, fetcher, { apiKey, days, sleep })
-    log?.(days, found.attempts)
+    log?.({ days, attempts: found.attempts })
     return { fresh: found.papers.filter((p) => !seen.has(p.source_id)), attempts: found.attempts }
   }
   let { fresh, attempts } = await search(WINDOW_DAYS)
@@ -617,14 +631,20 @@ export async function pickToday({
   if (fresh.length === 0) return { status: attempts.every(answered) ? 'none-found' : 'unreachable' }
 
   const shortlist = prerank(fresh, terms)
+  const started = clock()
   const interests: number[][] = []
   for (const term of terms) interests.push(await embedText(embed, term))
   let best: { paper: Paper; embedding: number[]; score: number } | null = null
+  let embedded = 0
   for (const paper of shortlist) {
+    // Best of those embedded so far, rather than being stopped for using too much CPU.
+    if (best && clock() - started > EMBED_BUDGET_MS) break
     const embedding = await embedText(embed, paperText(paper))
+    embedded++
     const s = score(paper, embedding, interests, past.slice(0, FEEDBACK_MAX))
     if (!best || s > best.score) best = { paper, embedding, score: s }
   }
+  log?.({ embedded, shortlist: shortlist.length, ms: Math.round(clock() - started) })
   if (!best) return { status: 'none-found' }
 
   const stored = await store.insert(today, best.paper, best.embedding, best.score)

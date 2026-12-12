@@ -8,7 +8,11 @@ import {
   daysBefore,
   decodeEntities,
   dedupe,
+  EMBED_BUDGET_MS,
+  EMBED_CHARS,
   EMBED_MAX,
+  paperText,
+  type PickLog,
   type Fetch,
   invertedAbstract,
   keyWords,
@@ -463,15 +467,41 @@ Deno.test('"more like this" and skips steer the pick, and a paper is never picke
 Deno.test('only a shortlist is embedded, to stay inside the CPU limit', async () => {
   const many = { results: Array.from({ length: 30 }, (_, i) => work(i + 1, { display_name: `Soil paper number ${i + 1}` })) }
   const { embed, texts } = fakeEmbed({})
-  await pickToday({ store: new FakeStore('soil carbon'), fetcher: fakeFetch({ openalex: many }).fetcher, embed, now: NOW })
+  const logs: PickLog[] = []
+  await pickToday({ store: new FakeStore('soil carbon'), fetcher: fakeFetch({ openalex: many }).fetcher, embed, now: NOW, log: (e) => logs.push(e) })
   assert.equal(texts.length, EMBED_MAX + 1)
+  assert.deepEqual(logs.filter((e) => 'embedded' in e).map((e) => 'embedded' in e && [e.embedded, e.shortlist]), [[EMBED_MAX, EMBED_MAX]])
+})
+
+Deno.test('a paper is embedded by its title and the start of its abstract', () => {
+  assert.equal(paperText({ title: 'T', abstract: 'a'.repeat(5000) }).length, EMBED_CHARS)
+  assert.equal(paperText({ title: 'T', abstract: null }), 'T')
+})
+
+Deno.test('embedding stops when its time is spent, and the best paper embedded so far is picked', async () => {
+  const many = { results: Array.from({ length: 30 }, (_, i) => work(i + 1, { display_name: `Soil paper number ${i + 1}` })) }
+  const { embed, texts } = fakeEmbed({})
+  // Each embedding "takes" 400 ms: the interest, then papers until more than the budget has gone.
+  let now = 0
+  const timed = (text: string) => ((now += 400), embed(text))
+  const store = new FakeStore('soil carbon')
+  const result = await pickToday({ store, fetcher: fakeFetch({ openalex: many }).fetcher, embed: timed, now: NOW, clock: () => now })
+  assert.equal(result.status, 'ok')
+  // The interest ends at 400 ms, a paper at 800, another at 1200: past the budget, so it stops.
+  assert.equal(EMBED_BUDGET_MS, 1_000)
+  assert.equal(texts.length, 3)
+  // Even when the interests alone use the budget up, one paper is still embedded and picked.
+  let slow = 0
+  const slowEmbed = (text: string) => ((slow += EMBED_BUDGET_MS * 2), embed(text))
+  const one = await pickToday({ store: new FakeStore('soil carbon'), fetcher: fakeFetch({ openalex: many }).fetcher, embed: slowEmbed, now: NOW, clock: () => slow })
+  assert.equal(one.status, 'ok')
 })
 
 Deno.test('nothing new in a month looks back six months; still nothing gives none-found and stores nothing', async () => {
   const store = new FakeStore('soil carbon', [], ['doi:10.1000/paper.1', 'doi:10.1000/paper.2', 'doi:10.1000/paper.3'])
   const { fetcher, calls } = fakeFetch({ openalex: RESULTS })
   const logged: [number, Attempt[]][] = []
-  const result = await pickToday({ store, fetcher, embed: fakeEmbed({}).embed, now: NOW, log: (d, a) => logged.push([d, a]) })
+  const result = await pickToday({ store, fetcher, embed: fakeEmbed({}).embed, now: NOW, log: (e) => 'days' in e && logged.push([e.days, e.attempts]) })
   assert.deepEqual(result, { status: 'none-found' })
   assert.equal(store.picks.length, 0)
   assert.deepEqual(logged.map(([d]) => d), [WINDOW_DAYS, WIDE_WINDOW_DAYS])
@@ -493,7 +523,7 @@ Deno.test('OpenAlex refusing while arXiv answers empty is unreachable, not none-
   const store = new FakeStore('soil carbon; ecology')
   const logged: [number, Attempt[]][] = []
   const fetcher = fakeFetch({ openalex: refusal('daily_budget'), arxiv: '<feed></feed>' }).fetcher
-  const result = await pickToday({ store, fetcher, embed: fakeEmbed({}).embed, now: NOW, sleep: noSleep, log: (d, a) => logged.push([d, a]) })
+  const result = await pickToday({ store, fetcher, embed: fakeEmbed({}).embed, now: NOW, sleep: noSleep, log: (e) => 'days' in e && logged.push([e.days, e.attempts]) })
   assert.deepEqual(result, { status: 'unreachable' })
   assert.equal(store.picks.length, 0)
   // arXiv answered, so it looked six months back too; every line says why OpenAlex refused.
@@ -509,7 +539,7 @@ Deno.test('OpenAlex refusing while arXiv answers empty is unreachable, not none-
 Deno.test('every source down is unreachable after one search; arXiv alone still gives a pick', async () => {
   const down = fakeFetch({ openalex: new Error('x'), arxiv: 500 })
   const logged: number[] = []
-  const result = await pickToday({ store: new FakeStore('soil carbon'), fetcher: down.fetcher, embed: fakeEmbed({}).embed, now: NOW, sleep: noSleep, log: (d) => logged.push(d) })
+  const result = await pickToday({ store: new FakeStore('soil carbon'), fetcher: down.fetcher, embed: fakeEmbed({}).embed, now: NOW, sleep: noSleep, log: (e) => 'days' in e && logged.push(e.days) })
   assert.deepEqual(result, { status: 'unreachable' })
   assert.deepEqual(logged, [WINDOW_DAYS])
 
