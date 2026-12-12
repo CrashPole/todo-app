@@ -185,7 +185,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
 ### Gaps found by comparing the plan with the code (12 December)
 P1, P2, P3, P5, P6, P7 and P8 are being built in the daytime; they are added here once merged.
 
-- **P4 · `doing` (daytime thread, skip) · Manage categories.**
+- **P4 · `done` · Manage categories.**
   - In Categories: add, rename, recolour and archive a category, and bring back a dismissed or archived one.
   - In Reading: create reading categories by hand (scope `reading`), so articles aren't all "Unfiled" until the AI suggests one. Don't add default reading categories: that changes the core contract and needs the owner.
   - Tests for any new logic.
