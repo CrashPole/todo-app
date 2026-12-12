@@ -169,6 +169,10 @@ h2 {
   min-height: 100dvh;
 }
 
+.view-loading {
+  margin: var(--space-5) 0;
+}
+
 /* ---------- Buttons ---------- */
 
 .primary {
