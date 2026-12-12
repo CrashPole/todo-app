@@ -1,6 +1,6 @@
 // Today, the new home: greeting with the routine so far, capture, the reminder strip, the rain for the next two
 // hours, the quote of the day, streaks, the encouragement line, the next three things and today's habits, the
-// article of the day, and this week in numbers. In the evening the reminders and the day's numbers come first.
+// article of the day, and this week in numbers (on Sundays, the weekly review in its place). In the evening the reminders and the day's numbers come first.
 // Each block links through to its tab. Calm on purpose: no red, no counters shouting.
 import { dayProgress, reminders, routinePartAt } from '@kuteos/core'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -9,12 +9,14 @@ import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import { ArticleOfTheDay, EncouragementLine, WeekNumbersCard } from '../components/Morning.tsx'
 import { NewsTile } from '../components/News.tsx'
+import { WeekReviewCard } from '../components/Review.tsx'
 import { DayNumbersCard, ReminderStrip, RoutinePill } from '../components/Routine.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
 import { WeatherTile } from '../components/Weather.tsx'
 import { localDate } from '../lib/logic.ts'
 import { articleOfTheDay, encouragement, weekNumbers } from '../lib/morning.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
+import { dismissReview, isReviewDismissed, isSunday, reviewWeek, weekReview } from '../lib/review.ts'
 import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
 import { practiceHref, TAB_HREF } from '../lib/routes.ts'
 import { habitToday, useAppState } from '../lib/store.ts'
@@ -31,7 +33,7 @@ export function useMinute(): Date {
 }
 
 export function TodayView() {
-  const { items, habits, habitLogs, profile, ready } = useAppState()
+  const { items, habits, habitLogs, profile, ready, userId } = useAppState()
   const now = useMinute()
   const zone = profile?.time_zone ?? deviceTimeZone()
   const hello = greeting(now, zone)
@@ -53,6 +55,17 @@ export function TodayView() {
     [items, habits, habitLogs, today, zone, progress, quote],
   )
   const evening = part === 'evening'
+
+  // Sundays: "Your week" takes the place of "This week in numbers", until put away for the week.
+  const sunday = isSunday(today)
+  const monday = reviewWeek(today, 'this').from
+  const [dismissedWeek, setDismissedWeek] = useState<string | null>(null)
+  const reviewShown =
+    sunday && dismissedWeek !== monday && !(userId && isReviewDismissed(localStorage, userId, monday))
+  const review = useMemo(
+    () => (reviewShown ? weekReview(items, habits, habitLogs, today, zone, 'this') : null),
+    [reviewShown, items, habits, habitLogs, today, zone],
+  )
 
   const capture: ReactNode = (
     <>
@@ -145,7 +158,20 @@ export function TodayView() {
 
       <NewsTile />
 
-      {ready && <WeekNumbersCard week={week} />}
+      {ready &&
+        (review ? (
+          <WeekReviewCard
+            review={review}
+            userId={userId}
+            today={today}
+            onDismiss={() => {
+              if (userId) dismissReview(localStorage, userId, monday)
+              setDismissedWeek(monday)
+            }}
+          />
+        ) : (
+          <WeekNumbersCard week={week} />
+        ))}
     </>
   )
 }

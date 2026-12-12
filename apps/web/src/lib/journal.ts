@@ -177,3 +177,44 @@ export function firstOfDay(entries: readonly JournalRow[], date: DateOnly): Jour
   if (!day.length) return null
   return day.reduce((a, b) => (b.created_at < a.created_at ? b : a))
 }
+
+// --- a prompt handed over from elsewhere (the weekly review) ----------------------------
+// Only the prompt travels, and only on this device: it is one of the app's own prompts, not
+// anything the owner wrote. It holds for the day it was handed over and is gone after saving.
+
+export interface HandedPrompt {
+  prompt: string
+  form: JournalForm
+}
+
+export const handedPromptKey = (userId: string) => `kuteos.journal.prompt.${userId}`
+
+/** Opens the next new entry with this prompt (and form), on `date` only. */
+export function handPrompt(store: Store, userId: string, prompt: string, form: JournalForm, date: DateOnly): void {
+  try {
+    store.setItem(handedPromptKey(userId), JSON.stringify({ prompt: prompt.slice(0, MAX_TITLE), form, date }))
+  } catch {
+    // Private mode: the journal just opens with the prompt of the day.
+  }
+}
+
+/** The prompt handed over for `today`, or null. */
+export function handedPrompt(store: Store, userId: string, today: DateOnly): HandedPrompt | null {
+  try {
+    const raw = store.getItem(handedPromptKey(userId))
+    if (!raw) return null
+    const d = JSON.parse(raw) as { prompt?: unknown; form?: unknown; date?: unknown }
+    if (d.date !== today || typeof d.prompt !== 'string' || !d.prompt.trim() || !isForm(d.form)) return null
+    return { prompt: d.prompt.trim(), form: d.form }
+  } catch {
+    return null
+  }
+}
+
+export function clearHandedPrompt(store: Store, userId: string): void {
+  try {
+    store.removeItem(handedPromptKey(userId))
+  } catch {
+    // Nothing to clear.
+  }
+}
