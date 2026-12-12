@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { CONTRACT } from '../contract.ts'
 import { ProcessError } from '../errors.ts'
-import { parseSorterOutput, readSorterMessage, validDate } from '../result.ts'
+import { parseSorterOutput, readSorterMessage, stripListMarker, validDate } from '../result.ts'
 import type { SorterOutput } from '../types.ts'
 import { sorterOutput, toWire } from './fakes.ts'
 
@@ -135,6 +135,54 @@ Deno.test('a refusal or truncation becomes a readable error', () => {
   )
   assert.throws(
     () => readSorterMessage({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{' }] }, CONTRACT),
-    /too long to sort in one go/,
+    /too long to sort in one go\. Your dump is saved: split the list into a few smaller dumps/,
   )
+})
+
+Deno.test('list markers from a pasted to-do list are stripped, and ticked lines come back done', () => {
+  const titles = [
+    '[ ] Fix website contact form',
+    '[x] Pay electricity bill',
+    '- [ ] Call grandma',
+    '- [X] Get bike serviced',
+    '☐ Clean out garage',
+    '☑ Update LinkedIn profile',
+    '• Learn Rust (chapters 4-8)',
+    '3. Organise photos from Japan trip',
+    '12) Read "Thinking in Systems"',
+    'Car insurance renewal - compare quotes',
+    '2 eggs and milk',
+  ]
+  const base = sorterOutput().items[0]
+  const out = parseSorterOutput(
+    json(toWire(sorterOutput({ items: titles.map((title, i) => ({ ...base, ref: `n${i + 1}`, title })) }))),
+    CONTRACT,
+  )
+  assert.deepEqual(out.items.map((i) => [i.title, i.done]), [
+    ['Fix website contact form', false],
+    ['Pay electricity bill', true],
+    ['Call grandma', false],
+    ['Get bike serviced', true],
+    ['Clean out garage', false],
+    ['Update LinkedIn profile', true],
+    ['Learn Rust (chapters 4-8)', false],
+    ['Organise photos from Japan trip', false],
+    ['Read "Thinking in Systems"', false],
+    ['Car insurance renewal - compare quotes', false],
+    ['2 eggs and milk', false],
+  ])
+})
+
+Deno.test('the sorter can mark an item done itself; a missing flag means open', () => {
+  const [first, second] = sorterOutput().items
+  const wire = toWire(sorterOutput({ items: [{ ...first, done: true }, second] }))
+  delete (wire.items[1] as { done?: boolean }).done
+  const out = parseSorterOutput(json(wire), CONTRACT)
+  assert.deepEqual(out.items.map((i) => i.done), [true, false])
+})
+
+Deno.test('a title that is only a marker is kept rather than emptied', () => {
+  assert.deepEqual(stripListMarker('[x]'), { title: '[x]', ticked: false })
+  assert.deepEqual(stripListMarker('  - [x] 1. Pay rent '), { title: 'Pay rent', ticked: true })
+  assert.deepEqual(stripListMarker('-5 degrees tonight, bring coat'), { title: '-5 degrees tonight, bring coat', ticked: false })
 })

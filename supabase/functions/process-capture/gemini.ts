@@ -1,4 +1,4 @@
-import { ProcessError } from './errors.ts'
+import { ProcessError, tooLongToSortError } from './errors.ts'
 import type { SortFn, SortRequest } from './pipeline.ts'
 import { parseSorterOutput } from './result.ts'
 import type { Effort, SorterContract, SorterOutput } from './types.ts'
@@ -155,11 +155,7 @@ export function readGeminiResponse(response: GeminiResponse, contract: SorterCon
     )
   }
   if (candidate.finishReason === 'MAX_TOKENS') {
-    throw new ProcessError(
-      'This dump is too long to sort in one go. Try splitting it into a few smaller dumps.',
-      502,
-      'sorter_failed',
-    )
+    throw tooLongToSortError()
   }
   if (candidate.finishReason && SAFETY_REASONS.has(candidate.finishReason)) {
     throw new ProcessError(

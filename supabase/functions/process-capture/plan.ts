@@ -24,6 +24,8 @@ export interface PlanInput {
   /** Ids of existing items the sorter was shown. Links may only point at these. */
   knownItemIds: ReadonlySet<string>
   newId: () => string
+  /** When ticked-off items count as finished. Defaults to now. */
+  now?: Date
 }
 
 export interface DroppedLink {
@@ -92,11 +94,14 @@ export function planSave(input: PlanInput, contract: SorterContract): SavePlan {
   for (const c of output.new_categories) categoryId(c.scope, c.name)
 
   // --- items ----------------------------------------------------------------
+  const doneAt = (input.now ?? new Date()).toISOString()
   for (const item of output.items) {
     const kind = kindInfo(contract, item.kind)
     if (!kind) continue // the parser already rejects unknown kinds
     const id = newId()
     if (!(item.ref in plan.refToId)) plan.refToId[item.ref] = id
+    // A ticked item from a pasted list comes in finished, with the kind's first done status.
+    const doneStatus = item.done ? kind.doneStatuses[0] : undefined
     plan.items.push({
       id,
       user_id: userId,
@@ -107,12 +112,13 @@ export function planSave(input: PlanInput, contract: SorterContract): SavePlan {
       // A kind is always filed in its own scope. An unknown name, or a name that only exists
       // in the other scope (an article "in Academia"), becomes a suggested category.
       category_id: item.category ? categoryId(kind.scope, item.category) : null,
-      status: kind.statuses[0],
+      status: doneStatus ?? kind.statuses[0],
       due_on: item.due_on,
       person: item.person,
       priority: item.priority,
       data: item.data,
       reviewed: false,
+      done_at: doneStatus ? doneAt : null,
     })
   }
 

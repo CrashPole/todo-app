@@ -29,3 +29,12 @@ export function toProcessError(error: unknown): ProcessError {
   const detail = error instanceof Error ? error.message : String(error)
   return new ProcessError(`Something went wrong while sorting this dump: ${detail}`, 500, 'internal')
 }
+
+/** The sorter ran out of room for its answer: the dump made too many items for one sort. */
+export function tooLongToSortError(): ProcessError {
+  return new ProcessError(
+    'This dump is too long to sort in one go. Your dump is saved: split the list into a few smaller dumps and sort each one.',
+    502,
+    'sorter_failed',
+  )
+}

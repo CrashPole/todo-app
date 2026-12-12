@@ -24,6 +24,14 @@ Deno.test('system prompt carries every kind hint and is stable', () => {
   assert.ok(!/\d{4}-\d{2}-\d{2}/.test(system), 'no dates in the cached part')
 })
 
+Deno.test('system prompt explains pasted to-do lists: no markers in titles, ticked lines done', () => {
+  const system = buildSystemPrompt(CONTRACT)
+  assert.match(system, /## Pasted lists/)
+  assert.match(system, /Leave list markers out of titles/)
+  assert.match(system, /ticked line \("\[x\]"/)
+  assert.match(system, /set `done` to true/)
+})
+
 Deno.test('system prompt is long enough to be cached (512-token minimum)', () => {
   // Roughly 4 characters per token in English prose.
   assert.ok(buildSystemPrompt(CONTRACT).length / 4 > 700)

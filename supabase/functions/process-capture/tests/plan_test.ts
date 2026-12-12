@@ -47,6 +47,7 @@ Deno.test('items become rows: first status of their kind, unreviewed, data as re
       priority: 'normal',
       data: { effort: 'quick', recurring: null },
       reviewed: false,
+      done_at: null,
     },
   )
   assert.deepEqual(result.items.map((i) => [i.kind, i.status]), [
@@ -165,4 +166,33 @@ Deno.test('an empty dump result plans nothing', () => {
   assert.deepEqual(result.items, [])
   assert.deepEqual(result.links, [])
   assert.deepEqual(result.newCategories, [])
+})
+
+Deno.test('items ticked off in a pasted list are saved finished, with their kind\'s done status', () => {
+  const now = new Date('2026-12-09T08:16:00.000Z')
+  const result = plan(
+    sorterOutput({
+      items: [
+        item({ ref: 'n1', kind: 'task', title: 'Pay electricity bill', done: true }),
+        item({ ref: 'n2', kind: 'task', title: 'Fix website contact form', done: false }),
+        item({ ref: 'n3', kind: 'idea', title: 'Language exchange walks', category: 'Business ideas', data: { next_step: null }, done: true }),
+        item({ ref: 'n4', kind: 'note', title: 'Focus time works', category: 'Work', data: {}, done: true }),
+        item({ ref: 'n5', kind: 'task', title: 'Call grandma' }),
+      ],
+    }),
+    { now },
+  )
+  assert.deepEqual(result.items.map((i) => [i.title, i.status, i.done_at]), [
+    ['Pay electricity bill', 'done', now.toISOString()],
+    ['Fix website contact form', 'open', null],
+    ['Language exchange walks', 'done', now.toISOString()],
+    ['Focus time works', 'archived', now.toISOString()],
+    ['Call grandma', 'open', null],
+  ])
+  // Still unreviewed: the user sees them in "Just sorted" like everything else.
+  assert.ok(result.items.every((i) => i.reviewed === false))
+  for (const i of result.items) {
+    const kind = CONTRACT.kinds.find((k) => k.id === i.kind)!
+    assert.equal(kind.doneStatuses.includes(i.status), i.done_at !== null, i.title)
+  }
 })

@@ -143,7 +143,7 @@ describe('wire format', () => {
     )
   const wireItem = (fields: Record<string, unknown>, data: Record<string, string> = {}) => ({
     ref: 'n1', kind: 'task', title: 'Untitled', body: '', category: 'Work', due_on: '',
-    person: '', priority: 'normal', data: { ...blankData(), ...data }, ...fields,
+    person: '', priority: 'normal', done: false, data: { ...blankData(), ...data }, ...fields,
   })
   const wire = (items: unknown[]) =>
     sorterWireOutputSchema.parse({ summary: 'You dumped.', items, links: [], new_categories: [] })
@@ -165,17 +165,17 @@ describe('wire format', () => {
     expect(out.items).toEqual([
       {
         ref: 'n1', kind: 'task', title: 'Book dentist for Aysegul', body: null, category: 'For Aysegul',
-        due_on: '2026-12-15', person: 'Aysegul', priority: 'normal',
+        due_on: '2026-12-15', person: 'Aysegul', priority: 'normal', done: false,
         data: { effort: 'quick', recurring: null },
       },
       {
         ref: 'n2', kind: 'job', title: 'Data analyst at Acme', body: null, category: 'Work',
-        due_on: null, person: null, priority: 'high',
+        due_on: null, person: null, priority: 'high', done: false,
         data: { url: 'https://example.com/job', company: 'Acme', role: 'Data analyst', location: 'remote', salary: null },
       },
       {
         ref: 'n3', kind: 'note', title: 'Focus time works', body: null, category: 'Work',
-        due_on: null, person: null, priority: 'normal', data: {},
+        due_on: null, person: null, priority: 'normal', done: false, data: {},
       },
     ])
   })
@@ -201,6 +201,15 @@ describe('wire format', () => {
       ]),
     )
     expect(out.items.map((i) => i.due_on)).toEqual([null, null, '2028-02-29'])
+  })
+
+  it('keeps the done flag for items ticked off in a pasted list', () => {
+    const out = fromWire(wire([wireItem({ title: 'Pay electricity bill', done: true }), wireItem({ ref: 'n2' })]))
+    expect(out.items.map((i) => i.done)).toEqual([true, false])
+    // The wire format always carries it, so the sorter has to decide for every item.
+    const item = ((sorterJsonSchema().properties as Json).items as Json).items as Json
+    expect((item.properties as Json).done).toMatchObject({ type: 'boolean' })
+    expect(item.required).toContain('done')
   })
 
   it('passes summary, links and new categories through unchanged', () => {

@@ -195,6 +195,10 @@
                 "high"
               ]
             },
+            "done": {
+              "type": "boolean",
+              "description": "True only when the dump marks this item as already finished, such as a ticked box (\"[x]\", \"☑\", \"✓\") or \"done\" in a pasted list. The item is saved as finished. False otherwise."
+            },
             "data": {
               "type": "object",
               "properties": {
@@ -281,6 +285,7 @@
             "due_on",
             "person",
             "priority",
+            "done",
             "data"
           ],
           "additionalProperties": false

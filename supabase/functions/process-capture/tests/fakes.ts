@@ -61,6 +61,7 @@ export function sorterOutput(extra: Partial<SorterOutput> = {}): SorterOutput {
         due_on: '2026-12-09',
         person: 'Mum',
         priority: 'normal',
+        done: false,
         data: { effort: 'quick', recurring: null },
       },
       {
@@ -72,6 +73,7 @@ export function sorterOutput(extra: Partial<SorterOutput> = {}): SorterOutput {
         due_on: null,
         person: null,
         priority: 'normal',
+        done: false,
         data: { effort: 'quick', recurring: null },
       },
     ],
@@ -101,6 +103,7 @@ export function toWire(output: SorterOutput) {
         body: item.body ?? '',
         due_on: item.due_on ?? '',
         person: item.person ?? '',
+        done: item.done ?? false,
         data,
       }
     }),
@@ -216,7 +219,7 @@ export class FakeStore implements Store {
       pinned: false,
       created_at: '2026-12-09T08:16:00.000Z',
       updated_at: '2026-12-09T08:16:00.000Z',
-      done_at: null,
+      done_at: row.done_at,
     }))
     this.items.push(...created)
     return Promise.resolve(created)
