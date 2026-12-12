@@ -367,9 +367,14 @@ async function fetchLinks(): Promise<ItemLinkRow[]> {
 /** How far back habit logs are loaded: enough for a year of streaks and "this month last year". */
 export const HABIT_LOG_DAYS = 400
 
-/** Today in the owner's time zone: the one in Settings, or the device's until that loads. */
+/** The owner's time zone: the one in Settings, or the device's until that loads. */
+export function ownerTimeZone(): string {
+  return state.profile?.time_zone ?? timeZone() ?? 'UTC'
+}
+
+/** Today in the owner's time zone. */
 export function habitToday(): string {
-  return todayIn(state.profile?.time_zone ?? timeZone() ?? 'UTC')
+  return todayIn(ownerTimeZone())
 }
 
 async function fetchHabits(): Promise<HabitRow[]> {
