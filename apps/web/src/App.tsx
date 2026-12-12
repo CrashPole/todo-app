@@ -1,4 +1,4 @@
-import { BookOpen, Briefcase, CircleUser, Inbox, Layers, LogOut, Sun } from 'lucide-react'
+import { BookOpen, Briefcase, CircleUser, Inbox, Layers, LogOut, Settings, Sun } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
@@ -12,6 +12,7 @@ import { IdeasView } from './views/IdeasView.tsx'
 import { JobsView } from './views/JobsView.tsx'
 import { NowView } from './views/NowView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
+import { SettingsView } from './views/SettingsView.tsx'
 
 type AuthState =
   | { status: 'loading' }
@@ -64,12 +65,12 @@ export function App() {
 
 // ---------------------------------------------------------------------------
 
-type View = 'now' | 'categories' | 'ideas' | 'reading' | 'jobs' | 'dumps'
+type View = 'now' | 'categories' | 'ideas' | 'reading' | 'jobs' | 'dumps' | 'settings'
 
 function parseHash(hash: string): { view: View; sub: string | null } {
   const [view, sub] = hash.replace(/^#\/?/, '').split('/')
   if (view === 'categories' || view === 'reading') return { view, sub: sub ? decodeURIComponent(sub) : null }
-  if (view === 'ideas' || view === 'jobs' || view === 'dumps') return { view, sub: null }
+  if (view === 'ideas' || view === 'jobs' || view === 'dumps' || view === 'settings') return { view, sub: null }
   return { view: 'now', sub: null }
 }
 
@@ -145,6 +146,8 @@ function Shell({ email }: { email: string }) {
           <JobsView />
         ) : view === 'dumps' ? (
           <DumpsView />
+        ) : view === 'settings' ? (
+          <SettingsView />
         ) : (
           <NowView />
         )}
@@ -218,6 +221,16 @@ function Account({ email, sync }: { email: string; sync: SyncState }) {
       <div className="menu">
         {email && <p className="menu-email">{email}</p>}
         <p className="muted small">{SYNC_TEXT[sync]}</p>
+        <a
+          className="ghost"
+          href="#settings"
+          onClick={() => {
+            if (ref.current) ref.current.open = false
+          }}
+        >
+          <Settings size={16} />
+          Settings
+        </a>
         <button
           type="button"
           className="ghost"
