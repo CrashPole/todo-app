@@ -1,9 +1,9 @@
 import type { CaptureRow } from '@kuteos/core'
-import { Keyboard, Play, Trash2 } from 'lucide-react'
+import { History, Keyboard, Play, Trash2 } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
 import { CaptureError, CaptureStatus, RetryButton } from '../components/Tray.tsx'
-import { byNewest, isAudioOnly, whenLabel } from '../lib/logic.ts'
-import { addTranscript, deleteCapture, recordingUrl, useAppState } from '../lib/store.ts'
+import { byNewest, dumpCount, isAudioOnly, whenLabel } from '../lib/logic.ts'
+import { addTranscript, deleteCapture, loadOlderCaptures, recordingUrl, useAppState } from '../lib/store.ts'
 
 /** Plays a voice dump's recording. The signed URL is fetched only when asked for. */
 function RecordingPlayer({ path }: { path: string }) {
@@ -204,7 +204,8 @@ function DumpCard({
 }
 
 export function DumpsView() {
-  const { captures, items, ready } = useAppState()
+  const { captures, olderCaptures, items, ready } = useAppState()
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const sorted = useMemo(() => [...captures].sort(byNewest), [captures])
   const counts = useMemo(() => {
     const all = new Map<string, number>()
@@ -217,11 +218,17 @@ export function DumpsView() {
     return { all, waiting }
   }, [items])
 
+  async function loadOlder() {
+    setLoadingOlder(true)
+    await loadOlderCaptures()
+    setLoadingOlder(false)
+  }
+
   return (
     <section aria-labelledby="dumps-heading">
       <div className="section-head">
         <h2 id="dumps-heading">Dumps</h2>
-        <span className="muted small">{captures.length ? `${captures.length} so far` : ''}</span>
+        <span className="muted small">{dumpCount(captures.length, olderCaptures)}</span>
       </div>
       {sorted.length === 0 && ready && <p className="empty">Your brain dumps will be kept here.</p>}
       <div className="dump-list">
@@ -234,6 +241,14 @@ export function DumpsView() {
           />
         ))}
       </div>
+      {olderCaptures > 0 && sorted.length > 0 ? (
+        <div className="dump-more">
+          <button type="button" className="ghost" onClick={() => void loadOlder()} disabled={loadingOlder}>
+            <History size={16} />
+            {loadingOlder ? 'Loading…' : `Load older (${olderCaptures} more)`}
+          </button>
+        </div>
+      ) : null}
     </section>
   )
 }

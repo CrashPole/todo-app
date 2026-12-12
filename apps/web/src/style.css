@@ -1616,6 +1616,12 @@ a.article-title:hover {
   background: var(--warn-text);
 }
 
+.dump-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
 .dump-words {
   flex-basis: 100%;
   display: grid;

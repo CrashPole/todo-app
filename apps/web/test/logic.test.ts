@@ -8,19 +8,25 @@ import {
   correctionEvents,
   daysBetween,
   donePatch,
+  dumpCount,
   dueLabel,
   dumpLink,
   groupByKind,
   isAudioOnly,
+  isOlderCapture,
   isDone,
   itemUrl,
   jobColumns,
   jobStage,
+  keepOlderPages,
   kindPatch,
   linkHost,
   localDate,
   nextJobStage,
   nowItems,
+  oldestCapture,
+  olderLeft,
+  olderThanFilter,
   readingGroups,
   readingStatus,
   statusPatch,
@@ -404,5 +410,62 @@ describe('jobs board', () => {
     expect(nextJobStage('offer')).toBe('closed')
     expect(nextJobStage('closed')).toBeNull()
     expect(jobStage({ status: 'open' })).toBe('saved')
+  })
+})
+
+describe('paging back through dumps', () => {
+  const at = (id: string, created_at: string) => ({ id, created_at })
+
+  it('orders by time, then by id when two share a time', () => {
+    expect(isOlderCapture(at('b', '2026-12-08T10:00:00+00:00'), at('a', '2026-12-09T10:00:00+00:00'))).toBe(true)
+    expect(isOlderCapture(at('a', '2026-12-09T10:00:00+00:00'), at('b', '2026-12-09T10:00:00+00:00'))).toBe(true)
+    expect(isOlderCapture(at('b', '2026-12-09T10:00:00+00:00'), at('a', '2026-12-09T10:00:00+00:00'))).toBe(false)
+    expect(isOlderCapture(at('a', '2026-12-09T10:00:00+00:00'), at('a', '2026-12-09T10:00:00+00:00'))).toBe(false)
+  })
+
+  it('keeps the microseconds Postgres stores, whatever the format', () => {
+    const coarse = at('z', '2026-12-09T10:00:00.123+00:00')
+    const fine = at('a', '2026-12-09T10:00:00.123456+00:00')
+    expect(isOlderCapture(coarse, fine)).toBe(true)
+    expect(isOlderCapture(at('a', '2026-12-09T10:00:00.5Z'), at('b', '2026-12-09T10:00:00.500000+00:00'))).toBe(true)
+    expect(isOlderCapture(at('a', '2026-12-09T09:59:59.999999+00:00'), at('b', '2026-12-09T10:00:00+00:00'))).toBe(true)
+  })
+
+  it('finds the oldest dump loaded', () => {
+    const rows = [at('a', '2026-12-09T10:00:00Z'), at('c', '2026-12-07T10:00:00Z'), at('b', '2026-12-08T10:00:00Z')]
+    expect(oldestCapture(rows)?.id).toBe('c')
+    expect(oldestCapture([])).toBeNull()
+  })
+
+  it('asks the server for dumps past the cursor', () => {
+    expect(olderThanFilter(at('id-1', '2026-12-09T10:00:00.123+00:00'))).toBe(
+      'created_at.lt."2026-12-09T10:00:00.123+00:00",and(created_at.eq."2026-12-09T10:00:00.123+00:00",id.lt.id-1)',
+    )
+  })
+
+  it('counts what is left on the server', () => {
+    expect(olderLeft(450, 200, 200)).toBe(250)
+    expect(olderLeft(200, 200, 200)).toBe(0)
+    expect(olderLeft(500, 120, 120)).toBe(0)
+    // A page cut short at the cursor: the trimmed rows are still to come.
+    expect(olderLeft(300, 200, 50)).toBe(250)
+    expect(olderLeft(null, 200, 200)).toBe(1)
+  })
+
+  it('never folds the list back on a refresh', () => {
+    const fresh = [at('n2', '2026-12-09T10:00:00Z'), at('n1', '2026-12-08T10:00:00Z')]
+    const loaded = [at('n1', '2026-12-08T10:00:00Z'), at('o1', '2026-12-01T10:00:00Z'), at('o2', '2026-11-30T10:00:00Z')]
+    expect(keepOlderPages(fresh, 10, loaded)).toEqual({ captures: [...fresh, loaded[1], loaded[2]], older: 8 })
+    // Nothing older on the server: anything else in memory was deleted.
+    expect(keepOlderPages(fresh, 0, loaded)).toEqual({ captures: fresh, older: 0 })
+    // A dump inside the refreshed range that is gone stays gone.
+    const deleted = [at('gone', '2026-12-08T12:00:00Z'), ...loaded]
+    expect(keepOlderPages(fresh, 10, deleted).captures.map((c) => c.id)).toEqual(['n2', 'n1', 'o1', 'o2'])
+  })
+
+  it('counts every dump, loaded or not', () => {
+    expect(dumpCount(200, 57)).toBe('257 so far')
+    expect(dumpCount(3, 0)).toBe('3 so far')
+    expect(dumpCount(0, 0)).toBe('')
   })
 })
