@@ -1,16 +1,27 @@
 // An item as a row (check circle, title, quiet details) that opens into an editor, plus
-// the small pickers used by both the row editor and the "Just sorted" tray.
+// the small pickers used by both the row editor and the "Just sorted" tray. A task the owner
+// hasn't kept yet shows in the lists with a "New" mark and a Keep button; changing it from a
+// list keeps it too, while changes in the tray leave it there for review.
 import { getKind, KINDS } from '@kuteos/core'
 import type { CategoryRow, ItemRow, Priority } from '@kuteos/core'
 import { Check, Pin, PinOff, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { dueLabel, isDone, kindPatch, localDate, statusPatch } from '../lib/logic.ts'
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { dueLabel, isDone, keepPatch, kindPatch, localDate, statusPatch, type ItemPatch } from '../lib/logic.ts'
 import { personPatch, PRIORITIES } from '../lib/details.ts'
-import { deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
+import { acceptItems, deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
 import { NamedIcon } from './icons.tsx'
 import { RelatedPanel } from './Related.tsx'
 
 const NO_CATEGORY = ''
+
+/** True inside a task list row: a change there also keeps a new item. The tray leaves it false. */
+const KeepOnChange = createContext(false)
+
+/** Saves a change to an item, keeping it as well when made from a task list. */
+function useSaveItem(item: ItemRow) {
+  const keep = useContext(KeepOnChange)
+  return (patch: ItemPatch) => void updateItem(item.id, keep ? keepPatch(item, patch) : patch)
+}
 
 export function categoryById(categories: readonly CategoryRow[], id: string | null) {
   return id ? categories.find((c) => c.id === id) : undefined
@@ -42,6 +53,7 @@ export function ChipSelect({
 
 export function CategoryPicker({ item }: { item: ItemRow }) {
   const { categories } = useAppState()
+  const save = useSaveItem(item)
   const rawCurrent = categoryById(categories, item.category_id)
   const current = rawCurrent && rawCurrent.status !== 'archived' ? rawCurrent : undefined
   const options = categories.filter((c) => c.status === 'active' || (c.status === 'suggested' && c.id === item.category_id))
@@ -57,7 +69,7 @@ export function CategoryPicker({ item }: { item: ItemRow }) {
     <ChipSelect
       label="Category"
       value={current?.id ?? NO_CATEGORY}
-      onChange={(id) => void updateItem(item.id, { category_id: id || null })}
+      onChange={(id) => save({ category_id: id || null })}
       display={
         <>
           <span className="dot" style={{ background: current?.colour ?? 'var(--faint)' }} />
@@ -80,11 +92,12 @@ export function CategoryPicker({ item }: { item: ItemRow }) {
 
 export function KindPicker({ item }: { item: ItemRow }) {
   const kind = getKind(item.kind)
+  const save = useSaveItem(item)
   return (
     <ChipSelect
       label="Kind"
       value={item.kind}
-      onChange={(id) => void updateItem(item.id, kindPatch(item, id))}
+      onChange={(id) => save(kindPatch(item, id))}
       display={
         <>
           <NamedIcon name={kind?.icon} size={14} />
@@ -103,13 +116,31 @@ export function KindPicker({ item }: { item: ItemRow }) {
 }
 
 /** Due date, person, priority: the quiet line under a title. */
-export function ItemMeta({ item, showCategory, showKind = true }: { item: ItemRow; showCategory?: boolean; showKind?: boolean }) {
+export function ItemMeta({
+  item,
+  showCategory,
+  showKind = true,
+  showNew = false,
+}: {
+  item: ItemRow
+  showCategory?: boolean
+  showKind?: boolean
+  /** Mark an item the owner hasn't kept yet. */
+  showNew?: boolean
+}) {
   const { categories } = useAppState()
   const kind = getKind(item.kind)
   const category = categoryById(categories, item.category_id)
   const today = localDate()
   const due = item.due_on ? dueLabel(item.due_on, today) : null
   const parts: ReactNode[] = []
+  if (showNew && !item.reviewed) {
+    parts.push(
+      <span key="new" className="new-mark">
+        New
+      </span>,
+    )
+  }
   if (showKind) {
     parts.push(
       <span key="kind" className="meta-kind">
@@ -160,16 +191,29 @@ export function DoneButton({ item }: { item: ItemRow }) {
 export function ItemRowView({ item, showCategory = true }: { item: ItemRow; showCategory?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
-    <li className={isDone(item) ? 'item done' : 'item'}>
-      <div className="item-line">
-        <DoneButton item={item} />
-        <button type="button" className="item-main" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <span className="item-title">{item.title}</span>
-          <ItemMeta item={item} showCategory={showCategory} />
-        </button>
-      </div>
-      {open && <ItemEditor item={item} onClose={() => setOpen(false)} />}
-    </li>
+    <KeepOnChange.Provider value={true}>
+      <li className={isDone(item) ? 'item done' : 'item'}>
+        <div className="item-line">
+          <DoneButton item={item} />
+          <button type="button" className="item-main" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            <span className="item-title">{item.title}</span>
+            <ItemMeta item={item} showCategory={showCategory} showNew />
+          </button>
+          {!item.reviewed && (
+            <button
+              type="button"
+              className="keep keep-row"
+              aria-label={`Keep "${item.title}"`}
+              onClick={() => void acceptItems([item.id])}
+            >
+              <Check size={14} strokeWidth={2.4} />
+              Keep
+            </button>
+          )}
+        </div>
+        {open && <ItemEditor item={item} onClose={() => setOpen(false)} />}
+      </li>
+    </KeepOnChange.Provider>
   )
 }
 
@@ -223,7 +267,7 @@ function TextField({
 
 /** Due date, priority and person fields, shared by the item editor and the "Just sorted" tray. */
 export function DetailFields({ item }: { item: ItemRow }) {
-  const save = (patch: Parameters<typeof updateItem>[1]) => void updateItem(item.id, patch)
+  const save = useSaveItem(item)
   return (
     <>
       <label className="field">
@@ -278,7 +322,7 @@ function DataDetails({ data }: { data: Record<string, unknown> }) {
 
 export function ItemEditor({ item, onClose }: { item: ItemRow; onClose: () => void }) {
   const kind = getKind(item.kind)
-  const save = (patch: Parameters<typeof updateItem>[1]) => void updateItem(item.id, patch)
+  const save = useSaveItem(item)
   return (
     <div className="editor">
       <TextField

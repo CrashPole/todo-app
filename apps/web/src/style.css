@@ -1477,30 +1477,85 @@ a.ghost {
 }
 
 .tray-item {
-  padding: 14px 0;
+  padding: 10px 0;
   border-top: 1px solid var(--line);
 }
 
-.tray-title {
-  width: calc(100% + 16px);
-  margin: -4px -8px 2px;
-  padding: 5px 8px;
+/* One line per new item: title and quiet details (tap to edit), Remove, Keep. */
+.tray-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tray-main {
+  flex: 1;
+  min-width: 0;
+  margin: -4px 0 -4px -8px;
+  padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: var(--leading-tight);
+  text-align: left;
   transition: background var(--dur-fast) var(--ease-out);
 }
 
-.tray-title:hover {
+.tray-main:hover {
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 
-.tray-title:focus {
-  outline: none;
-  background: var(--surface-2);
+.tray-main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tray-name {
+  display: block;
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.tray-row .keep {
+  flex: none;
+}
+
+.tray-note {
+  margin: 0 0 var(--space-2);
+}
+
+.tray-all {
+  margin: var(--space-1) 0 var(--space-2) -6px;
+}
+
+.tray-all svg.flip,
+.tray-detail-actions svg.flip {
+  transform: rotate(180deg);
+}
+
+.tray-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* A task not kept yet, in the To do lists. */
+.new-mark {
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.keep.keep-row {
+  flex: none;
+  align-self: center;
+  padding: 5px 11px;
+  font-size: 0.82rem;
 }
 
 .tray-title:focus-visible {
@@ -1562,52 +1617,25 @@ a.ghost {
   font-weight: 650;
 }
 
-.tray-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: 10px;
-}
-
-.tray-buttons {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-left: auto;
-}
-
-/* "Add date, person…": opens due date, priority and person for one tray item. */
-.tray-more {
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.tray-more:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.tray-more svg {
-  flex: none;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.tray-more svg.flip {
-  transform: rotate(180deg);
-}
-
 .tray-details {
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  display: grid;
+  gap: var(--space-3);
   margin-top: var(--space-3);
   padding: 14px;
   border-radius: var(--radius);
   background: var(--surface-2);
 }
 
+.tray-details .tray-body {
+  margin: 0;
+}
+
+.tray-fields {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+
 /* Due and priority side by side; the person gets the full width. */
-.tray-details > .field:last-child {
+.tray-fields > .field:last-child {
   grid-column: 1 / -1;
 }
 
