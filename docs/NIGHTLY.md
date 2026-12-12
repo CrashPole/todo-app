@@ -199,9 +199,9 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
   - Write `docs/DESIGN.md`: what the app should feel like, who it's for (the owner, family and friends), and three distinct directions. Go beyond colour: how the day is framed (a morning page, an evening wind-down), how life areas are shown (rooms, seasons, a journal), the type, motion and sound of capture.
   - For each direction, a static mockup at phone size of Now, capture and the Idea map: `docs/design/<direction>.html`, self-contained, made from the real app's content shapes.
   - Recommend one. Don't change the app yet.
-- **D2 · `needs-you` · after D1 · Pick a direction.** The owner reads `docs/DESIGN.md`, picks or mixes, and writes the choice at the end of it. Then D3 becomes `gemini`.
-- **D3 · after D2 · Design system.** Turn the chosen direction into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Every view still works.
-- **D4 · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
+- **D2 · `done` · Pick a direction.** The owner picked Warm Rooms; see the end of `docs/DESIGN.md`.
+- **D3 · `gemini` · Design system.** Turn Warm Rooms into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Put the new logo in as the header mark, favicon and PWA icons (`apps/web/public/`, with every size the manifest names). Every view still works.
+- **D4 · `gemini` · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
 
 ### Phase 6
 - **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.

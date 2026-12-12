@@ -140,5 +140,5 @@ Why *Morning Paper* fits Kuteos best:
 
 *Owner: after reviewing this doc and opening the three HTML mockups in `docs/design/`, write your pick (or mix-and-match notes) here and change **D3** to `gemini` in `docs/NIGHTLY.md`.*
 
-- **Chosen direction:** *(e.g. Morning Paper, Warm Rooms, Dusk & Dawn, or a mix)*
-- **Things to keep / tweak:** *(e.g. palette, serif vs. sans, greeting line, idea map style, sound preference)*
+- **Chosen direction:** Warm Rooms (the owner's pick, 12 December).
+- **Things to keep / tweak:** use its palette, rounded type, room tints and Idea map as described in section 3. Use the new black-and-white logo ([logo.svg](design/logo.svg)) for the app icon, favicon and header. Sounds stay off.
