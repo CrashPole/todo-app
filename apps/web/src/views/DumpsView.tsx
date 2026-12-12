@@ -251,7 +251,7 @@ export function DumpsView() {
   return (
     <section className="dumps-view" aria-labelledby="dumps-heading">
       <div className="section-head">
-        <h2 id="dumps-heading">Dumps</h2>
+        <h1 id="dumps-heading" className="page-title">Dumps</h1>
         <span className="muted small">{dumpCount(captures.length, olderCaptures)}</span>
       </div>
       {sorted.length === 0 && ready && <p className="empty">Your brain dumps will be kept here.</p>}

@@ -3,7 +3,8 @@ import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode 
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { lastUser, setLastUser } from './lib/cache.ts'
 import { CAPTURE_EVENT } from './lib/desktop.ts'
-import { closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
+import { keepForDumpBox, SHARE_EVENT, watchNativeShares } from './lib/native.ts'
+import { addCapture, closeUser, connect, openUser, useAppState, type SyncState } from './lib/store.ts'
 import {
   doHref,
   doSubTab,
@@ -101,6 +102,23 @@ export function App() {
     }
   }, [userId, auth.status])
 
+  useEffect(() => {
+    // The iPhone app: what was shared into Kuteos is saved and sorted into Read.
+    if (!userId) return
+    return watchNativeShares(
+      {
+        save: (text) => addCapture(text, { shared: true }),
+        keep: (text) => {
+          keepForDumpBox(text, sessionStorage)
+          window.dispatchEvent(new Event(SHARE_EVENT))
+          window.location.hash = '#now'
+        },
+      },
+      (text, inRead) =>
+        showToast(text, inRead ? { label: 'Open Read', run: () => (window.location.hash = '#reading') } : undefined),
+    )
+  }, [userId])
+
   if (auth.status === 'out') return <Auth />
   if (auth.status === 'in' && recovering) {
     return (
@@ -136,7 +154,7 @@ const DO_LABELS: Record<(typeof DO_PAGES)[number], string> = {
 }
 
 const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
-  reading: 'Reading list',
+  reading: 'Articles',
   quotes: 'Quotes',
   news: 'News',
   papers: 'Papers',
@@ -171,9 +189,11 @@ function Shell({ email }: { email: string }) {
   const unreviewed = items.filter((i) => !i.reviewed).length
   const suggested = categories.filter((c) => c.status === 'suggested').length
   const wide = route.tab === 'do' && (route.page === 'jobs' || route.page === 'ideas')
+  const medium = route.tab === 'numbers'
+  const appClass = wide ? 'app wide' : medium ? 'app medium' : 'app'
 
   return (
-    <div className={wide ? 'app wide' : 'app'}>
+    <div className={appClass}>
       <header className="top">
         <a className="brand" href="#today">
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={28} height={28} />

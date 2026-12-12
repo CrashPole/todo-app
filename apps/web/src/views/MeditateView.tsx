@@ -219,7 +219,7 @@ function Timer({ habitId }: { habitId: string }) {
     return (
       <section className="meditate-timer" aria-labelledby="meditate-heading">
         <div className="section-head">
-          <h2 id="meditate-heading">Meditate</h2>
+          <h1 id="meditate-heading" className="page-title">Meditate</h1>
           <MuteButton muted={prefs.muted} onToggle={() => setPref({ muted: !prefs.muted })} />
         </div>
         <div className="meditate-face">
@@ -274,7 +274,7 @@ function Timer({ habitId }: { habitId: string }) {
   return (
     <section className="meditate-timer" aria-labelledby="meditate-heading">
       <div className="section-head">
-        <h2 id="meditate-heading">Meditate</h2>
+        <h1 id="meditate-heading" className="page-title">Meditate</h1>
         <MuteButton muted={prefs.muted} onToggle={() => setPref({ muted: !prefs.muted })} />
       </div>
       <div className="chips meditate-presets" role="group" aria-label="Length">

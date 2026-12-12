@@ -1,0 +1,4 @@
+CAPACITOR_DEBUG = true
+
+// Your Apple team for signing, kept out of git (see apps/ios/README.md).
+#include? "local.xcconfig"

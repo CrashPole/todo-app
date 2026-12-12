@@ -84,7 +84,7 @@ export function NumbersView() {
   return (
     <section className="numbers-view" aria-labelledby="numbers-heading">
       <div className="section-head numbers-head">
-        <h2 id="numbers-heading">Numbers</h2>
+        <h1 id="numbers-heading" className="page-title">Numbers</h1>
         <div className="numbers-actions">
           <div className="segmented numbers-range" role="group" aria-label="Time range">
             {RANGES.map((r) => (

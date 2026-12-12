@@ -147,7 +147,7 @@ export function IdeasView() {
   return (
     <section aria-labelledby="ideas-heading">
       <div className="section-head">
-        <h2 id="ideas-heading">Idea map</h2>
+        <h1 id="ideas-heading" className="page-title">Idea map</h1>
         <a className="ghost small" href="#categories">
           <ArrowLeft size={14} />
           Categories

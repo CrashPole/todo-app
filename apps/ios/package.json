@@ -1,0 +1,20 @@
+{
+  "name": "@kuteos/ios",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The iPhone app: Capacitor around apps/web, plus a Share Extension",
+  "scripts": {
+    "build": "KUTEOS_WEB_BASE=/ npm run build -w @kuteos/web --prefix ../.. && cap sync ios",
+    "open": "cap open ios",
+    "iphone": "bash scripts/install-iphone.sh"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  }
+}

@@ -15,6 +15,8 @@ export type PushSupport =
   | 'no-key'
   /** The desktop app: no web push there. */
   | 'desktop'
+  /** The iPhone app: no web push there, and a free Apple account can't send native push. */
+  | 'iphone-app'
   /** iPhone or iPad in a Safari tab: push only works in the Home Screen app. */
   | 'ios-install'
   /** This browser has no web push. */
@@ -25,6 +27,7 @@ export type PushSupport =
 export interface PushEnvironment {
   vapidKey: string
   isDesktop: boolean
+  isNativeApp?: boolean
   hasServiceWorker: boolean
   hasPushManager: boolean
   hasNotification: boolean
@@ -36,6 +39,7 @@ export interface PushEnvironment {
 /** Whether reminders can be turned on here, and if not, why. */
 export function pushSupport(env: PushEnvironment): PushSupport {
   if (env.isDesktop) return 'desktop'
+  if (env.isNativeApp) return 'iphone-app'
   if (!keyBytes(env.vapidKey)) return 'no-key'
   if (env.isIos && !env.standalone) return 'ios-install'
   if (!env.hasServiceWorker || !env.hasPushManager || !env.hasNotification) return 'unsupported'
@@ -133,6 +137,8 @@ export function supportText(support: Exclude<PushSupport, 'ok'>): string {
       return "Reminders aren't set up yet: the server's push keys still need to be added. Nothing to do on your side."
     case 'desktop':
       return "The desktop app can't show reminders yet. Turn them on in your browser or on your phone instead."
+    case 'iphone-app':
+      return "The iPhone app can't show reminders yet. Turn them on in the Home Screen web app from kuteos.com instead."
     case 'ios-install':
       return 'On iPhone and iPad, reminders work in the Home Screen app: tap Share, then Add to Home Screen, open Kuteos from there and turn them on.'
     case 'unsupported':

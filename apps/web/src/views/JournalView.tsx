@@ -184,7 +184,7 @@ function Editor({ entry, userId, onDone }: { entry: JournalRow | null; userId: s
   return (
     <section aria-labelledby="journal-heading">
       <div className="section-head">
-        <h2 id="journal-heading">{entry ? 'Edit entry' : 'Write'}</h2>
+        <h1 id="journal-heading" className="page-title">{entry ? 'Edit entry' : 'Write'}</h1>
         {entry ? (
           <button type="button" className="ghost small" onClick={onDone}>
             Close

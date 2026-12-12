@@ -170,7 +170,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - A manually triggered GitHub Actions workflow that builds the Windows and macOS installers.
   - Rust isn't installed on the build PC, so write it without building it locally. The first CI run and install test are `needs-you`.
   - Speech recognition may be missing in the desktop webview; fall back as in V1.
-- **N2 · `doing` (Mac thread, skip) · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime.
+- **N2 · `done` · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime. Built on the Mac (`apps/ios`) for a free Apple account and tried on an iPhone: shared links are saved and sorted into Read, and live text uses the iPhone's own speech recognition. Not built: reminders in the app (no push on a free account) and a quick-record shortcut.
 
 ### Fixes from the review
 - **F1 · `done` · Idea map polish.**

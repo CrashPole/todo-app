@@ -51,7 +51,7 @@ export function NowView() {
     <>
       <div className="now-intro">
         <header className="now-head">
-          <h1 className="now-title">To do</h1>
+          <h1 className="page-title">To do</h1>
           <span className="now-date">{todayHeading()}</span>
         </header>
       </div>

@@ -42,7 +42,7 @@ export function SettingsView() {
     return (
       <section aria-labelledby="settings-heading">
         <div className="section-head">
-          <h2 id="settings-heading">Settings</h2>
+          <h1 id="settings-heading" className="page-title">Settings</h1>
         </div>
         <p className="empty">
           {fresh ? "Settings aren't available yet. The database migration needs to be applied first." : 'Loading…'}
@@ -66,7 +66,7 @@ function SettingsForm() {
   return (
     <section aria-labelledby="settings-heading" className="settings">
       <div className="section-head">
-        <h2 id="settings-heading">Settings</h2>
+        <h1 id="settings-heading" className="page-title">Settings</h1>
       </div>
 
       <div className="settings-group">

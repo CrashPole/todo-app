@@ -6,6 +6,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isDesktop } from '../lib/desktop.ts'
+import { isNativeApp } from '../lib/native.ts'
 import { toTimeInput } from '../lib/profile.ts'
 import {
   deviceLabel,
@@ -35,6 +36,7 @@ function environmentSupport(): PushSupport {
   return pushSupport({
     vapidKey: VAPID_PUBLIC_KEY,
     isDesktop,
+    isNativeApp,
     hasServiceWorker: !!nav && 'serviceWorker' in nav,
     hasPushManager: typeof window !== 'undefined' && 'PushManager' in window,
     hasNotification: typeof Notification !== 'undefined',

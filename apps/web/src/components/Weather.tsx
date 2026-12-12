@@ -359,7 +359,7 @@ export function WeatherView() {
   return (
     <section className="wx-view" aria-labelledby="wx-view-heading">
       <div className="section-head">
-        <h2 id="wx-view-heading">Rain and weather</h2>
+        <h1 id="wx-view-heading" className="page-title">Rain and weather</h1>
         <a className="muted small" href="#today">
           Today
         </a>

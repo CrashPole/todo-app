@@ -19,6 +19,7 @@ import { Camera, ImagePlus, Link2, Mic, Square, X } from 'lucide-react'
 import { CAPTURE_EVENT, isDesktop } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
 import { loadDraft, saveDraft } from '../lib/draft.ts'
+import { SHARE_EVENT } from '../lib/native.ts'
 import { claimShare, mergeShare } from '../lib/share.ts'
 import { addCapture, addPhotoCapture, addVoiceCapture, useAppState } from '../lib/store.ts'
 import { addPhotos, hasWebcam, imageFiles, MAX_PHOTOS, PHOTO_UNREADABLE, shrinkPhoto, tooManyNotice } from '../lib/photo.ts'
@@ -124,6 +125,19 @@ export function DumpBox({ autoFocus }: { autoFocus?: boolean }) {
     setPhotos([])
     setOwner(userId)
   }, [userId])
+  useEffect(() => {
+    // Shared in while the box is open (the iPhone app, coming back to the front).
+    if (!userId || owner !== userId) return
+    const onShare = () => {
+      const shared = claimShare(sessionStorage)
+      if (!shared) return
+      fromShare.current = true
+      setText((draft) => mergeShare(draft, shared))
+      setInfo('Shared into the box. Save it when it looks right.')
+    }
+    window.addEventListener(SHARE_EVENT, onShare)
+    return () => window.removeEventListener(SHARE_EVENT, onShare)
+  }, [userId, owner])
   useEffect(() => {
     if (!userId || owner !== userId) return
     try {

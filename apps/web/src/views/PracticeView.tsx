@@ -33,7 +33,7 @@ export function PracticeView() {
     <>
       <section aria-labelledby="practice-heading">
         <div className="section-head">
-          <h2 id="practice-heading">Habits and routines</h2>
+          <h1 id="practice-heading" className="page-title">Habits and routines</h1>
           <span className="muted small">Tick the ones you do by hand</span>
         </div>
         {list.length === 0 && ready && <p className="empty">No habits yet.</p>}

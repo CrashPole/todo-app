@@ -168,7 +168,7 @@ export function PapersView() {
   return (
     <section aria-labelledby="papers-heading">
       <div className="section-head">
-        <h2 id="papers-heading">Today's paper</h2>
+        <h1 id="papers-heading" className="page-title">Today's paper</h1>
       </div>
       {empty || status.kind === 'no-interests' ? (
         <NoInterests />
