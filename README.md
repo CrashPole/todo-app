@@ -3,11 +3,13 @@
 A brain-dump life organiser, live at [kuteos.com](https://kuteos.com). Type or speak everything on
 your mind; Kuteos saves it, sorts it into tasks, ideas, notes, articles and jobs across your life
 categories (Work, Business ideas, Academia, Personal errands, For Aysegul, For others), and shows how
-ideas connect. Runs in the browser, and later as iPhone, Mac and Windows apps, all synced.
+ideas connect. Runs in the browser and, once built, as Mac and Windows apps (`apps/desktop`); an
+iPhone app is still to come. All synced.
 
-**Status:** Kuteos 2 is being built on the `kuteos-2` branch. Its preview will run at
+**Status:** Kuteos 2 is being built on the `kuteos-2` branch. Its preview runs at
 `kuteos.com/next/`. kuteos.com itself still serves the classic app (`classic/`) until switch-over.
-The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md). Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY.md). Gemini can carry on with them too; see [AGENTS.md](AGENTS.md).
+The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md), with what is done and what is left.
+Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY.md). Gemini can carry on with them too; see [AGENTS.md](AGENTS.md).
 
 ## Layout
 
@@ -16,11 +18,14 @@ The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md). Phases 2 onwa
 | `apps/web/` | The Kuteos 2 app: Vite + React + TypeScript. The same code is wrapped for iOS and desktop later. |
 | `apps/desktop/` | The Mac and Windows app: a Tauri wrapper around `apps/web`. Its [README](apps/desktop/README.md) explains how to build the installers. |
 | `packages/core/` | The shared contract: item kinds (`src/kinds/`), default categories, row types, and the AI sorter's output schema. |
-| `supabase/migrations/` | Database tables, Row Level Security and the private `voice` bucket. |
-| `supabase/functions/` | Edge Functions (the AI sorter comes in phase 1). `_shared/sorter-contract.json` is generated from `packages/core`; `_shared/link-reader/` reads web pages for saved links; `embed/` and `_shared/embedding/` prepare items for "related" search with Supabase's free built-in model. |
+| `supabase/migrations/` | Database tables, Row Level Security, the private `voice` bucket, the daily sorting limit and the "related items" search. |
+| `supabase/functions/` | Edge Functions. `process-capture/` is the AI sorter (see its [README](supabase/functions/process-capture/README.md)); `embed/` prepares items for "related" search with Supabase's free built-in model. Shared code in `_shared/`: `sorter-contract.json` (generated from `packages/core`), `link-reader/` (reads web pages for saved links) and `embedding/`. |
 | `supabase/tests/` | Applies the migrations to an in-memory Postgres and checks that users only see their own data. |
 | `supabase/policies/` | SQL for the classic app's shared grocery and guest lists. |
 | `classic/` | The classic Kuteos app (plain JS), unchanged. |
+| `docs/` | The plan ([PLAN.md](docs/PLAN.md)) and how the nightly build runs work ([NIGHTLY.md](docs/NIGHTLY.md)). |
+| `scripts/` | `nightly-lock.mjs`, the lock that lets only one build run work at a time. |
+| `.github/workflows/` | `desktop.yml`, which builds the Mac and Windows installers when started by hand. |
 
 ## Commands
 
@@ -28,7 +33,10 @@ The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md). Phases 2 onwa
 npm install
 npm run dev              # Kuteos 2 dev server
 npm run build            # Kuteos 2 production build (apps/web/dist)
-npm test                 # core tests + database tests
+npm test                 # core tests + web tests + database tests
+npm run test:functions   # Edge Function tests (Deno, fetched through npx; no network calls to AI)
+npm run check:functions  # type-check the Edge Functions
+npm run sorter:samples   # runs the sample dumps through the real sorter (calls a paid API; asks first)
 npm run gen:schema       # regenerate the sorter contract after changing a kind
 npm run deploy:next      # publish Kuteos 2 to kuteos.com/next/
 npm run classic:dev      # classic app dev server
@@ -46,7 +54,8 @@ npm run deploy:classic   # publish the classic app to kuteos.com (keeps /next/)
 
 Project `yvlkkgaywihcjndfibca` (shared with the classic app, which uses the `todos`,
 `grocery_shares` and `guest_shares` tables). Kuteos 2 adds `categories`, `captures`, `items`,
-`item_links`, `item_events`, the `match_items` search function and the `voice` storage bucket.
+`item_links`, `item_events`, `sorter_usage` (the daily sorting count, used by `take_sort_slot`), the
+`match_items` search function and the `voice` storage bucket.
 
 ## History
 
