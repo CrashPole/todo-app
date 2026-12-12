@@ -185,12 +185,13 @@ The owner wants no recurring AI bill, including when family and friends use the 
 ### Gaps found by comparing the plan with the code (12 December)
 P1, P2, P3, P5, P6, P7 and P8 are being built in the daytime; they are added here once merged.
 
-- **P4 · `todo` · after P2 and P6 are `done` here · Manage categories.**
+- **P4 · `doing` (daytime thread, skip) · Manage categories.**
   - In Categories: add, rename, recolour and archive a category, and bring back a dismissed or archived one.
   - In Reading: create reading categories by hand (scope `reading`), so articles aren't all "Unfiled" until the AI suggests one. Don't add default reading categories: that changes the core contract and needs the owner.
   - Tests for any new logic.
-- **P9 · `todo` · after P1 is `done` here · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
-- **P10 · `todo` · A draft per account.** The unsent dump draft is saved under one key for everyone on the device (`kuteos.draft` in `DumpBox.tsx`). Key it by user, and move an old draft over once.
+- **P9 · `doing` (daytime thread, skip) · Smaller first download.** The app is one 614 kB script. Load the views that aren't the first screen (Ideas, Reading, Jobs, Dumps) on demand, keep the offline app shell working, and check the PWA still precaches what it needs.
+- **P10 · `doing` (daytime thread, skip) · A draft per account.** The unsent dump draft is saved under one key for everyone on the device (`kuteos.draft` in `DumpBox.tsx`). Key it by user, and move an old draft over once.
+- **P11 · `todo` · Share to Kuteos.** The plan says you can share a link into Kuteos; there is no way to yet. Add a PWA `share_target` (GET, title/text/url) to the manifest in `apps/web/vite.config.ts`, and when the app opens with shared values, put them in the dump box as a link dump (`source` `share`) for the user to send, without sending it on its own. Works signed out too: keep the shared text until sign-in. Unit-test the parsing. Gemini is restyling the app in parallel, so keep layout and CSS changes to the minimum.
 
 ### Design overhaul (Gemini)
 The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, warm and personal, something you open in the morning and at night by choice. Think beyond productivity-app conventions. Constraints that stay: every feature keeps working; phone first, and good on a computer; light and dark; accessible (contrast, focus, screen readers, reduced motion); no heavy UI libraries; the tests keep passing.
