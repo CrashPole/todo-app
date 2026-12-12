@@ -98,6 +98,7 @@ The AI's output schema is generated from the registry. Adding a feature later th
    - Mac and Windows through Tauri: global shortcut for quick capture, tray icon
    - the Windows installer is built by GitHub Actions
 6. **Switch-over** (not done; needs the user): the new app goes to the kuteos.com root and the old app to `/classic/` with redirects.
+7. **Life organiser** (planned): a Today dashboard, practices with streaks (meditation, gratitude, journal, habits), quotes, news, research papers, a shelf of books and podcasts, Strava, and numbers. See [LIFE.md](LIFE.md).
 
 ## What the user needs to set up (with costs)
 - **Gemini API key**, from Google AI Studio / Google Cloud (default sorter, `gemini-3.8-flash`, covered by Google plan cloud credit with a spending cap). An **Anthropic API key** is optional and only needed if switching `SORTER_PROVIDER=claude` (Opus 5.5 costs about 5–10¢ per dump).

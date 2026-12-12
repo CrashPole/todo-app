@@ -204,6 +204,28 @@ The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, war
 - **D3 · `done` · Design system.** Turn Warm Rooms into tokens in `apps/web/src/style.css` (colour, type, spacing, radius, shadow, motion) and the shared components (buttons, chips, cards, fields, tabs). Put the new logo in as the header mark, favicon and PWA icons (`apps/web/public/`, with every size the manifest names). Every view still works.
 - **D4 · `gemini` · after D3 · Views.** Restyle Now, capture and the review tray first, then Categories and the Idea map, then Reading, Jobs and Dumps; one view group per run, checked at 375 px and 1280 px wide, light and dark.
 
+### Life organiser
+The plan is [LIFE.md](LIFE.md); read it before any of these. A chunk that adds a migration or an Edge Function writes and tests it here; the Claude thread applies or deploys it after merging (runs never run `supabase`). Keep journal and gratitude text away from the AI sorter and any outside service.
+
+- **D5 · `gemini` · after D4 · Design Today, Practice and Numbers.** Warm Rooms mockups at phone and desktop size, light and dark, of the Today dashboard (every block in LIFE.md), the five-tab bar, Meditate (timer and calendar), Gratitude, Journal and Numbers: `docs/design/life-*.html`, self-contained. Don't change the app.
+- **H1 · `todo` · Settings.** Migration for `profiles` (one row per user: time zone, morning and evening times, research interests, news feeds, notification choices), RLS like the other tables, database tests. Store functions, and a Settings screen behind the account button; time zone defaults to the device's.
+- **H2 · `todo` · Habits and streaks.** Migration for `habits` and `habit_logs` as in LIFE.md, with RLS and database tests; the built-in habits (Meditate, Gratitude, Journal, Run, Read) are created for a user on first open. Streak, longest streak, totals and per-day series in `packages/core`, pure, with thorough tests: time zones, daylight saving, weekly targets, rest days, gaps.
+- **H3 · `todo` · after H1 and H2 · Five tabs and a first Today.** Today, Do, Read, Practice, Numbers as in LIFE.md. Do holds Now, Categories (and the Idea map), Jobs and Dumps; Read holds Reading. Today shows the greeting, capture, the next three things, and today's habits to tick. Every old `#` link still lands somewhere sensible. Use D5's design if it's merged; otherwise the current styles.
+- **M1 · `todo` · after H3 · Meditate.** Timer (presets, warm-up, interval bells, Web Audio bells, wake lock, counts from the start time), sessions saved to `habit_logs`, a calendar of minutes per day, streak and totals; add a session by hand. Today's meditation streak opens it.
+- **GR1 · `todo` · after H3 · Gratitude.** "Three good things" card, saved privately, streak; read back past weeks.
+- **J1 · `todo` · after H3 · Journal.** Forms Diary, Affirmations, Short story, Free write; optional prompt of the day; word count; streak. Private: never sent to the sorter; a "sort this into tasks" button sends one entry only when tapped.
+- **R1 · `todo` · after M1, GR1 and J1 · Routines and reminders.** Morning and evening routines from the habits; the reminder strip and "2 of 4 done" on Today; evening order as in LIFE.md.
+- **Q1 · `todo` · after H3 · Quotes.** Kind `quote` in `packages/core` (text, author, source, link) so the sorter files quotes from dumps; a Quotes page in Read with quick paste; quote of the day (same on every device that day, least recently shown first, favourites more often) on Today.
+- **PA1 · `todo` · after H1 and H3 · Papers.** Edge Function that searches OpenAlex and arXiv for recent papers on the interests in `profiles`, ranks them with the existing embedding model, and stores one pick per day (`paper_picks`); Papers page in Read; save, skip and "more like this" feed back into the ranking. Network mocked in tests.
+- **NW1 · `todo` · after H1 and H3 · News.** Choose publishers (RSS or Atom URLs, with a few suggestions); an Edge Function reads the feeds a few times a day into a shared cache; headlines on Today and a News page in Read; save a headline to the reading list. Network mocked in tests.
+- **E1 · `todo` · after R1 and Q1 · Morning picks and encouragement.** Article of the day from the reading list; the encouragement line from real numbers and the owner's quotes (templates); "This week in numbers" on Today.
+- **B1 · `todo` · after Q1 · Shelf.** Kind `book` (book, podcast, audiobook; want, reading, done); Shelf page in Read; a weekly suggestion with its reason, checked against Open Library or the Apple Podcasts directory so it's always a real title.
+- **ST1 · `needs-you` · Strava app.** The owner creates an API application at strava.com/settings/api and gives Claude the client id and secret for Supabase secrets.
+- **ST2 · `todo` · after ST1 and H2 · Strava.** Connect with Strava (OAuth through an Edge Function; tokens only on the server), sync runs into an `activities` table and `habit_logs`, weekly streak and km on Today, Strava's required button and mark.
+- **K1 · `todo` · after M1 · Numbers.** The Numbers tab: a chart per habit and area, 7 days, 30 days, 12 months, plain SVG; CSV export of every log.
+- **K2 · `todo` · after K1 and J1 · Weekly review.** On Sundays: the week's numbers and a short journal prompt.
+- **W1 · `todo` · after R1 · Notifications.** Morning reminder at the owner's time: web push (VAPID keys as secrets, subscriptions table, a scheduled Edge Function) and desktop notifications.
+
 ### Phase 6
 - **S1 · `needs-you` · Switch-over.** The new app moves to the root and the old app to `/classic/`.
 
