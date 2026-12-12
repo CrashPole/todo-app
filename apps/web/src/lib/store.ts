@@ -11,6 +11,8 @@ import type {
   CaptureRow,
   CategoryRow,
   GratitudeRow,
+  JournalForm,
+  JournalRow,
   HabitLogRow,
   HabitRow,
   ItemLinkRow,
@@ -23,6 +25,7 @@ import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
 import { categoryPatch, cleanCategoryName, nextCategorySort } from './categories.ts'
 import { cleanLines, GRATITUDE_DAYS, GRATITUDE_SOURCE, sameLines } from './gratitude.ts'
+import { cleanEntry, entryAsDump, firstOfDay, JOURNAL_DAYS, JOURNAL_SOURCE } from './journal.ts'
 import { embedAll, type EmbedResult } from './embed.ts'
 import {
   CAPTURE_PAGE,
@@ -77,6 +80,8 @@ export interface State {
   habitLogs: HabitLogRow[]
   /** Gratitude entries of the last GRATITUDE_DAYS days, newest first. Private: only ever read and written here. */
   gratitude: GratitudeRow[]
+  /** Journal entries of the last JOURNAL_DAYS days, newest first. Private: only ever read and written here. */
+  journal: JournalRow[]
   /** Settings. Null until loaded, or if the server doesn't have the profiles table yet. */
   profile: ProfileRow | null
   /** Data (cached or fresh) is in. */
@@ -102,6 +107,7 @@ const EMPTY: State = {
   habits: [],
   habitLogs: [],
   gratitude: [],
+  journal: [],
   profile: null,
   ready: false,
   fresh: false,
@@ -123,6 +129,8 @@ let channel: RealtimeChannel | null = null
 let habitChannel: RealtimeChannel | null = null
 /** Likewise for gratitude entries, so a server without that migration still syncs the rest. */
 let gratitudeChannel: RealtimeChannel | null = null
+/** And for journal entries. */
+let journalChannel: RealtimeChannel | null = null
 let lastRefresh = 0
 
 function setState(next: Partial<State>) {
@@ -154,7 +162,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    const { userId, ready, categories, items, captures, links, habits, habitLogs, gratitude, profile } = state
+    const { userId, ready, categories, items, captures, links, habits, habitLogs, gratitude, journal, profile } = state
     if (!userId || !ready) return
     void writeSnapshot(userId, {
       categories,
@@ -164,6 +172,7 @@ function scheduleSave() {
       habits,
       habitLogs,
       gratitude,
+      journal,
       profile,
       savedAt: new Date().toISOString(),
     })
@@ -192,6 +201,7 @@ export function openUser(userId: string): void {
       habits: snapshot.habits ?? [],
       habitLogs: snapshot.habitLogs ?? [],
       gratitude: snapshot.gratitude ?? [],
+      journal: snapshot.journal ?? [],
       profile: snapshot.profile ?? null,
       ready: true,
     })
@@ -221,10 +231,11 @@ function reset() {
   clearTimeout(saveTimer)
   clearTimeout(offlineTimer)
   clearTimeout(retryTimer)
-  for (const ch of [channel, habitChannel, gratitudeChannel]) if (ch) void supabase.removeChannel(ch)
+  for (const ch of [channel, habitChannel, gratitudeChannel, journalChannel]) if (ch) void supabase.removeChannel(ch)
   channel = null
   habitChannel = null
   gratitudeChannel = null
+  journalChannel = null
   window.removeEventListener('online', onWake)
   document.removeEventListener('visibilitychange', onWake)
   state = EMPTY
@@ -433,6 +444,22 @@ async function fetchGratitude(): Promise<GratitudeRow[] | null> {
   return data as GratitudeRow[]
 }
 
+/** Journal entries of the last JOURNAL_DAYS days; null while the server doesn't have the table yet. */
+async function fetchJournal(): Promise<JournalRow[] | null> {
+  const since = addDays(habitToday(), -JOURNAL_DAYS)
+  const { data, error } = await supabase
+    .from('journal_entries')
+    .select('*')
+    .gte('local_date', since)
+    .order('local_date', { ascending: false })
+    .order('created_at', { ascending: false })
+  if (error) {
+    if (isMissingTable(error)) return null
+    throw error
+  }
+  return data as JournalRow[]
+}
+
 async function fetchProfile(): Promise<ProfileRow | null> {
   const { data, error } = await supabase.from('profiles').select('*').maybeSingle()
   if (error) throw error
@@ -518,13 +545,14 @@ async function doRefresh(): Promise<void> {
   const userId = state.userId
   if (!userId) return
   try {
-    let [categories, items, dumps, links, habitData, gratitude, profile] = await Promise.all([
+    let [categories, items, dumps, links, habitData, gratitude, journal, profile] = await Promise.all([
       fetchCategories(),
       fetchItems(),
       fetchCaptures(oldestCapture(state.captures)),
       fetchLinks(),
       fetchHabitData(),
       fetchGratitude(),
+      fetchJournal(),
       loadProfile(),
     ])
     if (gen !== generation) return
@@ -537,6 +565,7 @@ async function doRefresh(): Promise<void> {
     if (gratitude && !gratitudeChannel && channel) {
       gratitudeChannel = subscribe(userId, GRATITUDE_TABLES, 'kuteos-gratitude')
     }
+    if (journal && !journalChannel && channel) journalChannel = subscribe(userId, JOURNAL_TABLES, 'kuteos-journal')
     setState({
       categories,
       items,
@@ -546,6 +575,7 @@ async function doRefresh(): Promise<void> {
       habits: habitData?.habits ?? [],
       habitLogs: habitData?.logs ?? [],
       gratitude: gratitude ?? [],
+      journal: journal ?? [],
       profile: profile === undefined ? state.profile : newerProfile(state.profile, profile),
       ready: true,
       fresh: true,
@@ -571,7 +601,7 @@ async function doRefresh(): Promise<void> {
 // Realtime
 // ---------------------------------------------------------------------------
 
-type Table = 'items' | 'captures' | 'categories' | 'links' | 'habits' | 'habitLogs' | 'gratitude'
+type Table = 'items' | 'captures' | 'categories' | 'links' | 'habits' | 'habitLogs' | 'gratitude' | 'journal'
 /** The database's names, where they differ. */
 const TABLES: Partial<Record<Table, string>> = {
   items: 'items',
@@ -585,6 +615,9 @@ const HABIT_TABLES: Partial<Record<Table, string>> = {
 }
 const GRATITUDE_TABLES: Partial<Record<Table, string>> = {
   gratitude: 'gratitude_entries',
+}
+const JOURNAL_TABLES: Partial<Record<Table, string>> = {
+  journal: 'journal_entries',
 }
 type Row = { id: string; updated_at?: string }
 
@@ -617,8 +650,8 @@ function subscribe(userId: string, tables = TABLES, topic = 'kuteos'): RealtimeC
   }
   ch.subscribe((status) => {
     if (!main) {
-      if ((habitChannel === ch || gratitudeChannel === ch) && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
-        console.warn('Kuteos: habit or gratitude sync', status)
+      if ((habitChannel === ch || gratitudeChannel === ch || journalChannel === ch) && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+        console.warn('Kuteos: habit, gratitude or journal sync', status)
       }
       return
     }
@@ -1556,4 +1589,91 @@ export async function deleteGratitude(id: string): Promise<void> {
   for (const log of state.habitLogs.filter((l) => l.ref_id === id && l.source === GRATITUDE_SOURCE)) {
     await unlogHabit(log.habit_id, { logId: log.id })
   }
+}
+
+// ---------------------------------------------------------------------------
+// Journal: private entries in four forms, many a day. Never sent to the sorter or any
+// outside service; only "sort this into tasks" copies one entry into a normal dump, and
+// only when the owner taps it. Saving logs the built-in Journal habit once per day.
+// ---------------------------------------------------------------------------
+
+export interface JournalInput {
+  form: JournalForm
+  title: string
+  body: string
+  prompt: string | null
+}
+
+/** Saves a new entry (dated `date`, today by default), or changes the one given by `id`. Resolves to whether it was saved. */
+export async function saveJournal(input: JournalInput, options: { id?: string; date?: string } = {}): Promise<boolean> {
+  const userId = state.userId
+  const clean = cleanEntry(input)
+  if (!userId || !clean) return false
+  const gen = generation
+  const existing = options.id ? state.journal.find((j) => j.id === options.id) : undefined
+  if (options.id && !existing) return false
+  const now = new Date().toISOString()
+  const row: JournalRow = existing
+    ? { ...existing, form: input.form, ...clean, updated_at: now }
+    : {
+        id: uuid(),
+        user_id: userId,
+        local_date: options.date ?? habitToday(),
+        form: input.form,
+        ...clean,
+        created_at: now,
+        updated_at: now,
+      }
+  setState({
+    journal: existing
+      ? state.journal.map((j) => (j.id === row.id ? row : j))
+      : [row, ...state.journal].sort((a, b) => (a.local_date === b.local_date ? 0 : a.local_date < b.local_date ? 1 : -1)),
+  })
+  const fields = { form: row.form, title: row.title, body: row.body, prompt: row.prompt, word_count: row.word_count }
+  const query = existing
+    ? supabase.from('journal_entries').update(fields).eq('id', row.id)
+    : supabase.from('journal_entries').insert({ id: row.id, local_date: row.local_date, ...fields })
+  const { data, error } = await query.select('*').single()
+  if (gen !== generation) return false
+  if (error) {
+    await rollback("Couldn't save your journal entry", error)
+    return false
+  }
+  const saved = data as JournalRow
+  upsertRow('journal', saved as unknown as Record<string, unknown>)
+  await logJournalHabit(saved.local_date, gen)
+  return true
+}
+
+/** Makes sure the Journal habit has one log for the day (value 1), pointing at the day's first entry. */
+async function logJournalHabit(date: string, gen: number): Promise<void> {
+  const habit = state.habits.find((h) => h.key === 'journal' && !h.archived_at)
+  if (!habit || gen !== generation) return
+  if (state.habitLogs.some((l) => l.habit_id === habit.id && l.local_date === date && l.value > 0)) return
+  const first = firstOfDay(state.journal, date)
+  if (!first) return
+  await logHabit(habit.id, { date, value: 1, source: JOURNAL_SOURCE, refId: first.id })
+}
+
+/** Deletes an entry; when it was the last of its day, takes back that day's habit log. */
+export async function deleteJournal(id: string): Promise<void> {
+  const entry = state.journal.find((j) => j.id === id)
+  if (!entry) return
+  setState({ journal: state.journal.filter((j) => j.id !== id) })
+  const { error } = await supabase.from('journal_entries').delete().eq('id', id)
+  if (error) {
+    await rollback("Couldn't delete that entry", error)
+    return
+  }
+  if (state.journal.some((j) => j.local_date === entry.local_date)) return
+  for (const log of state.habitLogs.filter((l) => l.source === JOURNAL_SOURCE && l.local_date === entry.local_date)) {
+    await unlogHabit(log.habit_id, { logId: log.id })
+  }
+}
+
+/** Sends one entry's text, as a normal text dump, to be sorted into tasks. Only ever called from a confirmed tap. */
+export async function sortJournalEntry(id: string): Promise<AddResult | null> {
+  const entry = state.journal.find((j) => j.id === id)
+  if (!entry) return null
+  return addCapture(entryAsDump(entry))
 }
