@@ -8,6 +8,22 @@ const base = process.env.KUTEOS_WEB_BASE || '/next/'
 
 export default defineConfig({
   base,
+  build: {
+    rolldownOptions: {
+      output: {
+        // Keep stable libraries in their own cacheable chunks so app updates only re-download
+        // the small changed view/app bundles, and no single script stays over 500 kB.
+        codeSplitting: {
+          minSize: 4000,
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     // Installable app ("Add to Home Screen" on iPhone) with an offline app shell.
