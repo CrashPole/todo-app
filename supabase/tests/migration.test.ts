@@ -168,7 +168,8 @@ describe('Kuteos 2 migration', () => {
   it('publishes the live tables to Realtime', async () => {
     const rows = (await db.query<{ tablename: string }>(
       `select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows
-    expect(rows.map((r) => r.tablename)).toEqual(['captures', 'categories', 'item_links', 'items'])
+    expect(rows.map((r) => r.tablename)).toEqual(
+      ['captures', 'categories', 'habit_logs', 'habits', 'item_links', 'items'])
   })
 })
 
@@ -209,5 +210,82 @@ describe('daily sorting limit', () => {
   it('starts again the next day', async () => {
     await db.exec('update sorter_usage set day = day - 1')
     expect(await take(A, 2)).toBe(true)
+  })
+})
+
+describe('habits and habit logs', () => {
+  let meditate: string
+
+  it('lets a user add habits and log them, defaulting to them', async () => {
+    const [habit] = await as<{ id: string; user_id: string; cadence: string; routine: string; source: string }>(A,
+      `insert into habits (key, name, unit, routine, source) values ('meditate', 'Meditate', 'minutes', 'morning', 'auto')
+       returning id, user_id, cadence, routine, source`)
+    expect(habit).toMatchObject({ user_id: A, cadence: 'daily', routine: 'morning', source: 'auto' })
+    meditate = habit.id
+    const [log] = await as<{ user_id: string; value: string; source: string }>(A,
+      `insert into habit_logs (habit_id, local_date, value) values ($1, '2026-12-12', 10) returning user_id, value, source`,
+      [meditate])
+    expect(log.user_id).toBe(A)
+    expect(Number(log.value)).toBe(10)
+    expect(log.source).toBe('manual')
+    const [{ value }] = await as<{ value: string }>(A,
+      `insert into habit_logs (habit_id, local_date) values ($1, '2026-12-11') returning value`, [meditate])
+    expect(Number(value)).toBe(1)
+  })
+
+  it('keeps one built-in of each key per user, but any number of own habits', async () => {
+    await expect(as(A, `insert into habits (key, name) values ('meditate', 'Again')`)).rejects.toThrow(/duplicate key/)
+    await as(A, `insert into habits (name) values ('Stretch'), ('No phone after 22:00')`)
+    await as(B, `insert into habits (key, name) values ('meditate', 'Meditate')`)
+    await expect(as(A, `insert into habits (key, name) values ('dance', 'Dance')`)).rejects.toThrow(/check constraint/)
+    await expect(as(A, `insert into habits (name, cadence) values ('x', 'monthly')`)).rejects.toThrow(/check constraint/)
+  })
+
+  it("hides one user's habits and logs from another user and from anon", async () => {
+    const theirs = await as<{ user_id: string }>(B, 'select user_id from habits')
+    expect(theirs).toHaveLength(1)
+    expect(theirs.every((r) => r.user_id === B)).toBe(true)
+    expect(await as(B, 'select * from habit_logs')).toHaveLength(0)
+    await expect(as(null, 'select * from habits')).rejects.toThrow(/permission denied/)
+    await expect(as(null, 'select * from habit_logs')).rejects.toThrow(/permission denied/)
+  })
+
+  it('stops another user changing, deleting or planting rows', async () => {
+    expect(await as(B, `update habits set name = 'hacked' where id = $1 returning id`, [meditate])).toHaveLength(0)
+    expect(await as(B, `delete from habit_logs where habit_id = $1 returning id`, [meditate])).toHaveLength(0)
+    await expect(
+      as(B, `insert into habit_logs (user_id, habit_id, local_date) values ($1, $2, '2026-12-12')`, [A, meditate]),
+    ).rejects.toThrow(/row-level security/)
+    expect(await as(A, 'select * from habit_logs where habit_id = $1', [meditate])).toHaveLength(2)
+  })
+
+  it("won't let a log point at another user's habit", async () => {
+    await expect(
+      as(B, `insert into habit_logs (habit_id, local_date) values ($1, '2026-12-12')`, [meditate]),
+    ).rejects.toThrow(/foreign key/)
+  })
+
+  it('writes an automatic log once per session', async () => {
+    const ref = '22222222-2222-4222-8222-222222222222'
+    const insert = () =>
+      as(A, `insert into habit_logs (habit_id, local_date, value, source, ref_id)
+             values ($1, '2026-12-10', 20, 'meditation', $2)`, [meditate, ref])
+    await insert()
+    await expect(insert()).rejects.toThrow(/duplicate key/)
+  })
+
+  it('refuses negative values', async () => {
+    await expect(
+      as(A, `insert into habit_logs (habit_id, local_date, value) values ($1, '2026-12-12', -1)`, [meditate]),
+    ).rejects.toThrow(/check constraint/)
+  })
+
+  it('stamps updated_at, and deletes the logs with their habit', async () => {
+    await db.exec(`update habits set updated_at = '2000-01-01' where id = '${meditate}'`)
+    await as(A, `update habits set archived_at = now() where id = $1`, [meditate])
+    const [row] = await as<{ updated_at: Date }>(A, 'select updated_at from habits where id = $1', [meditate])
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
+    await as(A, 'delete from habits where id = $1', [meditate])
+    expect(await as(A, 'select * from habit_logs where habit_id = $1', [meditate])).toHaveLength(0)
   })
 })

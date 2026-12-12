@@ -102,3 +102,49 @@ export interface MatchedItem {
   category_id: Uuid | null
   similarity: number
 }
+
+// ---------------------------------------------------------------------------
+// Habits (supabase/migrations/*_habits.sql). Streaks and totals: habits.ts.
+// ---------------------------------------------------------------------------
+
+/** The built-in habits; the owner's own habits have no key. */
+export type BuiltInHabitKey = 'meditate' | 'gratitude' | 'journal' | 'run' | 'read'
+export type HabitCadence = 'daily' | 'weekly'
+export type HabitRoutine = 'morning' | 'evening' | 'any'
+
+export interface HabitRow {
+  id: Uuid
+  user_id: Uuid
+  key: BuiltInHabitKey | null
+  name: string
+  cadence: HabitCadence
+  /** Weekly habits: how much makes a week. Null means once. */
+  weekly_target: number | null
+  /** Whether weekly_target counts logs ('count': 3 runs) or adds up their values ('sum': 20 km). */
+  weekly_measure: 'count' | 'sum'
+  /** What a log's value is in: minutes, km, entries ... */
+  unit: string | null
+  routine: HabitRoutine
+  /** 'auto': filled in by the timer, an entry, Strava or reading; 'manual': ticked by hand. */
+  source: 'manual' | 'auto'
+  sort: number
+  archived_at: Timestamp | null
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface HabitLogRow {
+  id: Uuid
+  user_id: Uuid
+  habit_id: Uuid
+  /** The owner's own calendar day the habit was done on. */
+  local_date: DateOnly
+  /** Minutes, km, entries ...; 1 for a plain tick. */
+  value: number
+  /** 'manual', 'rest' (a rest day: keeps a daily streak, adds nothing), 'meditation', 'strava' ... */
+  source: string
+  /** The session, entry or activity the log came from. */
+  ref_id: Uuid | null
+  note: string | null
+  created_at: Timestamp
+}

@@ -1,5 +1,6 @@
 export * from './kinds/index.ts'
 export * from './categories.ts'
 export * from './sorter.ts'
+export * from './habits.ts'
 export type * from './db.ts'
 export { sorterContract } from './contract.ts'
