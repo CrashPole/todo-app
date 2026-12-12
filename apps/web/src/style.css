@@ -3007,3 +3007,186 @@ a.today-streak:hover {
   color: var(--muted, inherit);
 }
 /* ===== end Journal (J1) ===== */
+
+/* ===== Rain and weather (WX1) ===== */
+.wx-tile {
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.wx-tile > h2 {
+  margin-bottom: var(--space-1);
+}
+
+a.wx-open {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.wx-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.wx-head h2 {
+  font-size: var(--text-base);
+}
+
+.wx-now-text {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.wx-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.wx-bar {
+  fill: var(--accent);
+  opacity: 0.78;
+}
+
+.wx-guide {
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 4;
+}
+
+.wx-base {
+  stroke: var(--line-strong);
+}
+
+.wx-guide-label,
+.wx-time {
+  fill: var(--faint);
+  font-size: 9px;
+  font-family: var(--font-sans);
+}
+
+.wx-time {
+  fill: var(--muted);
+}
+
+.wx-now {
+  stroke: var(--warn-text);
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+.wx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.wx-credit {
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.wx-note {
+  margin: var(--space-2) 0 0;
+}
+
+.wx-picker {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  justify-items: start;
+}
+
+.wx-search {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.wx-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wx-results {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wx-place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.wx-sentence {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+
+.wx-view .muted {
+  margin-top: 0;
+}
+
+.wx-range {
+  display: inline-flex;
+  gap: 4px;
+  margin: var(--space-3) 0;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.wx-range button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.wx-range button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.wx-hours {
+  width: 100%;
+  margin-top: var(--space-4);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-hours th {
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+.wx-hours th,
+.wx-hours td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+/* ===== end Rain and weather (WX1) ===== */

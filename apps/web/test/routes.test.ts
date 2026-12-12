@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { doSubTab, parseRoute, practiceHref, readHref, routeKey, TAB_HREF } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
+  it('opens the weather detail from Today', () => {
+    expect(parseRoute('#weather')).toEqual({ tab: 'today', page: 'weather' })
+    expect(parseRoute('#today/weather')).toEqual({ tab: 'today', page: 'weather' })
+    expect(routeKey(parseRoute('#weather'))).toBe('today/weather')
+    expect(routeKey(parseRoute('#today'))).toBe('today')
+  })
+
   it('opens Today on an empty or unknown hash', () => {
     expect(parseRoute('')).toEqual({ tab: 'today' })
     expect(parseRoute('#')).toEqual({ tab: 'today' })

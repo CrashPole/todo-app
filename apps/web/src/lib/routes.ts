@@ -1,7 +1,7 @@
 // The five tabs and the pages inside them, and how a `#` link maps onto them.
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
-// #quotes opens the Quotes page in Read.
+// #quotes opens the Quotes page in Read. #weather opens the weather detail from Today.
 
 export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
 
@@ -19,6 +19,8 @@ export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
 export type Route =
   | { tab: 'today' }
+  /** The weather detail, opened from the Today tile. */
+  | { tab: 'today'; page: 'weather' }
   | { tab: 'do'; page: DoPage; sub: string | null }
   | { tab: 'read'; page: ReadPage; sub: string | null }
   | { tab: 'practice'; page: PracticePage }
@@ -52,7 +54,9 @@ export function parseRoute(hash: string): Route {
   const first = (head ?? '').toLowerCase()
   switch (first) {
     case 'today':
-      return { tab: 'today' }
+      return rest[0]?.toLowerCase() === 'weather' ? { tab: 'today', page: 'weather' } : { tab: 'today' }
+    case 'weather':
+      return { tab: 'today', page: 'weather' }
     case 'practice':
       return { tab: 'practice', page: practicePage(rest[0]) }
     case 'meditate':
@@ -116,5 +120,6 @@ export function practiceHref(page: PracticePage): string {
 export function routeKey(route: Route): string {
   if (route.tab === null) return route.page
   if (route.tab === 'do' || route.tab === 'read' || route.tab === 'practice') return `${route.tab}/${route.page}`
+  if (route.tab === 'today' && 'page' in route) return 'today/weather'
   return route.tab
 }

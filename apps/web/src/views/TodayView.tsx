@@ -1,10 +1,11 @@
 // Today, the new home: greeting, capture, the quote of the day, streaks, the next three things and today's
-// habits. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
+// habits, and the rain for the next two hours. Each block links through to its tab. Calm on purpose: no red, no counters shouting.
 import { useEffect, useMemo, useState } from 'react'
 import { DumpBox } from '../components/DumpBox.tsx'
 import { HabitList } from '../components/Habits.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import { PendingCaptures } from '../components/Tray.tsx'
+import { WeatherTile } from '../components/Weather.tsx'
 import { localDate } from '../lib/logic.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
 import { quoteCredit, quoteOfTheDay, quoteText } from '../lib/quotes.ts'
@@ -44,6 +45,8 @@ export function TodayView() {
 
       <DumpBox />
       <PendingCaptures />
+
+      <WeatherTile />
 
       {quote && (
         <section aria-label="Quote of the day">

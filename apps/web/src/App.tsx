@@ -32,6 +32,7 @@ import { QuotesView } from './views/QuotesView.tsx'
 import { ReadingView } from './views/ReadingView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
 import { TodayView } from './views/TodayView.tsx'
+import { WeatherView } from './components/Weather.tsx'
 
 type AuthState =
   | { status: 'loading' }
@@ -252,6 +253,8 @@ function Shell({ email }: { email: string }) {
           </>
         ) : route.tab === 'numbers' ? (
           <NumbersView />
+        ) : route.tab === 'today' && 'page' in route ? (
+          <WeatherView />
         ) : route.tab === null ? (
           <SettingsView />
         ) : (
