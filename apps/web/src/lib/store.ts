@@ -10,6 +10,7 @@ import { addDays, BUILT_IN_HABITS, cleanHabitName, DEFAULT_CATEGORIES, missingBu
 import type {
   CaptureRow,
   CategoryRow,
+  GratitudeRow,
   HabitLogRow,
   HabitRow,
   ItemLinkRow,
@@ -21,6 +22,7 @@ import { FunctionsHttpError, type RealtimeChannel } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { clearSnapshots, readSnapshot, writeSnapshot } from './cache.ts'
 import { categoryPatch, cleanCategoryName, nextCategorySort } from './categories.ts'
+import { cleanLines, GRATITUDE_DAYS, GRATITUDE_SOURCE, sameLines } from './gratitude.ts'
 import { embedAll, type EmbedResult } from './embed.ts'
 import {
   CAPTURE_PAGE,
@@ -73,6 +75,8 @@ export interface State {
   habits: HabitRow[]
   /** Habit logs from the last HABIT_LOG_DAYS days, newest first. */
   habitLogs: HabitLogRow[]
+  /** Gratitude entries of the last GRATITUDE_DAYS days, newest first. Private: only ever read and written here. */
+  gratitude: GratitudeRow[]
   /** Settings. Null until loaded, or if the server doesn't have the profiles table yet. */
   profile: ProfileRow | null
   /** Data (cached or fresh) is in. */
@@ -97,6 +101,7 @@ const EMPTY: State = {
   links: [],
   habits: [],
   habitLogs: [],
+  gratitude: [],
   profile: null,
   ready: false,
   fresh: false,
@@ -116,6 +121,8 @@ let channel: RealtimeChannel | null = null
  * the habits migration yet still syncs everything else.
  */
 let habitChannel: RealtimeChannel | null = null
+/** Likewise for gratitude entries, so a server without that migration still syncs the rest. */
+let gratitudeChannel: RealtimeChannel | null = null
 let lastRefresh = 0
 
 function setState(next: Partial<State>) {
@@ -147,7 +154,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    const { userId, ready, categories, items, captures, links, habits, habitLogs, profile } = state
+    const { userId, ready, categories, items, captures, links, habits, habitLogs, gratitude, profile } = state
     if (!userId || !ready) return
     void writeSnapshot(userId, {
       categories,
@@ -156,6 +163,7 @@ function scheduleSave() {
       links,
       habits,
       habitLogs,
+      gratitude,
       profile,
       savedAt: new Date().toISOString(),
     })
@@ -183,6 +191,7 @@ export function openUser(userId: string): void {
       links: snapshot.links ?? [],
       habits: snapshot.habits ?? [],
       habitLogs: snapshot.habitLogs ?? [],
+      gratitude: snapshot.gratitude ?? [],
       profile: snapshot.profile ?? null,
       ready: true,
     })
@@ -212,9 +221,10 @@ function reset() {
   clearTimeout(saveTimer)
   clearTimeout(offlineTimer)
   clearTimeout(retryTimer)
-  for (const ch of [channel, habitChannel]) if (ch) void supabase.removeChannel(ch)
+  for (const ch of [channel, habitChannel, gratitudeChannel]) if (ch) void supabase.removeChannel(ch)
   channel = null
   habitChannel = null
+  gratitudeChannel = null
   window.removeEventListener('online', onWake)
   document.removeEventListener('visibilitychange', onWake)
   state = EMPTY
@@ -408,6 +418,21 @@ async function seedHabits(habits: HabitRow[]): Promise<HabitRow[]> {
   return [...habits, ...(data as HabitRow[])].sort((a, b) => a.sort - b.sort)
 }
 
+/** Gratitude entries of the last GRATITUDE_DAYS days; null while the server doesn't have the table yet. */
+async function fetchGratitude(): Promise<GratitudeRow[] | null> {
+  const since = addDays(habitToday(), -GRATITUDE_DAYS)
+  const { data, error } = await supabase
+    .from('gratitude_entries')
+    .select('*')
+    .gte('local_date', since)
+    .order('local_date', { ascending: false })
+  if (error) {
+    if (isMissingTable(error)) return null
+    throw error
+  }
+  return data as GratitudeRow[]
+}
+
 async function fetchProfile(): Promise<ProfileRow | null> {
   const { data, error } = await supabase.from('profiles').select('*').maybeSingle()
   if (error) throw error
@@ -493,12 +518,13 @@ async function doRefresh(): Promise<void> {
   const userId = state.userId
   if (!userId) return
   try {
-    let [categories, items, dumps, links, habitData, profile] = await Promise.all([
+    let [categories, items, dumps, links, habitData, gratitude, profile] = await Promise.all([
       fetchCategories(),
       fetchItems(),
       fetchCaptures(oldestCapture(state.captures)),
       fetchLinks(),
       fetchHabitData(),
+      fetchGratitude(),
       loadProfile(),
     ])
     if (gen !== generation) return
@@ -508,6 +534,9 @@ async function doRefresh(): Promise<void> {
     lastRefresh = Date.now()
     const { captures, older } = keepOlderPages(dumps.captures, dumps.older, state.captures)
     if (habitData && !habitChannel && channel) habitChannel = subscribe(userId, HABIT_TABLES, 'kuteos-habits')
+    if (gratitude && !gratitudeChannel && channel) {
+      gratitudeChannel = subscribe(userId, GRATITUDE_TABLES, 'kuteos-gratitude')
+    }
     setState({
       categories,
       items,
@@ -516,6 +545,7 @@ async function doRefresh(): Promise<void> {
       links,
       habits: habitData?.habits ?? [],
       habitLogs: habitData?.logs ?? [],
+      gratitude: gratitude ?? [],
       profile: profile === undefined ? state.profile : newerProfile(state.profile, profile),
       ready: true,
       fresh: true,
@@ -541,7 +571,7 @@ async function doRefresh(): Promise<void> {
 // Realtime
 // ---------------------------------------------------------------------------
 
-type Table = 'items' | 'captures' | 'categories' | 'links' | 'habits' | 'habitLogs'
+type Table = 'items' | 'captures' | 'categories' | 'links' | 'habits' | 'habitLogs' | 'gratitude'
 /** The database's names, where they differ. */
 const TABLES: Partial<Record<Table, string>> = {
   items: 'items',
@@ -552,6 +582,9 @@ const TABLES: Partial<Record<Table, string>> = {
 const HABIT_TABLES: Partial<Record<Table, string>> = {
   habits: 'habits',
   habitLogs: 'habit_logs',
+}
+const GRATITUDE_TABLES: Partial<Record<Table, string>> = {
+  gratitude: 'gratitude_entries',
 }
 type Row = { id: string; updated_at?: string }
 
@@ -584,8 +617,8 @@ function subscribe(userId: string, tables = TABLES, topic = 'kuteos'): RealtimeC
   }
   ch.subscribe((status) => {
     if (!main) {
-      if (habitChannel === ch && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
-        console.warn('Kuteos: habit sync', status)
+      if ((habitChannel === ch || gratitudeChannel === ch) && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+        console.warn('Kuteos: habit or gratitude sync', status)
       }
       return
     }
@@ -1453,4 +1486,74 @@ export async function updateProfile(edit: ProfileEdit): Promise<void> {
     return rollback("Couldn't save your settings", error)
   }
   setProfile(data as ProfileRow)
+}
+
+// ---------------------------------------------------------------------------
+// Gratitude: three good things a day. Private (never sent to the sorter or any
+// outside service). Saving logs the built-in Gratitude habit for that date.
+// ---------------------------------------------------------------------------
+
+/** Saves today's entry (or `date`'s): adds it, or changes the lines of the one there. Resolves to whether it was saved. */
+export async function saveGratitude(rawLines: readonly string[], date: string = habitToday()): Promise<boolean> {
+  const userId = state.userId
+  const lines = cleanLines(rawLines)
+  if (!userId || !lines.length) return false
+  const gen = generation
+  const existing = state.gratitude.find((g) => g.local_date === date)
+  if (existing && sameLines(existing.lines, lines)) {
+    await logGratitudeHabit(existing, gen)
+    return true
+  }
+  const now = new Date().toISOString()
+  const row: GratitudeRow = existing
+    ? { ...existing, lines, updated_at: now }
+    : { id: uuid(), user_id: userId, local_date: date, lines, created_at: now, updated_at: now }
+  setState({
+    gratitude: existing
+      ? state.gratitude.map((g) => (g.id === row.id ? row : g))
+      : [row, ...state.gratitude].sort((a, b) => (a.local_date < b.local_date ? 1 : -1)),
+  })
+  const query = existing
+    ? supabase.from('gratitude_entries').update({ lines }).eq('id', row.id)
+    : supabase.from('gratitude_entries').insert({ id: row.id, local_date: date, lines })
+  const { data, error } = await query.select('*').single()
+  if (gen !== generation) return false
+  if (error) {
+    // The day's entry was made on another device a moment ago: show theirs, ask again.
+    if (!existing && isDuplicate(error)) {
+      setState({ gratitude: state.gratitude.filter((g) => g.id !== row.id) })
+      void refresh()
+      showToast('Today already has an entry from another device. Open it to add to it.')
+      return false
+    }
+    await rollback("Couldn't save your three good things", error)
+    return false
+  }
+  const saved = data as GratitudeRow
+  upsertRow('gratitude', saved as unknown as Record<string, unknown>)
+  await logGratitudeHabit(saved, gen)
+  return true
+}
+
+/** Makes sure the Gratitude habit has a log for the entry's day, pointing at the entry. */
+async function logGratitudeHabit(entry: GratitudeRow, gen: number): Promise<void> {
+  const habit = state.habits.find((h) => h.key === 'gratitude' && !h.archived_at)
+  if (!habit || gen !== generation) return
+  if (state.habitLogs.some((l) => l.habit_id === habit.id && l.ref_id === entry.id)) return
+  await logHabit(habit.id, { date: entry.local_date, source: GRATITUDE_SOURCE, refId: entry.id })
+}
+
+/** Deletes an entry, and takes back the habit log it made. */
+export async function deleteGratitude(id: string): Promise<void> {
+  const entry = state.gratitude.find((g) => g.id === id)
+  if (!entry) return
+  setState({ gratitude: state.gratitude.filter((g) => g.id !== id) })
+  const { error } = await supabase.from('gratitude_entries').delete().eq('id', id)
+  if (error) {
+    await rollback("Couldn't delete that entry", error)
+    return
+  }
+  for (const log of state.habitLogs.filter((l) => l.ref_id === id && l.source === GRATITUDE_SOURCE)) {
+    await unlogHabit(log.habit_id, { logId: log.id })
+  }
 }

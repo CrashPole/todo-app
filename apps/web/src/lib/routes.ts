@@ -13,8 +13,8 @@ export type DoPage = (typeof DO_PAGES)[number] | 'ideas'
 export const READ_PAGES = ['reading', 'quotes'] as const
 export type ReadPage = (typeof READ_PAGES)[number]
 
-/** The pages inside the Practice tab. Gratitude and Journal come later. */
-export const PRACTICE_PAGES = ['habits', 'meditate'] as const
+/** The pages inside the Practice tab. Journal comes later. */
+export const PRACTICE_PAGES = ['habits', 'meditate', 'gratitude'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
 export type Route =
@@ -41,6 +41,11 @@ function doRoute(page: string | undefined, sub: string | undefined): Route {
   return { tab: 'do', page: 'now', sub: null }
 }
 
+function practicePage(page: string | undefined): PracticePage {
+  const p = page?.toLowerCase()
+  return p === 'meditate' || p === 'gratitude' ? p : 'habits'
+}
+
 /** Where a `location.hash` lands. Anything unknown, and an empty hash, is Today. */
 export function parseRoute(hash: string): Route {
   const [head, ...rest] = hash.replace(/^#\/?/, '').split('/')
@@ -49,9 +54,10 @@ export function parseRoute(hash: string): Route {
     case 'today':
       return { tab: 'today' }
     case 'practice':
-      return { tab: 'practice', page: rest[0]?.toLowerCase() === 'meditate' ? 'meditate' : 'habits' }
+      return { tab: 'practice', page: practicePage(rest[0]) }
     case 'meditate':
-      return { tab: 'practice', page: 'meditate' }
+    case 'gratitude':
+      return { tab: 'practice', page: first }
     case 'numbers':
       return { tab: 'numbers' }
     case 'settings':
