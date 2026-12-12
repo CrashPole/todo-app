@@ -195,7 +195,7 @@ P1, P2, P3, P5, P6, P7 and P8 are being built in the daytime; they are added her
 ### Design overhaul (Gemini)
 The owner wants Kuteos to feel like a lifestyle app, not a to-do list: calm, warm and personal, something you open in the morning and at night by choice. Think beyond productivity-app conventions. Constraints that stay: every feature keeps working; phone first, and good on a computer; light and dark; accessible (contrast, focus, screen readers, reduced motion); no heavy UI libraries; the tests keep passing.
 
-- **D1 · `gemini` · Design directions.**
+- **D1 · `done` · Design directions.**
   - Write `docs/DESIGN.md`: what the app should feel like, who it's for (the owner, family and friends), and three distinct directions. Go beyond colour: how the day is framed (a morning page, an evening wind-down), how life areas are shown (rooms, seasons, a journal), the type, motion and sound of capture.
   - For each direction, a static mockup at phone size of Now, capture and the Idea map: `docs/design/<direction>.html`, self-contained, made from the real app's content shapes.
   - Recommend one. Don't change the app yet.

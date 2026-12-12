@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuteos — Direction 2: Warm Rooms</title>
+  <style>
+    /* =====================================================================
+       Direction 2: Warm Rooms
+       Sunlit Scandinavian house: limestone, plaster, botanical sage, rooms.
+       Self-contained phone mockup (375px) — zero external dependencies.
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+      --stage: #e4e1d8;
+      --bezel: #ccc7ba;
+
+      /* Warm Rooms — Light (Sunlit Limestone) */
+      --bg: #f4f2ec;
+      --plaster: #fdfcf9;
+      --pebble: #eae6dc;
+      --ink: #1f2421;
+      --muted: #5d665f;
+      --faint: #98a099;
+      --line: rgba(31, 36, 33, 0.08);
+      --accent: #3a6653;
+      --accent-ink: #2f5645;
+      --accent-soft: rgba(58, 102, 83, 0.12);
+      --amber: #a86b24;
+      --amber-soft: rgba(196, 134, 52, 0.14);
+      --shadow: 0 2px 6px rgba(31, 36, 33, 0.04), 0 12px 28px rgba(31, 36, 33, 0.05);
+
+      /* Botanical & mineral room washes */
+      --cat-work: #4b709c;
+      --cat-work-wash: rgba(75, 112, 156, 0.09);
+      --cat-biz: #b87a35;
+      --cat-biz-wash: rgba(184, 122, 53, 0.09);
+      --cat-acad: #79629c;
+      --cat-acad-wash: rgba(121, 98, 156, 0.09);
+      --cat-errands: #3f7e62;
+      --cat-aysegul: #b85b7c;
+      --cat-aysegul-wash: rgba(184, 91, 124, 0.09);
+      --cat-others: #4f858f;
+
+      --sans: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --ease: cubic-bezier(0.34, 1.2, 0.64, 1);
+    }
+
+    html[data-theme='dark'] {
+      --stage: #0c0f0d;
+      --bezel: #27302a;
+
+      /* Warm Rooms — Dark (Twilight Pine-Slate) */
+      --bg: #131715;
+      --plaster: #1b211e;
+      --pebble: #242d28;
+      --ink: #eaece8;
+      --muted: #9aa69d;
+      --faint: #626e65;
+      --line: rgba(234, 236, 232, 0.08);
+      --accent: #7fb89e;
+      --accent-ink: #9ad0b7;
+      --accent-soft: rgba(127, 184, 158, 0.16);
+      --amber: #e2b06b;
+      --amber-soft: rgba(226, 176, 107, 0.16);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+
+      --cat-work: #85add9;
+      --cat-work-wash: rgba(133, 173, 217, 0.11);
+      --cat-biz: #dfa460;
+      --cat-biz-wash: rgba(223, 164, 96, 0.11);
+      --cat-acad: #b39cd4;
+      --cat-acad-wash: rgba(179, 156, 212, 0.11);
+      --cat-errands: #7ec4a2;
+      --cat-aysegul: #e08ca9;
+      --cat-aysegul-wash: rgba(224, 140, 169, 0.11);
+      --cat-others: #7fbac4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.52;
+      color: var(--ink);
+      background: var(--stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 36px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 240ms ease, color 240ms ease;
+    }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---------- Preview bar ---------- */
+    .preview-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: var(--plaster);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+    .preview-meta strong { display: block; font-size: 0.96rem; font-weight: 650; }
+    .preview-meta span { font-size: 0.76rem; color: var(--muted); }
+    .preview-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--pebble);
+      gap: 2px;
+    }
+    .seg button, .theme-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .seg button[aria-selected='true'] {
+      background: var(--plaster);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .theme-btn { background: var(--pebble); color: var(--ink); padding: 6px 12px; }
+
+    /* ---------- Phone shell ---------- */
+    .phone {
+      width: 375px;
+      max-width: 100%;
+      min-height: 780px;
+      background: var(--bg);
+      border-radius: 38px;
+      border: 1px solid var(--bezel);
+      box-shadow: 0 24px 60px rgba(20, 28, 22, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px 8px;
+      background: var(--bg);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 650;
+      font-size: 1.06rem;
+      letter-spacing: -0.015em;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fdfcf9;
+      display: grid;
+      place-items: center;
+    }
+    html[data-theme='dark'] .brand-mark { color: #131715; }
+    .sync-pill {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--pebble);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      position: relative;
+    }
+    .sync-dot {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+    }
+
+    .screen {
+      flex: 1;
+      padding: 10px 18px 88px;
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .screen.active { display: flex; }
+
+    /* Entryway table header + quick room strip */
+    .entry-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .entry-head h1 {
+      margin: 0;
+      font-size: 1.32rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .entry-date {
+      font-size: 0.78rem;
+      font-weight: 550;
+      color: var(--muted);
+    }
+
+    /* Horizontal room strip showing life areas as sunlit rooms */
+    .room-strip {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      margin: 0 -18px;
+      padding: 2px 18px;
+      scrollbar-width: none;
+    }
+    .room-strip::-webkit-scrollbar { display: none; }
+    .room-pill {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--plaster);
+      border: 1px solid var(--line);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .room-pill .rc {
+      color: var(--muted);
+      font-weight: 550;
+      font-size: 0.73rem;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+    /* ---------- Cushion Drop-Bowl Capture Box ---------- */
+    .bowl {
+      background: var(--plaster);
+      border-radius: 24px;
+      padding: 16px 16px 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--line);
+      display: grid;
+      gap: 12px;
+    }
+    .bowl.recording {
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .bowl-text {
+      margin: 0;
+      min-height: 74px;
+      font-size: 0.96rem;
+      color: var(--faint);
+      line-height: 1.55;
+    }
+    .bowl-text.filled { color: var(--ink); }
+    .bowl-text .interim { color: var(--muted); }
+    .bowl-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hint { font-size: 0.76rem; color: var(--faint); }
+    .link-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font-size: 0.76rem;
+      font-weight: 600;
+      max-width: 195px;
+    }
+    .link-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bowl-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+
+    .mic {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--pebble);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+    }
+    .mic.on {
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+    .mic.on::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      opacity: 0.45;
+      animation: ripple 2s ease-out infinite;
+    }
+    @keyframes ripple {
+      0% { transform: scale(0.92); opacity: 0.55; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+
+    .primary {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #fdfcf9;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    html[data-theme='dark'] .primary { color: #131715; }
+
+    .voice-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent-ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ---------- Mail Tray ("Just sorted") ---------- */
+    .tray {
+      background: var(--plaster);
+      border-radius: 22px;
+      padding: 14px 16px 6px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--line);
+    }
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .micro-label {
+      font-size: 0.71rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-count {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font-size: 0.7rem;
+      letter-spacing: 0;
+    }
+    .ghost-btn {
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .ghost-btn:hover { background: var(--pebble); color: var(--ink); }
+
+    .tray-list { list-style: none; margin: 0; padding: 0; }
+    .tray-item { padding: 11px 0; border-top: 1px solid var(--line); }
+    .tray-title { margin: 0; font-size: 0.93rem; font-weight: 600; }
+    .tray-sub { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted); }
+    .suggest-banner {
+      margin: 7px 0 0;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: var(--pebble);
+      font-size: 0.77rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .suggest-banner strong { color: var(--ink); }
+    .text-link {
+      border: 0; padding: 0; background: none;
+      color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer;
+    }
+    .text-link.muted { color: var(--muted); font-weight: 500; }
+    .tray-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--pebble);
+      color: var(--ink);
+      font-size: 0.76rem;
+      font-weight: 550;
+    }
+    .keep-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 13px;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    /* ---------- Now cards (soft entryway pebbles) ---------- */
+    .items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+    .item {
+      background: var(--plaster);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      transition: transform 180ms var(--ease);
+    }
+    .check {
+      width: 22px;
+      height: 22px;
+      margin-top: 1px;
+      border-radius: 50%;
+      border: 1.6px solid var(--faint);
+      background: transparent;
+      color: #fdfcf9;
+      display: grid;
+      place-items: center;
+      flex: none;
+      cursor: pointer;
+      transition: background 180ms var(--ease), border-color 180ms var(--ease), transform 180ms var(--ease);
+    }
+    .item.done .check {
+      background: var(--accent);
+      border-color: var(--accent);
+      transform: scale(1.04);
+    }
+    html[data-theme='dark'] .item.done .check { color: #131715; }
+    .item-body { min-width: 0; flex: 1; }
+    .item-title { display: block; font-size: 0.92rem; font-weight: 520; line-height: 1.38; }
+    .item.done .item-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      margin-top: 4px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .meta > span { display: inline-flex; align-items: center; gap: 4px; }
+    .due-today { color: var(--accent-ink); font-weight: 650; }
+    .high-tag { color: var(--amber); font-weight: 650; }
+    .more { margin: 10px 4px 0; font-size: 0.81rem; color: var(--muted); }
+    .more a { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+
+    /* ---------- Capture pending cards ---------- */
+    .pending-card {
+      background: var(--pebble);
+      border-radius: 18px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .pending-card p { margin: 0; font-size: 0.84rem; color: var(--muted); }
+    .pending-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 650;
+    }
+    .pill-busy { background: var(--accent-soft); color: var(--accent-ink); }
+    .pill-waiting { background: var(--plaster); color: var(--muted); }
+
+    /* ---------- Idea Map (Architectural tinted rooms) ---------- */
+    .map-hint { margin: -8px 0 0; font-size: 0.81rem; color: var(--muted); }
+    .map-svg { display: block; width: 100%; height: auto; }
+    .map-cluster rect { stroke: none; }
+    .map-cluster text {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      fill: var(--muted);
+    }
+    .map-link {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1.9;
+      opacity: 0.52;
+      transition: opacity 200ms ease, stroke-width 200ms ease;
+    }
+    .map-link.ai { stroke-dasharray: 5 5; }
+    .map-link.selected { stroke-width: 2.7; opacity: 1; }
+    .map-link.faded { opacity: 0.16; }
+
+    .map-node { cursor: pointer; outline: none; }
+    .map-node rect {
+      fill: var(--plaster);
+      stroke-width: 1.5;
+      transition: fill 200ms ease, stroke-width 200ms ease;
+    }
+    .map-node text { font-size: 11.5px; font-weight: 500; fill: var(--ink); pointer-events: none; }
+    .map-node.selected rect { stroke: var(--accent) !important; stroke-width: 2.6; }
+    /* Opaque faded cards: lines never bleed through */
+    .map-node.faded rect { fill: var(--bg); stroke-opacity: 0.3; }
+    .map-node.faded text { fill: var(--muted); }
+
+    .map-detail {
+      background: var(--plaster);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 7px;
+    }
+    .map-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .map-detail h3 { margin: 0; font-size: 0.98rem; font-weight: 650; }
+    .map-detail p { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
+    /* ---------- Floating-feel Bottom Tab Bar ---------- */
+    .tabs {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 64px;
+      background: color-mix(in srgb, var(--plaster) 92%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-around;
+      padding: 0 6px 4px;
+    }
+    .tab {
+      flex: 1; border: 0; background: none; color: var(--muted);
+      font: inherit; font-size: 0.67rem; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      cursor: pointer;
+    }
+    .tab[aria-current='page'] { color: var(--accent-ink); }
+    .tab-icon {
+      position: relative;
+      display: grid;
+      place-items: center;
+      padding: 3px 12px;
+      border-radius: 999px;
+    }
+    .tab[aria-current='page'] .tab-icon { background: var(--accent-soft); }
+    .badge {
+      position: absolute; top: -2px; right: 2px;
+      min-width: 15px; height: 15px; padding: 0 4px;
+      border-radius: 999px; background: var(--accent); color: #fdfcf9;
+      font-size: 0.62rem; font-weight: 700; line-height: 15px; text-align: center;
+    }
+    html[data-theme='dark'] .badge { color: #131715; }
+
+    @media (max-width: 430px) {
+      body { padding: 0; background: var(--bg); }
+      .preview-bar { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+      .phone { width: 100%; border: 0; border-radius: 0; box-shadow: none; min-height: calc(100dvh - 64px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-bar" role="region" aria-label="Mockup controls">
+    <div class="preview-meta">
+      <strong>2. Warm Rooms</strong>
+      <span>Sunlit limestone, soft rooms &amp; botanical sage</span>
+    </div>
+    <div class="preview-controls">
+      <div class="seg" role="tablist" aria-label="Preview screen">
+        <button type="button" role="tab" data-go="now" aria-selected="true">Now</button>
+        <button type="button" role="tab" data-go="capture" aria-selected="false">Capture</button>
+        <button type="button" role="tab" data-go="ideas" aria-selected="false">Idea map</button>
+      </div>
+      <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle light and dark theme">Dark</button>
+    </div>
+  </div>
+
+  <div class="phone">
+    <header class="top">
+      <a class="brand" href="#now" onclick="go('now'); return false;">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="13" y1="10" x2="13" y2="30" />
+            <line x1="13" y1="20" x2="27" y2="10" />
+            <line x1="13" y1="20" x2="27" y2="30" />
+          </svg>
+        </span>
+        <span>Kuteos</span>
+      </a>
+      <span class="sync-pill" title="Synced live across your devices">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        <span class="sync-dot" aria-hidden="true"></span>
+      </span>
+    </header>
+
+    <!-- ==================== SCREEN 1: NOW ==================== -->
+    <main class="screen active" id="screen-now">
+      <div class="entry-head">
+        <h1 id="entryTitle">Today’s table</h1>
+        <span class="entry-date">Sat 12 Dec</span>
+      </div>
+
+      <div class="room-strip" aria-label="Rooms">
+        <span class="room-pill"><span class="dot" style="background: var(--cat-work)"></span>Work <span class="rc">4</span></span>
+        <span class="room-pill"><span class="dot" style="background: var(--cat-biz)"></span>Business <span class="rc">5</span></span>
+        <span class="room-pill"><span class="dot" style="background: var(--cat-aysegul)"></span>For Aysegul <span class="rc">2</span></span>
+        <span class="room-pill"><span class="dot" style="background: var(--cat-acad)"></span>Academia <span class="rc">3</span></span>
+        <span class="room-pill"><span class="dot" style="background: var(--cat-errands)"></span>Errands <span class="rc">2</span></span>
+      </div>
+
+      <form class="bowl" onsubmit="return false;">
+        <p class="bowl-text">Drop anything on your mind — a thought from a walk, an errand, a link. Kuteos puts each piece in the right room.</p>
+        <div class="bowl-foot">
+          <span class="hint">Saved locally first</span>
+          <div class="bowl-actions">
+            <button type="button" class="mic" aria-label="Record a voice dump" onclick="go('capture')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+            </button>
+            <button type="button" class="primary">Dump it</button>
+          </div>
+        </div>
+      </form>
+
+      <section class="tray" aria-label="Just sorted">
+        <div class="label-row">
+          <p class="micro-label">Just sorted <span class="pill-count">2</span></p>
+          <button type="button" class="ghost-btn">✓ Keep all</button>
+        </div>
+        <ul class="tray-list">
+          <li class="tray-item">
+            <p class="tray-title">Talk to 5 tutors about scheduling &amp; invoice pain</p>
+            <p class="tray-sub">Connects to: Tutor admin micro-SaaS</p>
+            <div class="tray-actions">
+              <div class="chips">
+                <span class="chip"><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+                <span class="chip">Task</span>
+              </div>
+              <button type="button" class="keep-btn">✓ Keep</button>
+            </div>
+          </li>
+          <li class="tray-item">
+            <p class="tray-title">Why small tools beat all-in-one suites</p>
+            <p class="tray-sub">↗ substack.com</p>
+            <div class="suggest-banner">
+              New reading room <strong>Craft &amp; Tools</strong>
+              <button type="button" class="text-link">Add it</button>
+              <button type="button" class="text-link muted">Dismiss</button>
+            </div>
+            <div class="tray-actions">
+              <div class="chips">
+                <span class="chip"><span class="dot" style="background: var(--cat-acad)"></span>Craft &amp; Tools</span>
+                <span class="chip">Article</span>
+              </div>
+              <button type="button" class="keep-btn">✓ Keep</button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-label="Now list">
+        <div class="label-row">
+          <p class="micro-label">Now</p>
+          <span class="hint">In view today</span>
+        </div>
+        <ul class="items">
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Book morning focus blocks before standup</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                <span class="due-today">Today</span>
+                <span>Pinned</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Pick up fresh figs &amp; sourdough on the way home</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-aysegul)"></span>For Aysegul</span>
+                <span class="due-today">Today</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Ask about coming off the January support rota</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                <span class="high-tag">High</span>
+                <span>Mon 14 Dec</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Send Leyla notes on tutoring rates</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-others)"></span>For others</span>
+                <span>Leyla</span>
+                <span>Wed 16 Dec</span>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <p class="more">6 more waiting calmly in <a href="#categories" onclick="return false;">Categories</a>.</p>
+      </section>
+    </main>
+
+    <!-- ==================== SCREEN 2: CAPTURE ==================== -->
+    <main class="screen" id="screen-capture">
+      <div class="entry-head">
+        <h1>Capture</h1>
+        <span class="entry-date">Voice · Links · Offline</span>
+      </div>
+
+      <div>
+        <p class="micro-label" style="margin-bottom: 8px;">Voice recording</p>
+        <div class="bowl recording">
+          <p class="bowl-text filled">
+            Aysegul mentioned the museum is looking for someone to help with collections data — could be a lovely project together.
+            <span class="interim"> Also note to check Leyla’s rates…</span>
+          </p>
+          <div class="bowl-foot">
+            <span class="voice-live"><span class="rec-dot"></span>Recording 0:18</span>
+            <div class="bowl-actions">
+              <button type="button" class="mic on" aria-label="Stop recording">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3" /></svg>
+              </button>
+              <button type="button" class="primary" disabled style="opacity: 0.45">Dump it</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="micro-label" style="margin-bottom: 8px;">Saved link</p>
+        <div class="bowl">
+          <p class="bowl-text filled" style="min-height: 54px;">
+            https://example.substack.com/p/small-tools<br />
+            Good framing for the tutor idea’s pricing page.
+          </p>
+          <div class="bowl-foot">
+            <span class="link-chip">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>Will read example.substack.com</span>
+            </span>
+            <button type="button" class="primary">Save link</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="micro-label" style="margin-bottom: 8px;">In progress</p>
+        <div style="display: grid; gap: 8px;">
+          <div class="pending-card">
+            <p>Walk-home thoughts about the weekly plain-English paper newsletter and how it links to the tutor tool…</p>
+            <div class="pending-foot">
+              <span class="pill pill-busy">Sorting into rooms…</span>
+              <span class="hint">Just now</span>
+            </div>
+          </div>
+          <div class="pending-card">
+            <p>Voice clip (0:34) — saved offline on the train</p>
+            <div class="pending-foot">
+              <span class="pill pill-waiting">Waiting to upload</span>
+              <button type="button" class="ghost-btn">↻ Try now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== SCREEN 3: IDEA MAP ==================== -->
+    <main class="screen" id="screen-ideas">
+      <div class="entry-head">
+        <h1>Idea map</h1>
+        <span class="entry-date">Rooms &amp; links</span>
+      </div>
+      <p class="map-hint">Tap any card to spotlight its room connections. Dashed arcs are suggested by Kuteos.</p>
+
+      <svg class="map-svg" viewBox="0 0 339 364" role="group" aria-label="Ideas by room, with links between them">
+        <!-- Tinted room enclosures -->
+        <g class="map-cluster">
+          <rect x="2" y="2" width="335" height="168" rx="22" style="fill: var(--cat-biz-wash)" />
+          <circle cx="20" cy="22" r="4.5" style="fill: var(--cat-biz)" />
+          <text x="32" y="26">Business ideas</text>
+        </g>
+        <g class="map-cluster">
+          <rect x="2" y="182" width="162" height="178" rx="22" style="fill: var(--cat-acad-wash)" />
+          <circle cx="20" cy="202" r="4.5" style="fill: var(--cat-acad)" />
+          <text x="32" y="206">Academia</text>
+        </g>
+        <g class="map-cluster">
+          <rect x="174" y="182" width="163" height="178" rx="22" style="fill: var(--cat-aysegul-wash)" />
+          <circle cx="192" cy="202" r="4.5" style="fill: var(--cat-aysegul)" />
+          <text x="204" y="206">For Aysegul</text>
+        </g>
+
+        <!-- Curved arcs -->
+        <path class="map-link user" data-from="umbrella" data-to="tutor" d="M 88 134 Q 104 96 88 64" />
+        <path class="map-link ai" data-from="umbrella" data-to="letter" d="M 88 134 Q 168 114 250 76" />
+        <path class="map-link ai" data-from="letter" data-to="papers" d="M 250 76 Q 194 174 83 242" />
+        <path class="map-link user" data-from="umbrella" data-to="museum" d="M 88 134 Q 190 184 255 252" />
+        <path class="map-link ai" data-from="papers" data-to="plain" d="M 83 242 Q 96 280 83 318" />
+
+        <!-- Pill-soft room cards -->
+        <g class="map-node" tabindex="0" role="button" data-id="tutor" onclick="pickNode('tutor')">
+          <rect x="16" y="42" width="144" height="44" rx="16" style="stroke: var(--cat-biz)" />
+          <text x="88" y="61" text-anchor="middle">Tutor admin</text>
+          <text x="88" y="76" text-anchor="middle">micro-SaaS</text>
+        </g>
+        <g class="map-node" tabindex="0" role="button" data-id="letter" onclick="pickNode('letter')">
+          <rect x="178" y="54" width="144" height="44" rx="16" style="stroke: var(--cat-biz)" />
+          <text x="250" y="73" text-anchor="middle">Weekly plain-</text>
+          <text x="250" y="88" text-anchor="middle">English papers</text>
+        </g>
+        <g class="map-node" tabindex="0" role="button" data-id="umbrella" onclick="pickNode('umbrella')">
+          <rect x="16" y="112" width="144" height="44" rx="16" style="stroke: var(--cat-biz)" />
+          <text x="88" y="131" text-anchor="middle">Organising</text>
+          <text x="88" y="146" text-anchor="middle">knowledge theme</text>
+        </g>
+        <g class="map-node" tabindex="0" role="button" data-id="recipe" onclick="pickNode('recipe')">
+          <rect x="178" y="116" width="144" height="44" rx="16" style="stroke: var(--cat-biz)" />
+          <text x="250" y="135" text-anchor="middle">Clean recipe</text>
+          <text x="250" y="150" text-anchor="middle">page clipper</text>
+        </g>
+        <g class="map-node" tabindex="0" role="button" data-id="papers" onclick="pickNode('papers')">
+          <rect x="14" y="220" width="138" height="44" rx="16" style="stroke: var(--cat-acad)" />
+          <text x="83" y="239" text-anchor="middle">PhD reading</text>
+          <text x="83" y="254" text-anchor="middle">notes index</text>
+        </g>
+        <g class="map-node" tabindex="0" role="button" data-id="plain" onclick="pickNode('plain')">
+          <rect x="14" y="296" width="138" height="44" rx="16" style="stroke: var(--cat-acad)" />
+          <text x="83" y="315" text-anchor="middle">Čitki sažeci</text>
+          <text x="83" y="330" text-anchor="middle">radova</text>
+        </g>
+        <g class="map-node" tabindex="0" role="button" data-id="museum" onclick="pickNode('museum')">
+          <rect x="186" y="230" width="138" height="44" rx="16" style="stroke: var(--cat-aysegul)" />
+          <text x="255" y="249" text-anchor="middle">Museum data</text>
+          <text x="255" y="264" text-anchor="middle">collections idea</text>
+        </g>
+      </svg>
+
+      <div class="map-detail" id="mapDetail">
+        <div class="map-detail-head">
+          <h3 id="detailTitle">Organising knowledge theme</h3>
+          <button type="button" class="ghost-btn" onclick="pickNode(null)">Close</button>
+        </div>
+        <p id="detailNote">All side ideas — tutor tool, plain-English newsletter, museum collections — share one quiet thread: turning messy knowledge into calm order.</p>
+        <div class="chips" id="detailMeta">
+          <span class="chip"><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+          <span class="chip">3 linked ideas</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== BOTTOM TABS ==================== -->
+    <nav class="tabs" aria-label="Views">
+      <button type="button" class="tab" data-tab="now" aria-current="page" onclick="go('now')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span class="badge">2</span>
+        </span>
+        <span>Now</span>
+      </button>
+      <button type="button" class="tab" data-tab="ideas" onclick="go('ideas')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+          <span class="badge">1</span>
+        </span>
+        <span>Categories</span>
+      </button>
+      <button type="button" class="tab" onclick="go('capture')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </span>
+        <span>Reading</span>
+      </button>
+      <button type="button" class="tab" onclick="go('now')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </span>
+        <span>Jobs</span>
+      </button>
+      <button type="button" class="tab" onclick="go('capture')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+        </span>
+        <span>Dumps</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const setTheme = (mode) => {
+      root.dataset.theme = mode;
+      document.getElementById('themeToggle').textContent = mode === 'dark' ? 'Light' : 'Dark';
+      document.getElementById('entryTitle').textContent = mode === 'dark' ? 'Evening table' : 'Today’s table';
+    };
+    setTheme(prefersDark ? 'dark' : 'light');
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+
+    function go(name) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
+      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === name)));
+      document.querySelectorAll('.tab').forEach((t) => {
+        if (t.dataset.tab === name || (name === 'capture' && t.dataset.tab === 'now')) t.setAttribute('aria-current', 'page');
+        else t.removeAttribute('aria-current');
+      });
+    }
+    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+
+    function toggleDone(btn) {
+      const li = btn.closest('.item');
+      li.classList.toggle('done');
+      btn.textContent = li.classList.contains('done') ? '✓' : '';
+    }
+
+    const DETAILS = {
+      umbrella: { title: 'Organising knowledge theme', note: 'All side ideas — tutor tool, plain-English newsletter, museum collections — share one quiet thread: turning messy knowledge into calm order.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '3 linked ideas' },
+      tutor: { title: 'Tutor admin micro-SaaS', note: 'Scheduling, parent reminders, lesson notes and invoices for private tutors tired of WhatsApp + spreadsheets.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '1 linked idea' },
+      letter: { title: 'Weekly plain-English papers', note: 'Explain one research paper a week for curious readers outside academia — low marginal effort alongside PhD reading.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '2 linked ideas' },
+      recipe: { title: 'Clean recipe page clipper', note: 'Tiny browser extension that keeps only ingredients and steps. Check existing options first.', cat: 'Business ideas', color: 'var(--cat-biz)', count: 'Unlinked so far' },
+      papers: { title: 'PhD reading notes index', note: 'Keep short plain-language takeaways after every paper so they feed directly into writing.', cat: 'Academia', color: 'var(--cat-acad)', count: '2 linked ideas' },
+      plain: { title: 'Čitki sažeci radova', note: 'Bilingual glossary & concise structure for explaining research methods clearly.', cat: 'Academia', color: 'var(--cat-acad)', count: '1 linked idea' },
+      museum: { title: 'Museum data collections idea', note: 'Aysegul mentioned the museum needs help organising collections data — a potential project together.', cat: 'For Aysegul', color: 'var(--cat-aysegul)', count: '1 linked idea' },
+    };
+
+    let selectedId = 'umbrella';
+    function pickNode(id) {
+      selectedId = selectedId === id ? null : id;
+      const links = Array.from(document.querySelectorAll('.map-link'));
+      const near = new Set();
+      links.forEach((l) => {
+        const match = selectedId && (l.dataset.from === selectedId || l.dataset.to === selectedId);
+        if (match) { near.add(l.dataset.from); near.add(l.dataset.to); }
+        l.classList.toggle('selected', Boolean(match));
+        l.classList.toggle('faded', Boolean(selectedId && !match));
+      });
+      document.querySelectorAll('.map-node').forEach((n) => {
+        const nid = n.dataset.id;
+        n.classList.toggle('selected', nid === selectedId);
+        n.classList.toggle('faded', Boolean(selectedId && nid !== selectedId && !near.has(nid)));
+      });
+      const detail = document.getElementById('mapDetail');
+      if (!selectedId) { detail.style.display = 'none'; return; }
+      const d = DETAILS[selectedId];
+      detail.style.display = 'grid';
+      document.getElementById('detailTitle').textContent = d.title;
+      document.getElementById('detailNote').textContent = d.note;
+      document.getElementById('detailMeta').innerHTML =
+        `<span class="chip"><span class="dot" style="background:${d.color}"></span>${d.cat}</span><span class="chip">${d.count}</span>`;
+    }
+    document.querySelectorAll('.map-node').forEach((n) => {
+      n.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickNode(n.dataset.id); }
+      });
+    });
+    pickNode('umbrella');
+  </script>
+</body>
+</html>

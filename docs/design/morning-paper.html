@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuteos — Direction 1: Morning Paper</title>
+  <style>
+    /* =====================================================================
+       Direction 1: Morning Paper
+       Editorial personal broadsheet & linen notebook.
+       Self-contained phone mockup (375px) — zero external dependencies.
+       ===================================================================== */
+    :root {
+      color-scheme: light dark;
+      --stage: #e9e2d4;
+      --bezel: #cfc6b5;
+
+      /* Morning Paper — Light (Sunlit Linen) */
+      --bg: #f6f1e7;
+      --paper: #fcf9f2;
+      --oat: #efe8da;
+      --ink: #25211c;
+      --muted: #685f55;
+      --faint: #a89f92;
+      --rule: rgba(37, 33, 28, 0.11);
+      --rule-strong: rgba(37, 33, 28, 0.18);
+      --accent: #b85d3b;
+      --accent-ink: #9c4a2b;
+      --accent-soft: rgba(184, 93, 59, 0.12);
+      --sage: #3f765c;
+      --sage-soft: rgba(63, 118, 92, 0.14);
+      --ochre: #9c6a24;
+      --ochre-soft: rgba(180, 122, 42, 0.14);
+      --shadow: 0 1px 2px rgba(37, 33, 28, 0.05), 0 8px 24px rgba(37, 33, 28, 0.06);
+
+      /* Mineral category ink dots */
+      --cat-work: #4b6cb0;
+      --cat-biz: #c27834;
+      --cat-acad: #7b5da8;
+      --cat-errands: #468366;
+      --cat-aysegul: #bd5379;
+      --cat-others: #548491;
+
+      --serif: 'Iowan Old Style', 'Charter', 'Palatino Linotype', Georgia, serif;
+      --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme='dark'] {
+      --stage: #0d0b09;
+      --bezel: #2e2822;
+
+      /* Morning Paper — Dark (Candlelit Espresso) */
+      --bg: #171411;
+      --paper: #211d18;
+      --oat: #2c2620;
+      --ink: #efe8dc;
+      --muted: #aba194;
+      --faint: #6f665b;
+      --rule: rgba(239, 232, 220, 0.1);
+      --rule-strong: rgba(239, 232, 220, 0.18);
+      --accent: #e08963;
+      --accent-ink: #f0a482;
+      --accent-soft: rgba(224, 137, 99, 0.16);
+      --sage: #86c2a2;
+      --sage-soft: rgba(134, 194, 162, 0.16);
+      --ochre: #e4b46c;
+      --ochre-soft: rgba(228, 180, 108, 0.16);
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+
+      --cat-work: #85a4e6;
+      --cat-biz: #e29d5b;
+      --cat-acad: #b395e0;
+      --cat-errands: #7ec2a1;
+      --cat-aysegul: #e686a8;
+      --cat-others: #84b8c7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--stage);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 36px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 240ms var(--ease), color 240ms var(--ease);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ---------- Preview bar (outside the phone) ---------- */
+    .preview-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      box-shadow: var(--shadow);
+    }
+    .preview-meta strong {
+      display: block;
+      font-family: var(--serif);
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .preview-meta span {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .preview-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--oat);
+      gap: 2px;
+    }
+    .seg button, .theme-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 180ms var(--ease), color 180ms var(--ease);
+    }
+    .seg button[aria-selected='true'] {
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .theme-btn {
+      background: var(--oat);
+      color: var(--ink);
+      padding: 6px 10px;
+      border-radius: 9px;
+    }
+
+    /* ---------- Phone shell (375px iPhone canvas) ---------- */
+    .phone {
+      width: 375px;
+      max-width: 100%;
+      min-height: 780px;
+      background: var(--bg);
+      border-radius: 36px;
+      border: 1px solid var(--bezel);
+      box-shadow: 0 24px 60px rgba(24, 18, 12, 0.18);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Subtle tactile paper header */
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px 10px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--rule);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--accent);
+      display: grid;
+      place-items: center;
+      color: #fcf9f2;
+    }
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .account-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--oat);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 500;
+    }
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sage);
+    }
+
+    /* Main scrollable canvas */
+    .screen {
+      flex: 1;
+      padding: 16px 18px 88px;
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .screen.active { display: flex; }
+
+    /* Editorial masthead */
+    .masthead {
+      padding-bottom: 4px;
+    }
+    .masthead-kicker {
+      font-size: 0.7rem;
+      font-weight: 650;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-ink);
+      margin: 0 0 2px;
+    }
+    .masthead h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.48rem;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+    }
+    .masthead-sub {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    /* ---------- Stationery Dump Box ---------- */
+    .dump {
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      transition: border-color 200ms var(--ease);
+    }
+    .dump.recording {
+      border-color: var(--accent);
+    }
+    .dump-sheet {
+      padding: 14px 15px 8px;
+      min-height: 98px;
+    }
+    .dump-placeholder {
+      margin: 0;
+      color: var(--faint);
+      font-size: 0.96rem;
+      line-height: 1.55;
+    }
+    .dump-live-text {
+      margin: 0;
+      color: var(--ink);
+      font-size: 0.96rem;
+      line-height: 1.55;
+    }
+    .dump-live-text .interim {
+      color: var(--muted);
+      font-style: italic;
+    }
+    .dump-rule {
+      height: 1px;
+      margin: 0 14px;
+      background: var(--rule);
+    }
+    .dump-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px 10px 14px;
+    }
+    .hint {
+      font-size: 0.76rem;
+      color: var(--faint);
+    }
+    .link-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.79rem;
+      color: var(--accent-ink);
+      font-weight: 550;
+      min-width: 0;
+    }
+    .link-ribbon span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .voice-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent-ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: breathe 1.8s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.84); }
+    }
+    .dump-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: none;
+    }
+    .mic {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--rule-strong);
+      background: var(--oat);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .mic.on {
+      border-color: transparent;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+    .primary {
+      border: 0;
+      border-radius: 9px;
+      padding: 8px 15px;
+      background: var(--accent);
+      color: #fcf9f2;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    html[data-theme='dark'] .primary {
+      color: #171411;
+    }
+
+    /* ---------- Section headers ---------- */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .section-head h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1.08rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .count {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: var(--oat);
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      vertical-align: 1px;
+    }
+    .ghost-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .ghost-btn:hover { background: var(--oat); color: var(--ink); }
+
+    /* ---------- Just sorted tray (folded slips) ---------- */
+    .tray {
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px 4px;
+      box-shadow: var(--shadow);
+    }
+    .tray .section-head {
+      border-bottom: 0;
+      padding-bottom: 2px;
+      margin-bottom: 4px;
+    }
+    .tray-list { list-style: none; margin: 0; padding: 0; }
+    .tray-item {
+      padding: 10px 0 12px;
+      border-top: 1px solid var(--rule);
+    }
+    .tray-title {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .tray-link {
+      margin: 3px 0 0;
+      font-size: 0.78rem;
+      color: var(--accent-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .suggest-hint {
+      margin: 6px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .suggest-hint strong { color: var(--ink); }
+    .text-link {
+      border: 0;
+      padding: 0;
+      background: none;
+      color: var(--accent-ink);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .text-link.muted { color: var(--muted); font-weight: 500; }
+    .related-note {
+      margin: 5px 0 0;
+      font-size: 0.77rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+    .tray-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: var(--oat);
+      color: var(--ink);
+      font-size: 0.76rem;
+      font-weight: 550;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex: none;
+    }
+    .keep-btn {
+      border: 0;
+      border-radius: 7px;
+      padding: 5px 11px;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    /* ---------- Now items (quiet ruled diary list) ---------- */
+    .items { list-style: none; margin: 0; padding: 0; }
+    .item {
+      border-bottom: 1px solid var(--rule);
+      padding: 10px 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+    .item:last-child { border-bottom: 0; }
+    .check {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      border-radius: 5px;
+      border: 1.5px solid var(--faint);
+      background: var(--paper);
+      color: #fcf9f2;
+      display: grid;
+      place-items: center;
+      flex: none;
+      cursor: pointer;
+      transition: background 180ms var(--ease), border-color 180ms var(--ease);
+    }
+    .item.done .check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    html[data-theme='dark'] .item.done .check { color: #171411; }
+    .item-body { min-width: 0; flex: 1; }
+    .item-title {
+      display: block;
+      font-size: 0.93rem;
+      color: var(--ink);
+      line-height: 1.38;
+    }
+    .item.done .item-title {
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-color: var(--faint);
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      margin-top: 3px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .meta > span { display: inline-flex; align-items: center; gap: 4px; }
+    .due-today { color: var(--accent-ink); font-weight: 600; }
+    .high-tag { color: var(--ochre); font-weight: 600; }
+    .more {
+      margin: 10px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .more a { color: var(--accent-ink); text-decoration: none; font-weight: 550; }
+
+    /* ---------- Capture states screen ---------- */
+    .state-label {
+      font-size: 0.7rem;
+      font-weight: 650;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+    .pending-card {
+      background: var(--oat);
+      border: 1px solid var(--rule);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: grid;
+      gap: 7px;
+    }
+    .pending-card p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .pending-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.73rem;
+      font-weight: 600;
+    }
+    .pill-busy { background: var(--accent-soft); color: var(--accent-ink); }
+    .pill-waiting { background: var(--paper); color: var(--muted); border: 1px solid var(--rule); }
+    .pill-done { background: var(--sage-soft); color: var(--sage); }
+
+    /* ---------- Idea Map screen (Linen corkboard / notebook spread) ---------- */
+    .map-hint {
+      margin: -10px 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .map-canvas {
+      background-color: var(--paper);
+      background-image: radial-gradient(var(--rule) 1px, transparent 1px);
+      background-size: 16px 16px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 14px;
+      padding: 8px;
+    }
+    .map-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .map-cluster rect {
+      fill: var(--bg);
+      fill-opacity: 0.72;
+      stroke: var(--rule-strong);
+      stroke-width: 1;
+    }
+    .map-cluster text {
+      font-family: var(--serif);
+      font-size: 12.5px;
+      font-weight: 600;
+      fill: var(--muted);
+    }
+    .map-link {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1.7;
+      opacity: 0.5;
+      transition: opacity 200ms var(--ease), stroke-width 200ms var(--ease);
+    }
+    .map-link.ai {
+      stroke: var(--muted);
+      stroke-dasharray: 4 4;
+    }
+    .map-link.selected {
+      stroke: var(--accent);
+      stroke-width: 2.4;
+      opacity: 1;
+    }
+    .map-link.faded { opacity: 0.16; }
+
+    .map-node { cursor: pointer; outline: none; }
+    .map-node rect {
+      fill: var(--paper);
+      stroke-width: 1.5;
+      transition: fill 200ms var(--ease), stroke-width 200ms var(--ease);
+    }
+    .map-node text {
+      font-family: var(--sans);
+      font-size: 11.5px;
+      fill: var(--ink);
+      pointer-events: none;
+    }
+    .map-node.selected rect {
+      stroke: var(--accent) !important;
+      stroke-width: 2.5;
+    }
+    /* Opaque faded cards: links behind never show through */
+    .map-node.faded rect {
+      fill: var(--bg);
+      stroke-opacity: 0.35;
+    }
+    .map-node.faded text { fill: var(--muted); }
+
+    .map-detail {
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 6px;
+    }
+    .map-detail-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .map-detail h3 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .map-detail p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* ---------- Bottom Tab Bar ---------- */
+    .tabs {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 62px;
+      background: color-mix(in srgb, var(--paper) 94%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid var(--rule);
+      display: flex;
+      justify-content: space-around;
+      padding-bottom: 4px;
+    }
+    .tab {
+      flex: 1;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.67rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      position: relative;
+    }
+    .tab[aria-current='page'] { color: var(--accent-ink); }
+    .tab-icon { position: relative; display: grid; place-items: center; }
+    .badge {
+      position: absolute;
+      top: -4px;
+      right: -10px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fcf9f2;
+      font-size: 0.62rem;
+      font-weight: 700;
+      line-height: 15px;
+      text-align: center;
+    }
+    html[data-theme='dark'] .badge { color: #171411; }
+
+    @media (max-width: 430px) {
+      body { padding: 0; background: var(--bg); }
+      .preview-bar { border-radius: 0; border-inline: 0; margin-bottom: 0; }
+      .phone { width: 100%; border: 0; border-radius: 0; box-shadow: none; min-height: calc(100dvh - 64px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-bar" role="region" aria-label="Mockup controls">
+    <div class="preview-meta">
+      <strong>1. Morning Paper</strong>
+      <span>Recommended · Editorial linen &amp; terracotta</span>
+    </div>
+    <div class="preview-controls">
+      <div class="seg" role="tablist" aria-label="Preview screen">
+        <button type="button" role="tab" data-go="now" aria-selected="true">Now</button>
+        <button type="button" role="tab" data-go="capture" aria-selected="false">Capture</button>
+        <button type="button" role="tab" data-go="ideas" aria-selected="false">Idea map</button>
+      </div>
+      <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle light and dark theme">Dark</button>
+    </div>
+  </div>
+
+  <div class="phone">
+    <header class="top">
+      <a class="brand" href="#now" onclick="go('now'); return false;">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="13" y1="10" x2="13" y2="30" />
+            <line x1="13" y1="20" x2="27" y2="10" />
+            <line x1="13" y1="20" x2="27" y2="30" />
+          </svg>
+        </span>
+        <span class="brand-name">Kuteos</span>
+      </a>
+      <span class="account-pill" title="Synced live across your devices">
+        <span class="sync-dot" aria-hidden="true"></span>
+        Synced
+      </span>
+    </header>
+
+    <!-- ==================== SCREEN 1: NOW ==================== -->
+    <main class="screen active" id="screen-now">
+      <div class="masthead">
+        <p class="masthead-kicker" id="timeKicker">Morning page</p>
+        <h1>Saturday, 12 December</h1>
+        <p class="masthead-sub">A quiet place for what’s on your mind today.</p>
+      </div>
+
+      <form class="dump" onsubmit="return false;">
+        <div class="dump-sheet">
+          <p class="dump-placeholder">What’s on your mind? Tasks, ideas, errands, links… lay it all out here.</p>
+        </div>
+        <div class="dump-rule"></div>
+        <div class="dump-foot">
+          <span class="hint">Voice or text · saved first</span>
+          <div class="dump-actions">
+            <button type="button" class="mic" aria-label="Record a voice dump" onclick="go('capture')">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+            </button>
+            <button type="button" class="primary">Dump it</button>
+          </div>
+        </div>
+      </form>
+
+      <section class="tray" aria-label="Just sorted">
+        <div class="section-head">
+          <h2>Just sorted <span class="count">2</span></h2>
+          <button type="button" class="ghost-btn">✓ Keep all</button>
+        </div>
+        <ul class="tray-list">
+          <li class="tray-item">
+            <p class="tray-title">Talk to 5 tutors about scheduling &amp; invoice pain</p>
+            <p class="related-note">Linked to: Tutor admin micro-SaaS</p>
+            <div class="tray-actions">
+              <div class="chips">
+                <span class="chip"><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+                <span class="chip">Task</span>
+              </div>
+              <button type="button" class="keep-btn">✓ Keep</button>
+            </div>
+          </li>
+          <li class="tray-item">
+            <p class="tray-title">Why small tools beat all-in-one suites</p>
+            <p class="tray-link">↗ substack.com · Essay</p>
+            <p class="suggest-hint">
+              New reading category <strong>Craft &amp; Tools</strong>
+              <button type="button" class="text-link">Add it</button>
+              <button type="button" class="text-link muted">Dismiss</button>
+            </p>
+            <div class="tray-actions">
+              <div class="chips">
+                <span class="chip"><span class="dot" style="background: var(--cat-acad)"></span>Craft &amp; Tools</span>
+                <span class="chip">Article</span>
+              </div>
+              <button type="button" class="keep-btn">✓ Keep</button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-label="Now list">
+        <div class="section-head">
+          <h2>Now</h2>
+          <span class="hint">5 quiet priorities</span>
+        </div>
+        <ul class="items">
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Book morning focus blocks before standup</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                <span class="due-today">Today</span>
+                <span>Pinned</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Pick up fresh figs &amp; sourdough on the way home</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-aysegul)"></span>For Aysegul</span>
+                <span class="due-today">Today</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Ask about coming off the January support rota</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-work)"></span>Work</span>
+                <span class="high-tag">High</span>
+                <span>Mon 14 Dec</span>
+              </div>
+            </div>
+          </li>
+          <li class="item">
+            <button type="button" class="check" aria-label="Mark done" onclick="toggleDone(this)"></button>
+            <div class="item-body">
+              <span class="item-title">Send Leyla notes on tutoring rates</span>
+              <div class="meta">
+                <span><span class="dot" style="background: var(--cat-others)"></span>For others</span>
+                <span>Leyla</span>
+                <span>Wed 16 Dec</span>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <p class="more">6 more resting in <a href="#categories" onclick="return false;">Categories</a>.</p>
+      </section>
+    </main>
+
+    <!-- ==================== SCREEN 2: CAPTURE ==================== -->
+    <main class="screen" id="screen-capture">
+      <div class="masthead">
+        <p class="masthead-kicker">Capture states</p>
+        <h1>Speak, write, or drop a link</h1>
+        <p class="masthead-sub">Saved on your device first, sorted gently afterwards.</p>
+      </div>
+
+      <div>
+        <p class="state-label">1 · Voice capture (live transcript)</p>
+        <div class="dump recording">
+          <div class="dump-sheet">
+            <p class="dump-live-text">
+              Aysegul mentioned the museum is looking for someone to help with collections data — could be a lovely project together.
+              <span class="interim"> Also note to check Leyla’s rates…</span>
+            </p>
+          </div>
+          <div class="dump-rule"></div>
+          <div class="dump-foot">
+            <span class="voice-live"><span class="rec-dot"></span>Listening · 0:18</span>
+            <div class="dump-actions">
+              <button type="button" class="mic on" aria-label="Stop recording">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+              </button>
+              <button type="button" class="primary" disabled style="opacity: 0.45">Dump it</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="state-label">2 · Pasted link + short note</p>
+        <div class="dump">
+          <div class="dump-sheet" style="min-height: 76px;">
+            <p class="dump-live-text">
+              https://example.substack.com/p/small-tools<br />
+              Good framing for the tutor idea’s pricing page.
+            </p>
+          </div>
+          <div class="dump-rule"></div>
+          <div class="dump-foot">
+            <span class="link-ribbon">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>Will read example.substack.com</span>
+            </span>
+            <div class="dump-actions">
+              <button type="button" class="primary">Save link</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="state-label">3 · Settling &amp; offline queue</p>
+        <div style="display: grid; gap: 8px;">
+          <div class="pending-card">
+            <p>Walk-home thoughts about the weekly plain-English paper newsletter and how it links to the tutor tool…</p>
+            <div class="pending-foot">
+              <span class="pill pill-busy">Sorting…</span>
+              <span class="hint">Just now</span>
+            </div>
+          </div>
+          <div class="pending-card">
+            <p>Voice clip (0:34) — saved offline on the train</p>
+            <div class="pending-foot">
+              <span class="pill pill-waiting">Waiting to upload</span>
+              <button type="button" class="ghost-btn">↻ Try now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== SCREEN 3: IDEA MAP ==================== -->
+    <main class="screen" id="screen-ideas">
+      <div class="masthead">
+        <p class="masthead-kicker">Notebook spread</p>
+        <h1>Idea map</h1>
+      </div>
+      <p class="map-hint">Tap an idea to trace its threads. Dashed ink shows links Kuteos suggested.</p>
+
+      <div class="map-canvas">
+        <svg class="map-svg" viewBox="0 0 323 356" role="group" aria-label="Ideas by category, with links between them">
+          <!-- Category folios -->
+          <g class="map-cluster">
+            <rect x="4" y="4" width="315" height="162" rx="12" />
+            <circle cx="19" cy="20" r="4.5" style="fill: var(--cat-biz)" />
+            <text x="30" y="24">Business ideas</text>
+          </g>
+          <g class="map-cluster">
+            <rect x="4" y="178" width="154" height="172" rx="12" />
+            <circle cx="19" cy="194" r="4.5" style="fill: var(--cat-acad)" />
+            <text x="30" y="198">Academia</text>
+          </g>
+          <g class="map-cluster">
+            <rect x="166" y="178" width="153" height="172" rx="12" />
+            <circle cx="181" cy="194" r="4.5" style="fill: var(--cat-aysegul)" />
+            <text x="192" y="198">For Aysegul</text>
+          </g>
+
+          <!-- Links (drawn below nodes; faded nodes stay opaque) -->
+          <path class="map-link user" data-from="umbrella" data-to="tutor" d="M 85 130 Q 100 94 85 60" />
+          <path class="map-link ai" data-from="umbrella" data-to="letter" d="M 85 130 Q 160 112 238 72" />
+          <path class="map-link ai" data-from="letter" data-to="papers" d="M 238 72 Q 186 168 81 236" />
+          <path class="map-link user" data-from="umbrella" data-to="museum" d="M 85 130 Q 182 178 242 246" />
+          <path class="map-link ai" data-from="papers" data-to="plain" d="M 81 236 Q 94 274 81 312" />
+
+          <!-- Nodes -->
+          <g class="map-node" tabindex="0" role="button" data-id="tutor" onclick="pickNode('tutor')">
+            <rect x="16" y="38" width="138" height="44" rx="10" style="stroke: var(--cat-biz)" />
+            <text x="85" y="57" text-anchor="middle">Tutor admin</text>
+            <text x="85" y="72" text-anchor="middle">micro-SaaS</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="letter" onclick="pickNode('letter')">
+            <rect x="169" y="50" width="138" height="44" rx="10" style="stroke: var(--cat-biz)" />
+            <text x="238" y="69" text-anchor="middle">Weekly plain-</text>
+            <text x="238" y="84" text-anchor="middle">English papers</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="umbrella" onclick="pickNode('umbrella')">
+            <rect x="16" y="108" width="138" height="44" rx="10" style="stroke: var(--cat-biz)" />
+            <text x="85" y="127" text-anchor="middle">Organising</text>
+            <text x="85" y="142" text-anchor="middle">knowledge theme</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="recipe" onclick="pickNode('recipe')">
+            <rect x="169" y="114" width="138" height="44" rx="10" style="stroke: var(--cat-biz)" />
+            <text x="238" y="133" text-anchor="middle">Clean recipe</text>
+            <text x="238" y="148" text-anchor="middle">page clipper</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="papers" onclick="pickNode('papers')">
+            <rect x="16" y="214" width="130" height="44" rx="10" style="stroke: var(--cat-acad)" />
+            <text x="81" y="233" text-anchor="middle">PhD reading</text>
+            <text x="81" y="248" text-anchor="middle">notes index</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="plain" onclick="pickNode('plain')">
+            <rect x="16" y="290" width="130" height="44" rx="10" style="stroke: var(--cat-acad)" />
+            <text x="81" y="309" text-anchor="middle">Čitki sažeci</text>
+            <text x="81" y="324" text-anchor="middle">radova</text>
+          </g>
+          <g class="map-node" tabindex="0" role="button" data-id="museum" onclick="pickNode('museum')">
+            <rect x="178" y="224" width="130" height="44" rx="10" style="stroke: var(--cat-aysegul)" />
+            <text x="243" y="243" text-anchor="middle">Museum data</text>
+            <text x="243" y="258" text-anchor="middle">collections idea</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="map-detail" id="mapDetail">
+        <div class="map-detail-head">
+          <h3 id="detailTitle">Organising knowledge theme</h3>
+          <button type="button" class="ghost-btn" onclick="pickNode(null)">Clear</button>
+        </div>
+        <p id="detailNote">All side ideas — tutor tool, plain-English newsletter, museum collections — share one quiet thread: turning messy knowledge into calm order.</p>
+        <div class="chips" id="detailMeta">
+          <span class="chip"><span class="dot" style="background: var(--cat-biz)"></span>Business ideas</span>
+          <span class="chip">3 linked ideas</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== BOTTOM TABS ==================== -->
+    <nav class="tabs" aria-label="Views">
+      <button type="button" class="tab" data-tab="now" aria-current="page" onclick="go('now')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span class="badge">2</span>
+        </span>
+        <span>Now</span>
+      </button>
+      <button type="button" class="tab" data-tab="ideas" onclick="go('ideas')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+          <span class="badge">1</span>
+        </span>
+        <span>Categories</span>
+      </button>
+      <button type="button" class="tab" onclick="go('capture')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </span>
+        <span>Reading</span>
+      </button>
+      <button type="button" class="tab" onclick="go('now')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </span>
+        <span>Jobs</span>
+      </button>
+      <button type="button" class="tab" onclick="go('capture')">
+        <span class="tab-icon">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+        </span>
+        <span>Dumps</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const setTheme = (mode) => {
+      root.dataset.theme = mode;
+      document.getElementById('themeToggle').textContent = mode === 'dark' ? 'Light' : 'Dark';
+      document.getElementById('timeKicker').textContent = mode === 'dark' ? 'Evening wind-down' : 'Morning page';
+    };
+    setTheme(prefersDark ? 'dark' : 'light');
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+
+    function go(name) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
+      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === name)));
+      document.querySelectorAll('.tab').forEach((t) => {
+        if (t.dataset.tab === name || (name === 'capture' && t.dataset.tab === 'now')) t.setAttribute('aria-current', 'page');
+        else t.removeAttribute('aria-current');
+      });
+    }
+    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+
+    function toggleDone(btn) {
+      const li = btn.closest('.item');
+      li.classList.toggle('done');
+      btn.textContent = li.classList.contains('done') ? '✓' : '';
+    }
+
+    const DETAILS = {
+      umbrella: { title: 'Organising knowledge theme', note: 'All side ideas — tutor tool, plain-English newsletter, museum collections — share one quiet thread: turning messy knowledge into calm order.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '3 linked ideas' },
+      tutor: { title: 'Tutor admin micro-SaaS', note: 'Scheduling, parent reminders, lesson notes and invoices for private tutors tired of WhatsApp + spreadsheets.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '1 linked idea' },
+      letter: { title: 'Weekly plain-English papers', note: 'Explain one research paper a week for curious readers outside academia — low marginal effort alongside PhD reading.', cat: 'Business ideas', color: 'var(--cat-biz)', count: '2 linked ideas' },
+      recipe: { title: 'Clean recipe page clipper', note: 'Tiny browser extension that keeps only ingredients and steps. Check existing options first.', cat: 'Business ideas', color: 'var(--cat-biz)', count: 'Unlinked so far' },
+      papers: { title: 'PhD reading notes index', note: 'Keep short plain-language takeaways after every paper so they feed directly into writing.', cat: 'Academia', color: 'var(--cat-acad)', count: '2 linked ideas' },
+      plain: { title: 'Čitki sažeci radova', note: 'Bilingual glossary & concise structure for explaining research methods clearly.', cat: 'Academia', color: 'var(--cat-acad)', count: '1 linked idea' },
+      museum: { title: 'Museum data collections idea', note: 'Aysegul mentioned the museum needs help organising collections data — a potential project together.', cat: 'For Aysegul', color: 'var(--cat-aysegul)', count: '1 linked idea' },
+    };
+
+    let selectedId = 'umbrella';
+    function pickNode(id) {
+      selectedId = selectedId === id ? null : id;
+      const links = Array.from(document.querySelectorAll('.map-link'));
+      const near = new Set();
+      links.forEach((l) => {
+        const match = selectedId && (l.dataset.from === selectedId || l.dataset.to === selectedId);
+        if (match) { near.add(l.dataset.from); near.add(l.dataset.to); }
+        l.classList.toggle('selected', Boolean(match));
+        l.classList.toggle('faded', Boolean(selectedId && !match));
+      });
+      document.querySelectorAll('.map-node').forEach((n) => {
+        const nid = n.dataset.id;
+        n.classList.toggle('selected', nid === selectedId);
+        n.classList.toggle('faded', Boolean(selectedId && nid !== selectedId && !near.has(nid)));
+      });
+      const detail = document.getElementById('mapDetail');
+      if (!selectedId) { detail.style.display = 'none'; return; }
+      const d = DETAILS[selectedId];
+      detail.style.display = 'grid';
+      document.getElementById('detailTitle').textContent = d.title;
+      document.getElementById('detailNote').textContent = d.note;
+      document.getElementById('detailMeta').innerHTML =
+        `<span class="chip"><span class="dot" style="background:${d.color}"></span>${d.cat}</span><span class="chip">${d.count}</span>`;
+    }
+    document.querySelectorAll('.map-node').forEach((n) => {
+      n.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickNode(n.dataset.id); }
+      });
+    });
+    pickNode('umbrella');
+  </script>
+</body>
+</html>
