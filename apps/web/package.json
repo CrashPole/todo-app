@@ -10,6 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
     "@kuteos/core": "*",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.89.0",

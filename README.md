@@ -3,8 +3,8 @@
 A brain-dump life organiser, live at [kuteos.com](https://kuteos.com). Type or speak everything on
 your mind; Kuteos saves it, sorts it into tasks, ideas, notes, articles and jobs across your life
 categories (Work, Business ideas, Academia, Personal errands, For Aysegul, For others), and shows how
-ideas connect. Runs in the browser and, once built, as Mac and Windows apps (`apps/desktop`); an
-iPhone app is still to come. All synced.
+ideas connect. Runs in the browser and, once built, as Mac and Windows apps (`apps/desktop`) and
+an iPhone app (`apps/ios`). All synced.
 
 **Status:** Kuteos 2 is being built on the `kuteos-2` branch. Its preview runs at
 `kuteos.com/next/`. kuteos.com itself still serves the classic app (`classic/`) until switch-over.
@@ -17,6 +17,7 @@ Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY
 | --- | --- |
 | `apps/web/` | The Kuteos 2 app: Vite + React + TypeScript. The same code is wrapped for iOS and desktop later. |
 | `apps/desktop/` | The Mac and Windows app: a Tauri wrapper around `apps/web`. Its [README](apps/desktop/README.md) explains how to build the installers. |
+| `apps/ios/` | The iPhone app: a Capacitor wrapper around `apps/web` with a Share Extension. Its [README](apps/ios/README.md) explains how to install it from a Mac with a free Apple account. |
 | `packages/core/` | The shared contract: item kinds (`src/kinds/`), default categories, row types, and the AI sorter's output schema. |
 | `supabase/migrations/` | Database tables, Row Level Security, the private `voice` bucket, the daily sorting limit and the "related items" search. |
 | `supabase/functions/` | Edge Functions. `process-capture/` is the AI sorter (see its [README](supabase/functions/process-capture/README.md)); `embed/` prepares items for "related" search with Supabase's free built-in model; `weather/` gives the Today weather tile; `papers/` picks the day's research paper from OpenAlex and arXiv; `shelf-suggest/` finds the Shelf's suggestion of the week, checked in Open Library or Apple Podcasts. Shared code in `_shared/`: `sorter-contract.json` (generated from `packages/core`), `link-reader/` (reads web pages for saved links) and `embedding/`. |

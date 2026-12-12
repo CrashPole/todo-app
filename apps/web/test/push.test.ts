@@ -41,6 +41,7 @@ describe('push support', () => {
 
   it('says why not, in order', () => {
     expect(pushSupport(env({ isDesktop: true, vapidKey: '' }))).toBe('desktop')
+    expect(pushSupport(env({ isNativeApp: true, isIos: true, vapidKey: '' }))).toBe('iphone-app')
     expect(pushSupport(env({ vapidKey: '' }))).toBe('no-key')
     expect(pushSupport(env({ vapidKey: 'not-a-key' }))).toBe('no-key')
     expect(pushSupport(env({ isIos: true, hasPushManager: false }))).toBe('ios-install')
