@@ -1,15 +1,16 @@
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { pullAllowed, pullReady, pullShown, PULL_TRIGGER } from '../lib/pull.ts'
-import { checkForUpdate } from '../lib/update.ts'
+import { updateBeforeReload } from '../lib/update.ts'
 
 const OPEN_WINDOWS = '[role="dialog"], [aria-modal="true"], dialog[open], .search-backdrop'
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** Pull down from the top of any page, on a touch screen, to reload the app with its newest version. */
 export function PullToRefresh() {
   const [shown, setShown] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
+  // A new version was found and is downloading: the reload waits for it.
+  const [updating, setUpdating] = useState(false)
   const shownRef = useRef(0)
 
   useEffect(() => {
@@ -55,8 +56,9 @@ export function PullToRefresh() {
       busy = true
       setRefreshing(true)
       show(PULL_TRIGGER)
-      // Look for a newer version first, so the reload brings it; don't wait long for it.
-      void Promise.race([checkForUpdate(), wait(2500)]).then(() => window.location.reload())
+      // Look for a newer version first and, if one is downloading, let it arrive, so the
+      // reload brings it. (Once it's in charge the app may reload by itself; that's fine.)
+      void updateBeforeReload(() => setUpdating(true)).then(() => window.location.reload())
     }
     window.addEventListener('touchstart', onStart, { passive: true })
     window.addEventListener('touchmove', onMove, { passive: false })
@@ -81,7 +83,11 @@ export function PullToRefresh() {
           style={refreshing ? undefined : { transform: `rotate(${(shown / PULL_TRIGGER) * 300}deg)` }}
         />
       </span>
-      {refreshing ? (
+      {updating ? (
+        <span className="pull-refresh-note" role="status">
+          Getting the new version…
+        </span>
+      ) : refreshing ? (
         <span className="sr-only" role="status">
           Refreshing
         </span>
