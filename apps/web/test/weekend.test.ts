@@ -11,6 +11,8 @@ import {
   isAutoLookDue,
   readWeekendResponse,
   safeEventLink,
+  savedByDay,
+  ticketDueOn,
   toggleInterest,
   visibleEvents,
   type WeekendEvent,
@@ -141,14 +143,41 @@ describe('visibleEvents, safeEventLink, and eventTaskInput', () => {
     expect(shown.map((e) => e.id)).toEqual(['sat-early', 'sat-late', 'sat-notime'])
   })
 
-  it('turns a saved event into a to-do with due date, details body, and https link', () => {
-    const task = eventTaskInput(sampleEvent())
+  it('turns a saved event into a buy-tickets to-do due the day before, with details and the link', () => {
+    const task = eventTaskInput(sampleEvent(), '2026-12-14')
     expect(task).toEqual({
-      title: 'Shelter Friday',
-      dueOn: '2026-12-18',
-      body: 'Shelter · 23:00 · €22',
+      title: 'Buy tickets: Shelter Friday',
+      dueOn: '2026-12-17',
+      body: 'Shelter · Fri 18 Dec · 23:00 · €22',
       url: 'https://ra.co/events/123456',
     })
+    expect(eventTaskInput(sampleEvent({ price: 'Free entry' })).title).toBe('Get tickets: Shelter Friday')
+    expect(eventTaskInput(sampleEvent({ price: null, start_time: null })).body).toBe('Shelter · Fri 18 Dec')
+  })
+
+  it('never makes the ticket to-do due before today', () => {
+    expect(ticketDueOn('2026-12-19', '2026-12-14')).toBe('2026-12-18')
+    expect(ticketDueOn('2026-12-19', '2026-12-18')).toBe('2026-12-18')
+    expect(ticketDueOn('2026-12-19', '2026-12-19')).toBe('2026-12-19')
+    expect(ticketDueOn('2026-12-19')).toBe('2026-12-18')
+  })
+
+  it('lists saved events from both lists by day for the Overview', () => {
+    const list = [
+      sampleEvent({ id: 'sun', starts_on: '2026-12-20', start_time: '15:00', decision: 'saved', category: 'culture' }),
+      sampleEvent({ id: 'sat-late', starts_on: '2026-12-19', start_time: '23:30', decision: 'saved' }),
+      sampleEvent({ id: 'sat-early', starts_on: '2026-12-19', start_time: '11:00', decision: 'saved', category: 'culture', city: 'Berlin' }),
+      sampleEvent({ id: 'not-saved', starts_on: '2026-12-19', decision: 'new' }),
+      sampleEvent({ id: 'hidden', starts_on: '2026-12-19', decision: 'dismissed' }),
+      sampleEvent({ id: 'past', starts_on: '2026-12-18', decision: 'saved' }),
+      sampleEvent({ id: 'bad-link', starts_on: '2026-12-19', decision: 'saved', link: 'http://insecure.example/x' }),
+    ]
+    const days = savedByDay(list, '2026-12-19')
+    expect(days.map((d) => [d.day, d.events.map((e) => e.id)])).toEqual([
+      ['2026-12-19', ['sat-early', 'sat-late']],
+      ['2026-12-20', ['sun']],
+    ])
+    expect(savedByDay([], '2026-12-19')).toEqual([])
   })
 
   it('formats dates, hosts, and responses cleanly', () => {
