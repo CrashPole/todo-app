@@ -316,12 +316,12 @@ Claude went through every screen signed in, at desktop and phone width, after th
   - **Elsewhere:** Today shows "Today: Push · 5 exercises" (or "Rest day") linking to Gym; finishing a session ticks a habit named Gym if there is one; Numbers gets each lift's best over time.
   - **Data:** a migration with `workout_days` (user, weekday, name), `workout_exercises` (day, order, name, sets, reps, weight) and `workout_sets` (user, date, exercise, set, reps, weight), each its owner's only (RLS as for habits), synced like habits. Tests for the migration's privacy and for the logic: today's session in the profile's time zone, filling in from last time, the best lift.
   - Later (not this chunk): a dump such as "legs today, squats 3×5 at 80" logged by the sorter.
-- **WE1 · `blocked` · A Weekend tab: parties and culture near you.** A new top tab, Weekend, with two lists for the coming Friday to Sunday: **Parties** (club nights, DJ sets, concerts, festivals) and **Culture** (exhibitions, museums, theatre, film, talks, classical).
+- **WE1 · `todo` · A Weekend tab: parties and culture near you.** A new top tab, Weekend, with two lists for the coming Friday to Sunday: **Parties** (club nights, DJ sets, concerts, festivals) and **Culture** (exhibitions, museums, theatre, film, talks, classical).
   - Each event: name, venue, day and time, price if known, why it matches, and a link to its page. **Save** makes a to-do with the date and link (task `url`); **Not for me** hides it.
   - The city is typed on the page (the device's location never leaves it), with short interest chips for each list (techno, jazz, contemporary art, theatre in English…).
   - Found by a new `weekend` function and kept in a table, so the tab opens at once: a fresh look each Thursday morning and with "Look again". Only the city and the interests go out; links must be https; past events drop off.
   - The header gets a sixth tab: check it at 320 px (PW1); on a phone the Gratitude tab may need to show its icon only.
-  - **Blocked on the owner's choice of source:** (a) Gemini with Google Search, using the existing Gemini key: finds club nights and gallery shows too, at a small cost per look (recommended); or (b) Ticketmaster's free Discovery API with a key the owner makes: good for concerts and theatre, weak for clubs, galleries and museums.
+  - **Source (owner's choice, 13 Dec): Gemini with Google Search grounding**, using the existing `GEMINI_API_KEY` and the sorter's model. Ask for events as JSON (name, venue, start, price, link, why it matches); keep only events whose link came from the grounding sources or is https on the venue's or a ticket site's domain, dated within the weekend in the profile's time zone. One look per list per week (Thursday morning) and on "Look again", at most a few a day; mock Gemini in the Deno tests. Needs the `weekend` function deployed and a migration applied.
 
 ## Setup (done once)
 ### Windows PC
