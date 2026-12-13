@@ -1,5 +1,5 @@
 import type { CaptureRow } from '@kuteos/core'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { captureState, isAudioOnly } from '../src/lib/logic.ts'
 import {
   audioContentType,
@@ -12,8 +12,11 @@ import {
   micNotice,
   pickMimeType,
   readResults,
+  recognitionConstructor,
   recognitionNotice,
+  setAppRecognition,
   voiceReducer,
+  type RecognitionConstructor,
   type VoiceEvent,
   type VoiceState,
 } from '../src/lib/voice.ts'
@@ -218,5 +221,28 @@ describe('audio-only dumps', () => {
     expect(isAudioOnly(voice({ transcript: '   ' }))).toBe(true)
     expect(isAudioOnly(voice({ source: 'text', raw_text: 'x', audio_path: null }))).toBe(false)
     expect(captureState(voice({ transcript: 'x' }), false, 0).label).toBe('Waiting to be sorted')
+  })
+})
+
+
+describe('which speech recognition listens', () => {
+  const w = globalThis as unknown as { webkitSpeechRecognition?: unknown }
+  afterEach(() => {
+    setAppRecognition(null)
+    delete w.webkitSpeechRecognition
+  })
+
+  it("uses the iPhone app's own over the web view's", () => {
+    class WebKit {}
+    class App {}
+    w.webkitSpeechRecognition = WebKit
+    setAppRecognition(App as unknown as RecognitionConstructor)
+    expect(recognitionConstructor()).toBe(App)
+  })
+
+  it("uses the browser's own on the website", () => {
+    class WebKit {}
+    w.webkitSpeechRecognition = WebKit
+    expect(recognitionConstructor()).toBe(WebKit)
   })
 })

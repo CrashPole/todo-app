@@ -221,19 +221,23 @@ export interface Recognition {
 }
 export type RecognitionConstructor = new () => Recognition
 
-/** The iPhone app's own speech recognition (appSpeech.ts), for a web view that has none. */
+/**
+ * The iPhone app's own speech recognition (appSpeech.ts). It comes first when set: the app's
+ * web view has WebKit's recognizer too (on kuteos.com, not on the app's old built-in address),
+ * but there a second take in the same dump wrote nothing (seen on the phone, 13 Dec).
+ */
 let appRecognition: RecognitionConstructor | null = null
 
 export function setAppRecognition(constructor: RecognitionConstructor | null): void {
   appRecognition = constructor
 }
 
-function recognitionConstructor(): RecognitionConstructor | null {
+export function recognitionConstructor(): RecognitionConstructor | null {
   const w = globalThis as unknown as {
     SpeechRecognition?: RecognitionConstructor
     webkitSpeechRecognition?: RecognitionConstructor
   }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? appRecognition
+  return appRecognition ?? w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
 export interface VoiceSupport {

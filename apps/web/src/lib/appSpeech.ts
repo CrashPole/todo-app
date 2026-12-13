@@ -1,5 +1,6 @@
-// Live text in the iPhone app. Its web view has no speech recognition, so the iPhone's
-// own (Apple's, free) does the listening through @capacitor-community/speech-recognition,
+// Live text in the iPhone app. The iPhone's own speech recognition (Apple's, free) does the
+// listening through @capacitor-community/speech-recognition, in place of the web view's own
+// (which, on kuteos.com, wrote nothing on a second take in the same dump). It is
 // shaped like the browser's SpeechRecognition so voice.ts can use it unchanged. The audio
 // is still recorded by voice.ts as in the browser.
 
