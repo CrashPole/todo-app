@@ -9,7 +9,7 @@ an iPhone app (`apps/ios`) and an Android app (`apps/android`). All synced.
 **Status:** Kuteos 2 is built on the `kuteos-2` branch and serves kuteos.com. The classic app
 (`classic/`) is at `kuteos.com/classic/`, where old grocery and guest list links are sent.
 The full plan, phase by phase, is in [docs/PLAN.md](docs/PLAN.md), with what is done and what is left.
-Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY.md). Gemini can carry on with them too; see [AGENTS.md](AGENTS.md).
+Phases 2 onwards were built in chunks, recorded in [docs/WORKLOG.md](docs/WORKLOG.md). The nightly runs stopped on 14 Dec 2026; Gemini works from [AGENTS.md](AGENTS.md).
 
 ## Layout
 
@@ -25,7 +25,7 @@ Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY
 | `supabase/tests/` | Applies the migrations to an in-memory Postgres and checks that users only see their own data. |
 | `supabase/policies/` | SQL for the classic app's shared grocery and guest lists. |
 | `classic/` | The classic Kuteos app (plain JS), unchanged. |
-| `docs/` | The plan ([PLAN.md](docs/PLAN.md)) and how the nightly build runs work ([NIGHTLY.md](docs/NIGHTLY.md)). |
+| `docs/` | The plan ([PLAN.md](docs/PLAN.md)) and the record of what was built ([WORKLOG.md](docs/WORKLOG.md)). |
 | `scripts/` | `nightly-lock.mjs`, the lock that lets only one build run work at a time. |
 | `.github/workflows/` | `desktop.yml` (Mac and Windows installers); `apps/android/android.workflow.yml` is ready to move here for Android APK builds once pushed with `workflow` scope. |
 
