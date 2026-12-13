@@ -662,10 +662,20 @@ function subscribe(userId: string, tables = TABLES, topic = 'kuteos'): RealtimeC
       setProfile(p.new as ProfileRow),
     )
   }
+  // Set when this channel drops; Supabase rejoins it by itself, and coming back catches up.
+  let dropped = false
   ch.subscribe((status) => {
     if (!main) {
-      if ((habitChannel === ch || gratitudeChannel === ch || journalChannel === ch) && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
-        console.warn('Kuteos: habit, gratitude or journal sync', status)
+      const ours = habitChannel === ch || gratitudeChannel === ch || journalChannel === ch
+      if (!ours) return
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        if (!dropped) console.warn('Kuteos: habit, gratitude or journal sync', status)
+        dropped = true
+      } else if (status === 'SUBSCRIBED' && dropped) {
+        // Ticks and entries made on another device while this one was cut off are fetched now:
+        // the main channel's own catch-up doesn't run when only this one dropped.
+        dropped = false
+        void refresh()
       }
       return
     }
