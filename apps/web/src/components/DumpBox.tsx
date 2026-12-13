@@ -65,6 +65,20 @@ function PhotoThumb({ photo, n, onRemove }: { photo: Photo; n: number; onRemove:
 
 let lastBoxId = 0
 
+/** The kept-voice tag: takes with words, and takes without, which are written out after saving. */
+function keptLabel(takes: number, recording: Recording | null, unheard: number, hasText: boolean): string {
+  const parts: string[] = []
+  if (recording) {
+    parts.push(
+      takes > 1
+        ? `${takes} takes added · last one ${formatDuration(recording.durationMs)}`
+        : `${hasText ? 'Voice note kept' : 'Saved as audio only'} · ${formatDuration(recording.durationMs)}`,
+    )
+  }
+  if (unheard) parts.push(`${unheard === 1 ? '1 take' : `${unheard} takes`} without words, written out after saving`)
+  return parts.join(' · ')
+}
+
 export function DumpBox({
   autoFocus,
   compact = false,
@@ -94,6 +108,9 @@ export function DumpBox({
   const session = useRef<VoiceSession | null>(null)
   const mounted = useRef(true)
   const [recording, setRecording] = useState<Recording | null>(null)
+  // Takes that came without words (live text failed): each is saved as its own voice dump, which
+  // the server writes out, instead of being dropped when the next take replaces the recording.
+  const [unheard, setUnheard] = useState<Recording[]>([])
   // Takes that added words to this dump; a second take keeps the first one's words.
   const [takes, setTakes] = useState(0)
   const [now, setNow] = useState(() => Date.now())
@@ -250,8 +267,12 @@ export function DumpBox({
           if (!mounted.current) return
           const heard = transcript.trim() !== ''
           setText(joinText(base, transcript))
-          setRecording(clip)
-          if (heard) setTakes((n) => n + 1)
+          if (heard || !clip) {
+            setRecording(clip)
+            if (heard) setTakes((n) => n + 1)
+          } else {
+            setUnheard((clips) => [...clips, clip])
+          }
           dispatch({ type: 'stopped', heard })
         },
       })
@@ -322,7 +343,7 @@ export function DumpBox({
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     const dump = text.trim()
-    if ((!dump && !recording && !photos.length) || busy || live || preparing) return
+    if ((!dump && !recording && !photos.length && !unheard.length) || busy || live || preparing) return
     setBusy(true)
     setError(null)
     setInfo(null)
@@ -330,16 +351,25 @@ export function DumpBox({
     // and an app closed mid-upload brought the saved dump back as a draft. Put back if it fails.
     writeDraft('')
     try {
-      const { queued } = photos.length
-        ? await addPhotoCapture(dump, photos.map((p) => p.blob))
-        : recording
-          ? await addVoiceCapture(dump, recording)
-          : await addCapture(dump, { shared: fromShare.current })
+      let queued = false
+      if (dump || recording || photos.length) {
+        const saved = photos.length
+          ? await addPhotoCapture(dump, photos.map((p) => p.blob))
+          : recording
+            ? await addVoiceCapture(dump, recording)
+            : await addCapture(dump, { shared: fromShare.current })
+        queued = saved.queued
+      }
+      for (const clip of unheard) {
+        const saved = await addVoiceCapture('', clip)
+        queued ||= saved.queued
+      }
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       else if (compact) setOpen(false)
       fromShare.current = false
       setText('')
       setRecording(null)
+      setUnheard([])
       setTakes(0)
       setPhotos([])
       setPhotoNote(null)
@@ -595,19 +625,18 @@ export function DumpBox({
               <p className="form-msg ok" role="status">
                 {info}
               </p>
-            ) : recording ? (
+            ) : recording || unheard.length ? (
               <span className="voice-kept" role="status">
                 <Mic size={13} aria-hidden="true" />
                 <span>
-                  {takes > 1
-                    ? `${takes} takes added · last one ${formatDuration(recording.durationMs)}`
-                    : `${text.trim() ? 'Voice note kept' : 'Saved as audio only'} · ${formatDuration(recording.durationMs)}`}
+                  {keptLabel(takes, recording, unheard.length, Boolean(text.trim()))}
                 </span>
                 <button
                   type="button"
                   className="voice-kept-x"
                   onClick={() => {
                     setRecording(null)
+                    setUnheard([])
                     setTakes(0)
                   }}
                   aria-label="Drop the voice note"
@@ -630,7 +659,7 @@ export function DumpBox({
               <button
                 type="submit"
                 className="primary"
-                disabled={busy || live || preparing > 0 || (!text.trim() && !recording && !hasPhotos)}
+                disabled={busy || live || preparing > 0 || (!text.trim() && !recording && !hasPhotos && !unheard.length)}
               >
                 {busy ? 'Saving…' : link ? 'Save link' : 'Dump it'}
               </button>

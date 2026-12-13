@@ -202,6 +202,20 @@ export class SupabaseStore implements Store {
     check(error, 'marking the dump as sorted')
   }
 
+  /** Downloads a voice recording as the signed-in user (the voice bucket allows only their own folder). */
+  async loadAudio(path: string): Promise<Uint8Array> {
+    const { data, error } = await this.db.storage.from('voice').download(path)
+    check(error, 'loading the recording')
+    if (!data) throw new Error('Storage returned no recording')
+    return new Uint8Array(await data.arrayBuffer())
+  }
+
+  /** Keeps the written-out words of a voice dump, so a retried sort doesn't write them out again. */
+  async saveTranscript(id: string, transcript: string): Promise<void> {
+    const { error } = await this.db.from('captures').update({ transcript }).eq('id', id)
+    check(error, 'saving what the recording says')
+  }
+
   /**
    * Downloads a photo as the signed-in user, so the bucket's own-folder policy applies on
    * top of the path check in photos.ts.
