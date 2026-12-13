@@ -847,3 +847,16 @@ describe('job leads from the daily job search', () => {
     await expect(as(null, 'select * from job_feed_keys')).rejects.toThrow(/permission denied/)
   })
 })
+
+describe('spotify tokens', () => {
+  it('are out of reach of every signed-in user and of anon', async () => {
+    await db.exec(`insert into spotify_tokens (user_id, refresh_token) values ('${A}', 'secret-refresh')`)
+    await db.exec(`insert into spotify_auth_states (state, user_id, verifier) values ('${'s'.repeat(40)}', '${A}', '${'v'.repeat(50)}')`)
+    for (const user of [A, B, null]) {
+      await expect(as(user, 'select * from spotify_tokens')).rejects.toThrow(/permission denied/)
+      await expect(as(user, 'select * from spotify_auth_states')).rejects.toThrow(/permission denied/)
+      await expect(as(user, `insert into spotify_tokens (user_id, refresh_token) values ('${B}', 'x')`)).rejects.toThrow(/permission denied/)
+    }
+    await expect(as(A, 'delete from spotify_tokens')).rejects.toThrow(/permission denied/)
+  })
+})

@@ -5,6 +5,7 @@ import { weekStart, type ItemRow } from '@kuteos/core'
 import { Check, ExternalLink, Headphones, Pencil, Play, Plus, RefreshCw, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ItemEditor } from '../components/Item.tsx'
+import { Listen } from '../components/Listen.tsx'
 import { statusPatch } from '../lib/logic.ts'
 import {
   BOOK_FORMATS,
@@ -271,6 +272,7 @@ export function ShelfView() {
         <h1 id="shelf-heading" className="page-title">Shelf</h1>
       </div>
       <Suggestion items={items} />
+      <Listen items={items} />
       <BookForm />
       <nav className="cat-tabs" aria-label="Shelf status">
         {SHELF_STATUSES.map((s) => (

@@ -11,6 +11,7 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
+    webview::NewWindowResponse,
     AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -83,6 +84,7 @@ fn main() {
         )
         .setup(|app| {
             let browser = app.handle().clone();
+            let new_windows = app.handle().clone();
             let site: Url = SITE.parse().expect("SITE is a valid address");
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(site))
                 .title("Kuteos")
@@ -98,6 +100,15 @@ fn main() {
                         let _ = browser.opener().open_url(url.as_str(), None::<&str>);
                     }
                     false
+                })
+                // Links that ask for a new window (target=_blank, window.open: news and job links,
+                // Connect Spotify, calendar links) go to the browser too. Without this the
+                // runtime's default is to drop them, and on Windows nothing would happen at all.
+                .on_new_window(move |url, _features| {
+                    if opens_in_browser(&url) {
+                        let _ = new_windows.opener().open_url(url.as_str(), None::<&str>);
+                    }
+                    NewWindowResponse::Deny
                 })
                 .build()?;
 
