@@ -155,7 +155,7 @@ Each step ends with something usable, and the design runs one step ahead of the 
 8. **Notifications.**
 
 The switch-over (S1) can happen any time after step 2; the iPhone app (N2) any time the Mac is
-free. The queue in [NIGHTLY.md](NIGHTLY.md) holds the chunks.
+free. The chunks are recorded in [WORKLOG.md](WORKLOG.md).
 
 ## What the owner provides
 - **Research interests:** keywords and a few papers you like (or your ORCID). Needed for Papers.

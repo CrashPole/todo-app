@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A lock shared by every machine that runs the nightly build (docs/NIGHTLY.md), so only one of
+// A lock shared by every machine that runs the nightly build (the old nightly runs, stopped 14 Dec 2026; see docs/WORKLOG.md), so only one of
 // them works on the `nightly` branch at a time. The lock is the branch `nightly-lock` on GitHub:
 // creating it, extending it and deleting it are single pushes that fail if someone else got
 // there first, so two machines can never both hold it.
