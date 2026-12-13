@@ -1,4 +1,4 @@
-import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, Plus, Search, Settings, Sprout, Sun } from 'lucide-react'
+import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, MoonStar, Plus, Search, Settings, Sprout, Sun } from 'lucide-react'
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { DumpModal } from './components/DumpModal.tsx'
@@ -12,6 +12,8 @@ import {
   doHref,
   doSubTab,
   DO_PAGES,
+  gratitudeHref,
+  GRATITUDE_PAGES,
   parseRoute,
   practiceHref,
   PRACTICE_PAGES,
@@ -43,6 +45,7 @@ const ShelfView = lazy(() => import('./views/ShelfView.tsx').then((m) => ({ defa
 const PracticeView = lazy(() => import('./views/PracticeView.tsx').then((m) => ({ default: m.PracticeView })))
 const MeditateView = lazy(() => import('./views/MeditateView.tsx').then((m) => ({ default: m.MeditateView })))
 const JournalView = lazy(() => import('./views/JournalView.tsx').then((m) => ({ default: m.JournalView })))
+const GratitudeView = lazy(() => import('./views/GratitudeView.tsx').then((m) => ({ default: m.GratitudeView })))
 const NumbersView = lazy(() => import('./views/NumbersView.tsx').then((m) => ({ default: m.NumbersView })))
 const SettingsView = lazy(() => import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView })))
 
@@ -173,6 +176,13 @@ const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
   journal: 'Journal',
 }
 
+/** The Gratitude tab is in Turkish. */
+const GRATITUDE_LABELS: Record<(typeof GRATITUDE_PAGES)[number], string> = {
+  vakitler: 'Vakitler',
+  kible: 'Kıble',
+  'dini-gunler': 'Dini Günler',
+}
+
 const SETTINGS_LABELS: Record<(typeof SETTINGS_PAGES)[number], string> = {
   settings: 'Settings',
   numbers: 'Numbers',
@@ -254,6 +264,12 @@ function Shell({ email }: { email: string }) {
             active={route.tab === 'practice'}
             icon={<Sprout size={20} />}
             label="Practice"
+          />
+          <Tab
+            href={TAB_HREF.gratitude}
+            active={route.tab === 'gratitude'}
+            icon={<MoonStar size={20} />}
+            label="Gratitude"
           />
         </nav>
         <div className="top-actions">
@@ -367,6 +383,22 @@ function Shell({ email }: { email: string }) {
                   ) : (
                     <PracticeView />
                   )}
+                </>
+              ) : route.tab === 'gratitude' ? (
+                <>
+                  <nav className="subtabs" aria-label="Gratitude" lang="tr">
+                    {GRATITUDE_PAGES.map((page) => (
+                      <a
+                        key={page}
+                        className="subtab"
+                        href={gratitudeHref(page)}
+                        aria-current={route.page === page ? 'page' : undefined}
+                      >
+                        {GRATITUDE_LABELS[page]}
+                      </a>
+                    ))}
+                  </nav>
+                  <GratitudeView page={route.page} />
                 </>
               ) : route.tab === 'today' && 'page' in route ? (
                 <WeatherView />

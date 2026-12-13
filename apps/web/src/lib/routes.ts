@@ -1,10 +1,11 @@
-// The four tabs and the pages inside them, and how a `#` link maps onto them.
+// The five tabs and the pages inside them, and how a `#` link maps onto them.
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
 // #quotes, #news, #papers and #shelf open those pages in Read. #weather opens the weather detail from Today.
-// Numbers sits under Settings (#numbers). #gratitude, whose page is gone, opens Practice.
+// Numbers sits under Settings (#numbers). #gratitude opens the Gratitude tab (namaz vakitleri,
+// kıble and dini günler, in Turkish), on its prayer times.
 
-export type Tab = 'today' | 'do' | 'read' | 'practice'
+export type Tab = 'today' | 'do' | 'read' | 'practice' | 'gratitude'
 
 /** The pages inside the Do tab, in the order of its sub-tabs. */
 export const DO_PAGES = ['now', 'categories', 'jobs', 'dumps'] as const
@@ -18,16 +19,21 @@ export type ReadPage = (typeof READ_PAGES)[number]
 export const PRACTICE_PAGES = ['habits', 'meditate', 'journal'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
+/** The pages inside the Gratitude tab, in the order of its sub-tabs. */
+export const GRATITUDE_PAGES = ['vakitler', 'kible', 'dini-gunler'] as const
+export type GratitudePage = (typeof GRATITUDE_PAGES)[number]
+
 /** The pages behind the account button, in the order of their sub-tabs. */
 export const SETTINGS_PAGES = ['settings', 'numbers'] as const
 export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 
 /**
  * Whether the floating "+" (new dump) shows. Not on To do, whose add bar has its own way to
- * dump, nor on Meditate, where it would cover the Start button and has no place during a sit.
+ * dump, nor on Meditate, where it would cover the Start button and has no place during a sit,
+ * nor on Kıble, where the compass fills the screen.
  */
 export function showsDumpButton(route: Route): boolean {
-  return !('page' in route) || (route.page !== 'now' && route.page !== 'meditate')
+  return !('page' in route) || (route.page !== 'now' && route.page !== 'meditate' && route.page !== 'kible')
 }
 
 export type Route =
@@ -37,6 +43,7 @@ export type Route =
   | { tab: 'do'; page: DoPage; sub: string | null }
   | { tab: 'read'; page: ReadPage; sub: string | null }
   | { tab: 'practice'; page: PracticePage }
+  | { tab: 'gratitude'; page: GratitudePage }
   /** Settings and Numbers sit behind the account button, in no tab. */
   | { tab: null; page: SettingsPage }
 
@@ -60,6 +67,13 @@ function practicePage(page: string | undefined): PracticePage {
   return p === 'meditate' || p === 'journal' ? p : 'habits'
 }
 
+function gratitudePage(page: string | undefined): GratitudePage {
+  const p = page?.toLowerCase()
+  if (p === 'kible' || p === 'kıble' || p === 'qibla') return 'kible'
+  if (p === 'dini-gunler' || p === 'dini-günler') return 'dini-gunler'
+  return 'vakitler'
+}
+
 /** Where a `location.hash` lands. Anything unknown, and an empty hash, is Today. */
 export function parseRoute(hash: string): Route {
   const [head, ...rest] = hash.replace(/^#\/?/, '').split('/')
@@ -75,7 +89,11 @@ export function parseRoute(hash: string): Route {
     case 'journal':
       return { tab: 'practice', page: first }
     case 'gratitude':
-      return { tab: 'practice', page: 'habits' }
+      return { tab: 'gratitude', page: gratitudePage(rest[0]) }
+    case 'vakitler':
+    case 'kible':
+    case 'dini-gunler':
+      return { tab: 'gratitude', page: first }
     case 'numbers':
       return { tab: null, page: 'numbers' }
     case 'settings':
@@ -109,6 +127,7 @@ export const TAB_HREF: Record<Tab, string> = {
   do: '#now',
   read: '#reading',
   practice: '#practice',
+  gratitude: '#gratitude',
 }
 
 /** The hash for a page behind the account button. */
@@ -136,10 +155,15 @@ export function practiceHref(page: PracticePage): string {
   return page === 'habits' ? '#practice' : `#${page}`
 }
 
+/** The hash for a Gratitude page. */
+export function gratitudeHref(page: GratitudePage): string {
+  return page === 'vakitler' ? '#gratitude' : `#${page}`
+}
+
 /** A string key for a route, to scroll to the top when it changes. */
 export function routeKey(route: Route): string {
   if (route.tab === null) return route.page
-  if (route.tab === 'do' || route.tab === 'read' || route.tab === 'practice') return `${route.tab}/${route.page}`
+  if (route.tab === 'do' || route.tab === 'read' || route.tab === 'practice' || route.tab === 'gratitude') return `${route.tab}/${route.page}`
   if (route.tab === 'today' && 'page' in route) return 'today/weather'
   return route.tab
 }
