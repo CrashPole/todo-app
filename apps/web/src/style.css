@@ -795,6 +795,7 @@ a.ghost {
 
 .now-intro {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -807,6 +808,7 @@ a.ghost {
 
 .todo-add {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -1109,6 +1111,8 @@ a.ghost {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 5px 11px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
@@ -1128,6 +1132,7 @@ a.ghost {
 }
 
 .link-hint span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1162,8 +1167,10 @@ a.ghost {
 
 .dump-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   margin-left: auto;
 }
 
@@ -1276,6 +1283,8 @@ a.ghost {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 4px 6px 4px 10px;
   border-radius: var(--radius-pill);
   background: var(--surface-2);
@@ -1287,7 +1296,12 @@ a.ghost {
   animation: voice-kept-in var(--dur-base) var(--ease-out);
 }
 
+.voice-kept > svg {
+  flex: none;
+}
+
 .voice-kept > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1543,6 +1557,7 @@ a.ghost {
 
 .photo-lightbox[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--space-2);
 }
@@ -1624,6 +1639,7 @@ a.ghost {
 
 .webcam-dialog[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -1699,6 +1715,7 @@ a.ghost {
 
 .pending {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -1974,6 +1991,7 @@ a.ghost {
 
 .tray-details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin-top: var(--space-3);
   padding: 14px;
@@ -1986,7 +2004,7 @@ a.ghost {
 }
 
 .tray-fields {
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
 }
 
 /* Due and priority side by side; the person gets the full width. */
@@ -1996,6 +2014,7 @@ a.ghost {
 
 .tray-photo-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
@@ -2003,6 +2022,7 @@ a.ghost {
 
 .tray-photo-aside {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-2);
   padding: 10px;
@@ -2250,6 +2270,7 @@ a.ghost {
 
 .reading-view .items {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -2322,6 +2343,7 @@ a.article-title:hover {
 
 a.today-quote {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   height: 100%;
@@ -2483,6 +2505,7 @@ p.shelf-pick-label {
 
 .column ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -2541,7 +2564,7 @@ p.shelf-pick-label {
 }
 
 .job .editor-grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 720px) {
@@ -2554,6 +2577,7 @@ p.shelf-pick-label {
 
 .editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0 0 var(--space-3) 34px;
   padding: var(--space-4);
@@ -2567,12 +2591,23 @@ p.shelf-pick-label {
 
 .editor-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 420px) {
+  .editor {
+    margin-left: 0;
+  }
+
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   min-width: 0;
 }
@@ -2618,6 +2653,7 @@ p.shelf-pick-label {
 
 .details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
   font-size: 0.85rem;
@@ -2650,6 +2686,7 @@ p.shelf-pick-label {
 
 .related-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -2664,6 +2701,7 @@ p.shelf-pick-label {
 
 .related {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0;
   padding: 0;
@@ -2836,6 +2874,7 @@ p.shelf-pick-label {
 
 .ideas-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -2882,6 +2921,7 @@ p.shelf-pick-label {
 .idea-group {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--group) 22%, var(--line));
@@ -2933,6 +2973,7 @@ p.shelf-pick-label {
 
 .idea-cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -2943,6 +2984,7 @@ p.shelf-pick-label {
   position: relative;
   z-index: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   width: 100%;
   padding: 12px 14px;
@@ -3038,6 +3080,7 @@ p.shelf-pick-label {
   left: 0;
   z-index: 30;
   max-height: 68dvh;
+  overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--line-strong);
   border-bottom: 0;
@@ -3095,6 +3138,7 @@ p.shelf-pick-label {
 
 .suggested {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -3314,6 +3358,7 @@ p.shelf-pick-label {
 
 .dump-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -3444,6 +3489,7 @@ p.shelf-pick-label {
 .dump-words {
   flex-basis: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 6px 0 0 10px;
   padding: var(--space-3) 14px;
@@ -3466,6 +3512,7 @@ p.shelf-pick-label {
   bottom: calc(var(--nav-h) + var(--safe-bottom) + 78px);
   z-index: 30;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   pointer-events: none;
 }
@@ -3504,6 +3551,7 @@ p.shelf-pick-label {
 
 .auth {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: 100dvh;
   padding: 24px 16px;
@@ -3530,6 +3578,7 @@ p.shelf-pick-label {
 
 .auth form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -3539,7 +3588,7 @@ p.shelf-pick-label {
 
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   margin-bottom: 18px;
   padding: 4px;
@@ -3630,6 +3679,7 @@ p.shelf-pick-label {
 
 .cat-archived .items {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
@@ -3643,6 +3693,7 @@ p.shelf-pick-label {
 
 .settings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -3651,6 +3702,7 @@ p.shelf-pick-label {
 }
 
 .settings-group {
+  min-width: 0;
   margin: 0;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--line);
@@ -3666,6 +3718,7 @@ p.shelf-pick-label {
 
 .settings-feeds {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 8px 0;
   padding: 0;
@@ -3687,12 +3740,13 @@ p.shelf-pick-label {
 
 .settings-add {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
 }
 
 .settings-add .field {
-  flex: 1;
+  flex: 1 1 180px;
 }
 
 .menu a.ghost {
@@ -3749,6 +3803,18 @@ p.shelf-pick-label {
   }
 }
 
+@media (max-width: 360px) {
+  .subtabs {
+    gap: 1px;
+    padding: 3px;
+  }
+
+  .subtab {
+    padding: 7px 5px;
+    font-size: 0.74rem;
+  }
+}
+
 .subtab[aria-current='page'] {
   background: var(--surface);
   color: var(--text);
@@ -3757,6 +3823,7 @@ p.shelf-pick-label {
 
 .today-view {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
@@ -3795,7 +3862,10 @@ p.shelf-pick-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 7px 13px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -3841,7 +3911,10 @@ p.shelf-pick-label {
 }
 
 .wx-chip-rain-text {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
+  text-overflow: ellipsis;
 }
 
 .wx-chip-rain .wx-chip-rain-text {
@@ -3850,11 +3923,13 @@ p.shelf-pick-label {
 
 .papers-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
 .today-capture {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -3882,6 +3957,7 @@ p.shelf-pick-label {
 
 .today-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -3942,6 +4018,7 @@ p.shelf-pick-label {
 
 .numbers-strip {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
@@ -3949,6 +4026,7 @@ p.shelf-pick-label {
 
 .numbers-strip-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -4067,6 +4145,7 @@ p.shelf-pick-label {
 
 .reminders {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: var(--space-4) 0;
   padding: 0;
@@ -4205,6 +4284,7 @@ p.shelf-pick-label {
 
 .numbers-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -4300,6 +4380,7 @@ p.shelf-pick-label {
 .meditate-timer {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-4);
   padding: var(--space-5) var(--space-5) var(--space-6);
@@ -4530,6 +4611,7 @@ p.shelf-pick-label {
 
 .meditate-settings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin-top: var(--space-1);
 }
 
@@ -4964,6 +5046,7 @@ p.shelf-pick-label {
 
 .meditate-sessions .item-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -4979,6 +5062,7 @@ p.shelf-pick-label {
 /* ===== Journal (J1) ===== */
 .journal-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-5);
   border: 1px solid var(--line);
@@ -4998,6 +5082,7 @@ p.shelf-pick-label {
 
 .journal-prompt {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
 }
 
@@ -5055,6 +5140,7 @@ p.shelf-pick-label {
 
 .journal-open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15rem;
   width: 100%;
   padding: 0;
@@ -5090,6 +5176,7 @@ p.shelf-pick-label {
 
 a.wx-open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   color: var(--text);
   text-decoration: none;
@@ -5169,6 +5256,7 @@ a.wx-open {
 
 .wx-picker {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-top: var(--space-2);
   justify-items: start;
@@ -5228,6 +5316,7 @@ a.wx-open {
 
 .wx-results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0;
   padding: 0;
@@ -5479,6 +5568,7 @@ a.wx-open {
 
 .read-block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0 0 var(--space-4);
   padding: 15px 16px;
@@ -5526,6 +5616,7 @@ a.read-title:hover {
 
 .settings-reminders {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 8px 0;
   padding: 0;
@@ -5546,6 +5637,7 @@ a.read-title:hover {
 
 .todo-groups {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -5775,6 +5867,7 @@ a.read-title:hover {
 
 .search-dialog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(100%, 560px);
   max-height: min(76dvh, 560px);
@@ -5903,6 +5996,7 @@ a.read-title:hover {
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
 }
 
@@ -6015,11 +6109,13 @@ a.read-title:hover {
 
 .namaz-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding-bottom: var(--space-6);
 }
 
 .namaz-card {
+  min-width: 0;
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -6037,6 +6133,7 @@ a.read-title:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -6051,11 +6148,13 @@ a.read-title:hover {
 }
 
 .namaz-place .ghost {
+  flex: none;
   margin-left: auto;
 }
 
 .namaz-wait {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   justify-items: start;
 }
@@ -6066,6 +6165,7 @@ a.read-title:hover {
 
 .namaz-ramazan {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   text-align: center;
   background: linear-gradient(160deg, var(--namaz-soft), transparent 70%), var(--surface);
@@ -6095,6 +6195,7 @@ a.read-title:hover {
 
 .namaz-next {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   justify-items: center;
   padding: var(--space-5) var(--space-4);
@@ -6221,6 +6322,7 @@ a.read-title:hover {
 
 .namaz-ayar ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: var(--space-2) 0;
   padding: 0;
@@ -6229,7 +6331,7 @@ a.read-title:hover {
 
 .namaz-ayar li {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-3);
   align-items: center;
 }
@@ -6254,6 +6356,7 @@ a.read-title:hover {
 /* Choosing the place */
 .konum {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -6269,12 +6372,14 @@ a.read-title:hover {
 
 .konum-selects {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-top: var(--space-1);
 }
 
 .konum-selects label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -6299,6 +6404,7 @@ a.read-title:hover {
 
 .konum-or {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   justify-items: start;
   margin-top: var(--space-3);
@@ -6322,6 +6428,7 @@ a.read-title:hover {
 
 .konum-results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0;
   padding: 0;
@@ -6331,7 +6438,7 @@ a.read-title:hover {
 /* Kıble */
 .kible-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   justify-self: center;
   width: min(100%, 320px);
@@ -6357,6 +6464,7 @@ a.read-title:hover {
 
 .pusula {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   justify-items: center;
   padding: var(--space-4) var(--space-3) var(--space-5);
@@ -6517,6 +6625,7 @@ a.read-title:hover {
 
 .harita {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   justify-items: center;
   text-align: center;
@@ -6630,6 +6739,7 @@ a.read-title:hover {
 
 .dini-menu {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -6664,6 +6774,7 @@ a.read-title:hover {
 
 .dini-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -6702,6 +6813,7 @@ a.read-title:hover {
 
 .dini-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   min-width: 0;
 }
@@ -6764,6 +6876,7 @@ a.read-title:hover {
 
 .namaz-kerahat ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0 0 var(--space-2);
   padding: 0;
@@ -6772,8 +6885,9 @@ a.read-title:hover {
 
 .namaz-kerahat li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 2px var(--space-3);
   padding: 6px 8px;
   border-radius: var(--radius-sm);
 }
@@ -6810,6 +6924,7 @@ a.read-title:hover {
 /* Kaza takibi */
 .kaza-total {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   justify-items: center;
   text-align: center;
@@ -6847,6 +6962,7 @@ a.read-title:hover {
 
 .kaza-list ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -6903,7 +7019,7 @@ a.read-title:hover {
 
 .kaza-all {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   padding: var(--space-2);
 }
@@ -6973,6 +7089,7 @@ a.read-title:hover {
 /* Jobs: roles from the daily job search */
 .leads {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-bottom: var(--space-5);
 }
@@ -6984,6 +7101,7 @@ a.read-title:hover {
 
 .lead-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -7076,6 +7194,7 @@ a.read-title:hover {
 
 .lead-connect-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-top: var(--space-2);
   padding: var(--space-3);
