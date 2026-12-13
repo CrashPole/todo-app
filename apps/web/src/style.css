@@ -8131,6 +8131,70 @@ a.weekend-name:hover {
   margin: 0;
 }
 
+/* Today's Weekend card. */
+.weekend-tile-sum {
+  margin: 0 0 8px;
+}
+
+.weekend-tile-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.weekend-tile-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.weekend-tile-list a {
+  display: grid;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.weekend-tile-list a:hover .weekend-tile-name {
+  text-decoration: underline;
+}
+
+.weekend-tile-when {
+  font-size: var(--text-xs);
+  font-weight: 650;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekend-tile-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.weekend-tile-ticket {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weekend-tile-ticket.sorted {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.weekend-tile-more {
+  margin: 8px 0 0;
+}
+
 .gym-lift-line {
   display: block;
   width: 100%;

@@ -4,6 +4,10 @@ import { addDays, type DateOnly } from '@kuteos/core'
 import type { NewTask } from './todo.ts'
 
 export type WeekendCategory = 'parties' | 'culture'
+
+/** The `weekend_events` columns the app reads. */
+export const WEEKEND_EVENT_COLUMNS =
+  'id, weekend_start, category, city, name, venue, starts_on, start_time, price, reason, link, decision, item_id, fetched_at'
 export type EventDecision = 'new' | 'saved' | 'dismissed'
 
 export interface WeekendPrefs {
@@ -293,6 +297,14 @@ export function eventTaskInput(
     body: details || null,
     url: safeEventLink(ev.link),
   }
+}
+
+/** The Today card's line: "2 saved · 1 ticket to get", "· tickets sorted" once all are done. */
+export function weekendTileSummary(saved: number, ticketsToGet: number, ticketTodos: number): string {
+  const head = `${saved} saved`
+  if (ticketTodos === 0) return head
+  if (ticketsToGet === 0) return `${head} · tickets sorted`
+  return `${head} · ${ticketsToGet} ${ticketsToGet === 1 ? 'ticket' : 'tickets'} to get`
 }
 
 /** The Overview: saved events from today on, both lists, grouped by day in time order. */

@@ -33,6 +33,7 @@ import {
   savedByDay,
   toggleInterest,
   visibleEvents,
+  WEEKEND_EVENT_COLUMNS,
   writeWeekendCache,
   type WeekendCategory,
   type WeekendEvent,
@@ -40,8 +41,6 @@ import {
   type WeekendPrefs,
 } from '../lib/weekend.ts'
 
-const EVENT_COLUMNS =
-  'id, weekend_start, category, city, name, venue, starts_on, start_time, price, reason, link, decision, item_id, fetched_at'
 const LOOK_COLUMNS = 'weekend_start, category, city, interests, looked_at'
 
 const EMPTY_PREFS: WeekendPrefs = {
@@ -159,7 +158,7 @@ export function WeekendView({ page: route }: { page: WeekendPage }) {
         supabase.from('weekend_prefs').select('city, parties_interests, culture_interests, updated_at').maybeSingle(),
         supabase
           .from('weekend_events')
-          .select(EVENT_COLUMNS)
+          .select(WEEKEND_EVENT_COLUMNS)
           .eq('weekend_start', weekend.friday)
           .gte('starts_on', weekend.from)
           .order('starts_on', { ascending: true })
