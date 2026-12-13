@@ -34,7 +34,6 @@ import {
   donePatch,
   keepPatch,
   dumpLink,
-  isAudioOnly,
   isOlderCapture,
   ITEM_COLUMNS,
   keepOlderPages,
@@ -899,8 +898,9 @@ async function uploadEntry(entry: OutboxEntry): Promise<CaptureRow> {
     }
     if (!capture) throw new Error('The server did not return the dump')
     upsertRow('captures', capture as unknown as Record<string, unknown>)
-    // A photo dump is sent like any other: the sorter reads the photos, with any typed words as context.
-    if (capture.status === 'queued' && !isAudioOnly(capture)) void sortCapture(capture.id)
+    // A photo dump is sent like any other: the sorter reads the photos, with any typed words as
+    // context. So is a recording without words: the server writes it out first.
+    if (capture.status === 'queued') void sortCapture(capture.id)
     return capture
   } finally {
     uploading.delete(entry.client_id)

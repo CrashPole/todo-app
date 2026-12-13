@@ -13,6 +13,7 @@ import {
   dumpLink,
   groupByKind,
   isAudioOnly,
+  retryLabel,
   isOlderCapture,
   isDone,
   itemUrl,
@@ -333,7 +334,12 @@ describe('dump status', () => {
     expect(isAudioOnly(recording('queued', 'call mum'))).toBe(false)
     expect(isAudioOnly(recording('done'))).toBe(false)
     expect(isAudioOnly(capture('queued'))).toBe(false)
-    expect(captureState(recording('failed'), false, 0, now)).toMatchObject({ label: 'Saved as audio only' })
+    // The server writes a recording without words out, so it can be tried again.
+    expect(captureState(recording('failed'), false, 0, now)).toMatchObject({ label: "Couldn't write this out", canRetry: true })
+    expect(captureState(recording('queued'), false, 0, now)).toMatchObject({ label: 'Saved as audio only', canRetry: true })
+    expect(captureState(recording('queued'), true, 0, now)).toMatchObject({ label: 'Writing out…', tone: 'busy' })
+    expect(retryLabel(recording('queued'))).toBe('Write it out')
+    expect(retryLabel(recording('failed'))).toBe('Try again')
   })
 
   it('turns typed words into a transcript that is sorted again', () => {

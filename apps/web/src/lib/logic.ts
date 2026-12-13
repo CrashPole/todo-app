@@ -559,7 +559,12 @@ export function captureState(
     const n = itemCount === 1 ? '1 item' : `${itemCount} items`
     return { label: `Sorted · ${n}`, tone: 'done', canRetry: false }
   }
-  if (isAudioOnly(capture)) return { label: 'Saved as audio only', tone: 'done', canRetry: false }
+  // No words came with it: the server writes the recording out, then sorts it.
+  if (isAudioOnly(capture)) {
+    if (inFlight) return { label: 'Writing out…', tone: 'busy', canRetry: false }
+    if (capture.status === 'failed') return { label: "Couldn't write this out", tone: 'failed', canRetry: true }
+    return { label: 'Saved as audio only', tone: 'waiting', canRetry: true }
+  }
   const photo = isPhotoDump(capture)
   if (inFlight) return { label: photo ? 'Reading…' : 'Sorting…', tone: 'busy', canRetry: false }
   if (capture.status === 'failed') {
@@ -581,6 +586,7 @@ export function captureState(
  */
 export function retryLabel(capture: CaptureRow): string {
   if (capture.status === 'failed') return 'Try again'
+  if (isAudioOnly(capture)) return 'Write it out'
   return isPhotoDump(capture) ? 'Read now' : 'Sort now'
 }
 

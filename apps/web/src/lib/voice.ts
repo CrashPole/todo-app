@@ -196,7 +196,7 @@ export function micNotice(err: unknown): string {
   return "Couldn't start the microphone."
 }
 
-export const NO_WORDS = 'No words came through in that take, so nothing was added. Try again, or type it.'
+export const NO_WORDS = "No words showed up for that take. Its recording is kept and written out once you save."
 
 export const NO_LIVE_TEXT = "Live text isn't available in this browser, so only the audio is recorded."
 

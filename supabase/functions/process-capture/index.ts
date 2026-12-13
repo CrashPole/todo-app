@@ -21,6 +21,7 @@ import { ProcessError, toProcessError } from './errors.ts'
 import { dailyLimit } from './limit.ts'
 import { processCapture } from './pipeline.ts'
 import { createSorter, resolveSorterConfig } from './sorter.ts'
+import { createGeminiTranscriber } from './transcribe.ts'
 import { SupabaseStore } from './store.ts'
 
 const CORS_HEADERS = {
@@ -52,9 +53,24 @@ Deno.serve(async (req) => {
 
     const sorterConfig = resolveSorterConfig((name) => Deno.env.get(name))
 
+    const store = new SupabaseStore(db, data.user.id)
+    // Recordings without words are written out by Gemini, when there is a Gemini key.
+    const geminiKey = Deno.env.get('GEMINI_API_KEY')?.trim()
+    const transcribe = geminiKey
+      ? createGeminiTranscriber(
+          { apiKey: geminiKey, model: sorterConfig.provider === 'gemini' ? sorterConfig.model : undefined },
+          {
+            userId: data.user.id,
+            loadAudio: (path) => store.loadAudio(path),
+            saveTranscript: (id, text) => store.saveTranscript(id, text),
+          },
+        )
+      : undefined
+
     const result = await processCapture(
       {
-        store: new SupabaseStore(db, data.user.id),
+        store,
+        transcribe,
         sort: createSorter({ ...sorterConfig, contract: CONTRACT }),
         readLink: (url) => readLink(url),
         contract: CONTRACT,

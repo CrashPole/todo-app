@@ -210,10 +210,11 @@ describe('audio-only dumps', () => {
     ...over,
   })
 
-  it('shows a voice dump without words as saved, not as waiting or failed', () => {
+  it('shows a voice dump without words as saved, to be written out by the server', () => {
     expect(isAudioOnly(voice())).toBe(true)
-    expect(captureState(voice(), false, 0)).toEqual({ label: 'Saved as audio only', tone: 'done', canRetry: false })
-    expect(captureState(voice({ status: 'failed' }), false, 0).label).toBe('Saved as audio only')
+    expect(captureState(voice(), false, 0)).toEqual({ label: 'Saved as audio only', tone: 'waiting', canRetry: true })
+    expect(captureState(voice(), true, 0).label).toBe('Writing out…')
+    expect(captureState(voice({ status: 'failed' }), false, 0).label).toBe("Couldn't write this out")
   })
 
   it('sorts a voice dump that has a transcript as usual', () => {
