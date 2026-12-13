@@ -8,6 +8,7 @@ import {
   itunesUrl,
   lookUpBook,
   lookUpPodcast,
+  matchesSubjectBook,
   normalTitle,
   openLibraryUrl,
   readIdeas,
@@ -15,6 +16,7 @@ import {
   suggest,
   type SuggestContext,
   templateCandidates,
+  topicWords,
   validWeek,
 } from '../suggest.ts'
 
@@ -149,6 +151,8 @@ Deno.test('directory searches ask for the right thing', () => {
   assert.equal(byAuthor.searchParams.get('sort'), 'editions')
   const topic = new URL(openLibraryUrl({ format: 'book', title: null, creator: null, topic: 'sleep', reason: '' }))
   assert.equal(topic.searchParams.get('q'), 'sleep')
+  assert.equal(topic.searchParams.get('language'), 'eng')
+  assert.match(topic.searchParams.get('fields') ?? '', /subject.*language.*edition_count.*ratings_count/)
   const pod = new URL(itunesUrl({ format: 'podcast', title: 'The Daily', creator: null, reason: '' }))
   assert.equal(pod.host, 'itunes.apple.com')
   assert.equal(pod.searchParams.get('media'), 'podcast')
@@ -242,4 +246,133 @@ Deno.test('suggest: the AI first, templates when its ideas are not real, nothing
 
   const none = await suggest(ctx(), WEEK, fakeFetch([]).fetcher)
   assert.deepEqual(none, { pick: null, by: null })
+})
+
+Deno.test('subject search rejects junk, non-English, single-edition unrated, and weak matches', async () => {
+  const interest = 'Artificial intelligence in military and defence'
+  assert.deepEqual(topicWords(interest), ['artificial', 'intelligence', 'military', 'defence'])
+
+  const junk = {
+    key: '/works/OL999991W',
+    title: 'Treaty Occupationay Toxicology',
+    author_name: ['Anonymous'],
+    language: ['eng'],
+    edition_count: 1,
+    ratings_count: 0,
+    subject: ['Toxicology'],
+  }
+  const nonEnglish = {
+    key: '/works/OL999992W',
+    title: 'Künstliche Intelligenz im Militär',
+    author_name: ['Author A'],
+    language: ['ger'],
+    edition_count: 5,
+    subject: ['Artificial intelligence', 'Military'],
+  }
+  const singleUnrated = {
+    key: '/works/OL999993W',
+    title: 'Artificial Intelligence in Military Operations',
+    author_name: ['Author B'],
+    language: ['eng'],
+    edition_count: 1,
+    ratings_count: 0,
+    subject: ['Artificial intelligence', 'Military'],
+  }
+  const oneWordMatch = {
+    key: '/works/OL999994W',
+    title: 'Military History of Rome',
+    author_name: ['Author C'],
+    language: ['eng'],
+    edition_count: 12,
+    ratings_count: 4,
+    subject: ['Military history', 'Rome'],
+  }
+  const goodMultiEdition = {
+    key: '/works/OL200100W',
+    title: 'Army of None: Autonomous Weapons and the Future of War',
+    author_name: ['Paul Scharre'],
+    language: ['eng'],
+    edition_count: 6,
+    ratings_count: 0,
+    subject: ['Artificial intelligence', 'Military art and science', 'Autonomous weapons'],
+  }
+  const goodRated = {
+    key: '/works/OL200101W',
+    title: 'Autonomous Systems: Artificial Intelligence in Military Doctrine',
+    author_name: ['Jane Doe'],
+    language: ['eng'],
+    edition_count: 1,
+    ratings_count: 3,
+    subject: ['Defence'],
+  }
+
+  assert.equal(matchesSubjectBook(interest, junk), false)
+  assert.equal(matchesSubjectBook(interest, nonEnglish), false)
+  assert.equal(matchesSubjectBook(interest, singleUnrated), false)
+  assert.equal(matchesSubjectBook(interest, oneWordMatch), false)
+  assert.equal(matchesSubjectBook(interest, goodMultiEdition), true)
+  assert.equal(matchesSubjectBook(interest, goodRated), true)
+  assert.equal(
+    matchesSubjectBook('sleep', {
+      key: '/works/OL200102W',
+      title: 'Why We Sleep',
+      language: ['eng'],
+      edition_count: 10,
+      subject: ['Sleep'],
+    }),
+    true,
+  )
+
+  const candidate: Candidate = {
+    format: 'book',
+    title: null,
+    creator: null,
+    topic: interest,
+    reason: `On ${interest}, one of your interests.`,
+  }
+
+  // Skips the misspelt junk record, non-English, single-edition unrated, and single-word matches to pick the real book.
+  const mixed = fakeFetch([
+    { match: /openlibrary/, reply: openLibrary([junk, nonEnglish, singleUnrated, oneWordMatch, goodMultiEdition]) },
+  ])
+  const pick = await lookUpBook(candidate, new Set(), mixed.fetcher)
+  assert.equal(pick?.title, goodMultiEdition.title)
+  assert.equal(pick?.creator, 'Paul Scharre')
+
+  // Says nothing rather than suggest the junk record when nothing good matches.
+  const onlyJunk = fakeFetch([{ match: /openlibrary/, reply: openLibrary([junk, nonEnglish, singleUnrated, oneWordMatch]) }])
+  assert.equal(await lookUpBook(candidate, new Set(), onlyJunk.fetcher), null)
+
+  // suggest() prefers AI title+author picks over subject search, and returns null when both fail.
+  const interestCtx = ctx({ interests: interest })
+  const aiPreferred = fakeFetch([
+    { match: /title=Army\+of\+None/, reply: openLibrary([goodMultiEdition]) },
+  ])
+  const fromAi = await suggest(interestCtx, WEEK, aiPreferred.fetcher, async () => [
+    { format: 'book', title: 'Army of None', creator: 'Paul Scharre', reason: 'Matches your defence AI interest.' },
+  ])
+  assert.equal(fromAi.by, 'ai')
+  assert.equal(fromAi.pick?.title, goodMultiEdition.title)
+  assert.equal(aiPreferred.calls.length, 1, 'does not run a subject search when the AI book is found')
+
+  // AI picks with both title and author are tried ahead of title-only picks.
+  assert.deepEqual(
+    readIdeas({
+      ideas: [
+        { format: 'book', title: 'No Author Book', creator: '', reason: 'First.' },
+        { format: 'book', title: 'Army of None', creator: 'Paul Scharre', reason: 'Second.' },
+      ],
+    }).map((i) => i.title),
+    ['Army of None', 'No Author Book'],
+  )
+
+  // When the AI fails and Open Library only returns junk for the interest, suggest() says nothing.
+  const fallbackJunk = fakeFetch([
+    { match: /title=Invented/, reply: openLibrary([]) },
+    { match: /q=Artificial/, reply: openLibrary([junk, singleUnrated]) },
+  ])
+  const nothing = await suggest(interestCtx, WEEK, fallbackJunk.fetcher, async () => [
+    { format: 'book', title: 'Invented Title', creator: 'Nobody', reason: 'x' },
+  ])
+  assert.deepEqual(nothing, { pick: null, by: null })
 })

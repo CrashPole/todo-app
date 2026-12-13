@@ -76,17 +76,27 @@ export function validWeek(week: unknown, now: Date): week is string {
   return Math.abs(t - now.getTime()) <= 8 * 86_400_000
 }
 
-/** A title for comparing: lower case, no accents, no subtitle, no leading article, no punctuation. */
-export function normalTitle(title: string): string {
-  return title
+const foldText = (s: string) =>
+  s
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .split(/[:(]|\s[-–—]\s/)[0]
     .replace(/&/g, ' and ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/^(the|a|an)\s+/, '')
+
+const TOPIC_STOP_WORDS = new Set(
+  'a an and or of the in on for to with about from at by into under over through during without within as is are be that this its their my our your vs via using based'.split(' '),
+)
+
+/** Main words of an interest topic, folded and deduplicated, without stop words. */
+export function topicWords(topic: string): string[] {
+  return [...new Set(foldText(topic).split(' ').filter((w) => w.length >= 2 && !TOPIC_STOP_WORDS.has(w)))]
+}
+
+/** A title for comparing: lower case, no accents, no subtitle, no leading article, no punctuation. */
+export function normalTitle(title: string): string {
+  return foldText(title.split(/[:(]|\s[-–—]\s/)[0]).replace(/^(the|a|an)\s+/, '')
 }
 
 const words = (s: string) => normalTitle(s).split(' ').filter(Boolean)
@@ -226,7 +236,7 @@ export function geminiPrompt(ctx: SuggestContext): string {
     .slice(0, 25)
     .map((q) => `- "${clip(q.text, 160)}"${q.author ? ` (${clip(q.author, 60)}${q.source ? `, ${clip(q.source, 80)}` : ''})` : ''}`)
   return [
-    'Suggest one book, podcast or audiobook for this week to someone, from what they read, listen to and quote.',
+    'Suggest one book, podcast or audiobook for this week to someone, from what they read, listen to, quote, and their interests.',
     'Give 5 ideas, best first. Each must be a real, published title that can be found in Open Library (books,',
     'audiobooks) or Apple Podcasts (podcasts); give its exact title and author or host. Never invent a title.',
     'Nothing already on their shelf or suggested before. Mix formats when it fits. Each reason is one plain',
@@ -290,6 +300,8 @@ export function readIdeas(value: unknown): Candidate[] {
     const creator = typeof i.creator === 'string' && i.creator.trim() ? i.creator.trim() : null
     out.push({ format, title: clip(title, 300), creator: creator && clip(creator, 300), reason: clip(reason, 500) })
   }
+  // Prefer ideas that name both a title and an author/host, preserving Gemini's ranking within each group.
+  out.sort((a, b) => Number(Boolean(b.creator)) - Number(Boolean(a.creator)))
   return out
 }
 
@@ -309,22 +321,58 @@ async function getJson(url: string, fetcher: Fetch, timeoutMs: number): Promise<
   return await res.json()
 }
 
-interface OpenLibraryDoc {
+export interface OpenLibraryDoc {
   key?: unknown
   title?: unknown
   author_name?: unknown
   cover_i?: unknown
+  subject?: unknown
+  language?: unknown
+  edition_count?: unknown
+  ratings_count?: unknown
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+/**
+ * Whether an Open Library work found by a subject search is worth suggesting:
+ * - in English (`language` includes `eng`),
+ * - established (more than one edition, or at least one rating),
+ * - shares at least two of the interest's main words (one for a single-word interest) with its
+ *   title or subjects, compared folded as whole words or with a trailing "s".
+ */
+export function matchesSubjectBook(topic: string, doc: OpenLibraryDoc): boolean {
+  const langs = strings(doc.language).map((l) => l.toLowerCase())
+  if (!langs.includes('eng') && !langs.includes('en')) return false
+  const editions = typeof doc.edition_count === 'number' && Number.isFinite(doc.edition_count) ? doc.edition_count : 0
+  const ratings = typeof doc.ratings_count === 'number' && Number.isFinite(doc.ratings_count) ? doc.ratings_count : 0
+  if (editions <= 1 && ratings <= 0) return false
+  const wants = topicWords(topic)
+  if (!wants.length) return false
+  const need = wants.length === 1 ? 1 : 2
+  const title = typeof doc.title === 'string' ? doc.title : ''
+  const subjects = strings(doc.subject).slice(0, 60).join(' ')
+  const haystack = ` ${foldText(title)} ${foldText(subjects)} `
+  let hits = 0
+  for (const w of wants) {
+    if (haystack.includes(` ${w} `) || haystack.includes(` ${w}s `)) {
+      hits++
+      if (hits >= need) return true
+    }
+  }
+  return false
+}
 
 export function openLibraryUrl(c: Candidate): string {
   const params = new URLSearchParams()
   if (c.title) params.set('title', c.title)
   if (c.creator) params.set('author', c.creator)
-  if (!c.title && !c.creator && c.topic) params.set('q', c.topic)
+  if (!c.title && !c.creator && c.topic) {
+    params.set('q', c.topic)
+    params.set('language', 'eng')
+  }
   if (!c.title) params.set('sort', 'editions')
-  params.set('fields', 'key,title,author_name,cover_i')
+  params.set('fields', 'key,title,author_name,cover_i,subject,language,edition_count,ratings_count')
   params.set('limit', c.title ? '5' : '20')
   return `https://openlibrary.org/search.json?${params}`
 }
@@ -349,6 +397,7 @@ export async function lookUpBook(
   timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<Pick | null> {
   const body = (await getJson(openLibraryUrl(c), fetcher, timeoutMs)) as { docs?: OpenLibraryDoc[] }
+  const subjectSearch = !c.title && !c.creator && Boolean(c.topic)
   for (const doc of Array.isArray(body?.docs) ? body.docs : []) {
     const title = typeof doc.title === 'string' ? doc.title.trim() : ''
     const key = typeof doc.key === 'string' ? doc.key : ''
@@ -356,6 +405,7 @@ export async function lookUpBook(
     const authors = strings(doc.author_name)
     if (c.title && normalTitle(title) !== normalTitle(c.title)) continue
     if (!sameCreator(c.creator, authors)) continue
+    if (subjectSearch && !matchesSubjectBook(c.topic!, doc)) continue
     if (known.has(normalTitle(title))) continue
     const cover = typeof doc.cover_i === 'number' && doc.cover_i > 0 ? doc.cover_i : null
     return {
@@ -455,7 +505,7 @@ export async function suggest(
 ): Promise<{ pick: Pick | null; by: 'ai' | 'template' | null }> {
   const ideas = ask ? await ask() : []
   if (ideas.length) {
-    const pick = await firstReal(ideas, ctx, fetcher, { maxLookups: 5 })
+    const pick = await firstReal(ideas, ctx, fetcher, { maxLookups: MAX_LOOKUPS })
     if (pick) return { pick, by: 'ai' }
   }
   const pick = await firstReal(templateCandidates(ctx, week), ctx, fetcher)
