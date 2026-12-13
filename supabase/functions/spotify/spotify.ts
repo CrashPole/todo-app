@@ -240,6 +240,16 @@ export function donePage(ok: boolean, reason = ''): string {
   return `https://kuteos.com/spotify-done.html#${ok ? 'ok' : `error=${why}`}`
 }
 
+/**
+ * Spotify's own words for a refused call, kept short and plain for the Shelf card, e.g.
+ * "Check settings on developer.spotify.com/dashboard, the user may not be registered."
+ */
+export function spotifyReason(body: unknown, status: number): string {
+  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
+  const text = typeof message === 'string' ? message.replace(/\s+/g, ' ').trim().slice(0, 160) : ''
+  return text ? `${status}: ${text}` : String(status)
+}
+
 /** A small time-limited cache. */
 export class TtlCache<T> {
   private map = new Map<string, { at: number; value: T }>()

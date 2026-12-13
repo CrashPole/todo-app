@@ -7302,3 +7302,9 @@ p.listen-about {
 p.listen-problem {
   margin-top: var(--space-3);
 }
+
+.listen-reason {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
