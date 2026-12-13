@@ -88,7 +88,10 @@ Deno.serve(async (req) => {
     }
 
     const apiKey = Deno.env.get('GEMINI_API_KEY')?.trim()
-    const model = Deno.env.get('SORTER_MODEL')?.trim() || undefined
+    // The sorter's model, when it is a Gemini one: Search grounding needs Gemini, and the sorter
+    // may be set to Claude.
+    const sorterModel = Deno.env.get('SORTER_MODEL')?.trim() ?? ''
+    const model = /^gemini-/i.test(sorterModel) ? sorterModel : undefined
     const limit = dailyLimit(Deno.env.get('WEEKEND_DAILY_LIMIT'))
 
     const due = requested.filter(
