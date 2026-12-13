@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doSubTab, parseRoute, practiceHref, readHref, routeKey, settingsHref, showsDumpButton, TAB_HREF } from '../src/lib/routes.ts'
+import { doSubTab, gratitudeHref, parseRoute, practiceHref, readHref, routeKey, settingsHref, showsDumpButton, TAB_HREF } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
   it('opens the weather detail from Today', () => {
@@ -51,8 +51,16 @@ describe('parseRoute', () => {
     expect(parseRoute('#practice')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })
-    // Gratitude has no page any more: old links open Practice.
-    expect(parseRoute('#gratitude')).toEqual({ tab: 'practice', page: 'habits' })
+    // Gratitude is the Turkish prayer tab; it opens on the prayer times.
+    expect(parseRoute('#gratitude')).toEqual({ tab: 'gratitude', page: 'vakitler' })
+    expect(parseRoute('#gratitude/kible')).toEqual({ tab: 'gratitude', page: 'kible' })
+    expect(parseRoute('#gratitude/kıble')).toEqual({ tab: 'gratitude', page: 'kible' })
+    expect(parseRoute('#kible')).toEqual({ tab: 'gratitude', page: 'kible' })
+    expect(parseRoute('#dini-gunler')).toEqual({ tab: 'gratitude', page: 'dini-gunler' })
+    expect(parseRoute('#gratitude/other')).toEqual({ tab: 'gratitude', page: 'vakitler' })
+    for (const page of ['vakitler', 'kible', 'dini-gunler'] as const) {
+      expect(parseRoute(gratitudeHref(page))).toEqual({ tab: 'gratitude', page })
+    }
     expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#journal')).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute('#practice/journal')).toEqual({ tab: 'practice', page: 'journal' })
@@ -75,7 +83,8 @@ describe('parseRoute', () => {
     expect(parseRoute(TAB_HREF.do).tab).toBe('do')
     expect(parseRoute(TAB_HREF.read).tab).toBe('read')
     expect(parseRoute(TAB_HREF.practice).tab).toBe('practice')
-    expect(Object.keys(TAB_HREF)).toEqual(['today', 'do', 'read', 'practice'])
+    expect(parseRoute(TAB_HREF.gratitude).tab).toBe('gratitude')
+    expect(Object.keys(TAB_HREF)).toEqual(['today', 'do', 'read', 'practice', 'gratitude'])
   })
 })
 
@@ -92,6 +101,7 @@ describe('doSubTab and routeKey', () => {
     expect(routeKey(parseRoute('#numbers'))).toBe('numbers')
     expect(routeKey(parseRoute(''))).toBe('today')
     expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#meditate')))
+    expect(routeKey(parseRoute('#gratitude'))).toBe('gratitude/vakitler')
   })
 
   it('links the Practice pages', () => {
@@ -101,7 +111,7 @@ describe('doSubTab and routeKey', () => {
 })
 
 describe('the floating new dump button', () => {
-  it('shows everywhere but To do and Meditate', () => {
+  it('shows everywhere but To do, Meditate and Kıble', () => {
     expect(showsDumpButton(parseRoute('#today'))).toBe(true)
     expect(showsDumpButton(parseRoute('#weather'))).toBe(true)
     expect(showsDumpButton(parseRoute('#reading'))).toBe(true)
@@ -110,5 +120,7 @@ describe('the floating new dump button', () => {
     expect(showsDumpButton(parseRoute('#categories'))).toBe(true)
     expect(showsDumpButton(parseRoute('#now'))).toBe(false)
     expect(showsDumpButton(parseRoute('#meditate'))).toBe(false)
+    expect(showsDumpButton(parseRoute('#gratitude'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#kible'))).toBe(false)
   })
 })

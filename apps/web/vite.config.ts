@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { diniGunlerIcs, ICS_FILE } from './src/lib/diniGunler.ts'
 
 // While Kuteos 2 is being built it is published as a preview at kuteos.com/next/.
 // At switch-over, build with KUTEOS_WEB_BASE=/ to serve it from the site root.
@@ -26,6 +27,21 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // The religious days as a calendar file next to the app (kuteos.com/dini-gunler.ics),
+    // for "Takvime ekle": calendars subscribe to it, from the same table the app shows.
+    {
+      name: 'dini-gunler-ics',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (!req.url?.split('?')[0]?.endsWith(`/${ICS_FILE}`)) return next()
+          res.setHeader('Content-Type', 'text/calendar; charset=utf-8')
+          res.end(diniGunlerIcs())
+        })
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: ICS_FILE, source: diniGunlerIcs() })
+      },
+    },
     // Installable app ("Add to Home Screen" on iPhone) with an offline app shell.
     // Data requests go straight to Supabase and are never cached by the service worker;
     // the app keeps its own copy of the data in IndexedDB (src/lib/cache.ts).
@@ -61,7 +77,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         // At the site root, /classic/ is the classic app and /next/ the old preview's redirect:
         // never answer them with this one.
-        navigateFallbackDenylist: [/^\/classic(\/|$)/, /^\/next(\/|$)/],
+        navigateFallbackDenylist: [/^\/classic(\/|$)/, /^\/next(\/|$)/, /\.ics$/],
         cleanupOutdatedCaches: true,
         // A new version takes over at once and registerSW reloads the page ("autoUpdate").
         // vite-plugin-pwa 2 no longer sets these for autoUpdate, so without them a new version
