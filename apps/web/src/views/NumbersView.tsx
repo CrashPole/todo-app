@@ -17,6 +17,8 @@ import {
   type Range,
 } from '../lib/numbers.ts'
 import { WeekReviewCard } from '../components/Review.tsx'
+import { bests, setText, type Best } from '../lib/gym.ts'
+import { useGym } from '../lib/gymSync.ts'
 import { defaultReview, hasWeekActivity, weekReview, type ReviewWhich } from '../lib/review.ts'
 import { getState, habitToday, ownerTimeZone, useAppState } from '../lib/store.ts'
 import { showToast } from '../lib/toast.ts'
@@ -129,12 +131,66 @@ export function NumbersView() {
           <ChartGroup title="Habits" charts={habitCharts} streaks={streaks} empty="Your habits' charts show up here." />
           <ChartGroup title="Areas" charts={areas} />
           <ChartGroup title="Reading" charts={reading} />
+          <LiftsGroup />
           <p className="muted small numbers-note">
             Gratitude and journal count days only; what you wrote stays private and isn't in the CSV.
           </p>
         </>
       )}
     </section>
+  )
+}
+
+/** Each lift's best and where it started, the most recently trained first. */
+function LiftsGroup() {
+  const { sets } = useGym()
+  const lifts = useMemo(() => bests(sets).slice(0, 12), [sets])
+  const id = useId()
+  if (lifts.length === 0) return null
+  return (
+    <section className="numbers-group" aria-labelledby={id}>
+      <h3 id={id} className="numbers-group-title">
+        Lifts
+      </h3>
+      <div className="numbers-grid">
+        {lifts.map((b) => (
+          <LiftCard key={b.exercise} best={b} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const dayText = (date: string) =>
+  new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+
+function LiftCard({ best }: { best: Best }) {
+  const pts = best.history.slice(-30)
+  const vals = pts.map((h) => h.weight ?? h.reps)
+  const lo = Math.min(...vals)
+  const hi = Math.max(...vals)
+  const line = pts
+    .map((_, i) => {
+      const x = pts.length === 1 ? 50 : (i / (pts.length - 1)) * 100
+      const y = hi === lo ? 14 : 26 - ((vals[i] - lo) / (hi - lo)) * 24
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
+  const grew = best.history.length > 1 && (best.weight ?? best.reps) > (best.firstWeight ?? best.firstReps)
+  return (
+    <article className="numbers-card gym-lift">
+      <div className="numbers-card-head">
+        <h4>{best.exercise}</h4>
+        <span className="numbers-total">{setText(best)}</span>
+      </div>
+      <svg className="gym-lift-line" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points={line} />
+      </svg>
+      <p className="numbers-summary muted small">
+        Best on {dayText(best.date)}
+        {grew ? ` · from ${setText({ weight: best.firstWeight, reps: best.firstReps })} on ${dayText(best.firstDate)}` : ''}
+      </p>
+    </article>
   )
 }
 

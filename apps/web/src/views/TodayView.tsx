@@ -7,6 +7,7 @@
 // Capture starts from the floating "+" button; numbers live in Numbers; practices live in Practice.
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { GymTile } from '../components/GymTile.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import { NewsTile } from '../components/News.tsx'
 import { PapersTile } from '../components/Papers.tsx'
@@ -87,6 +88,8 @@ export function TodayView() {
           ready && <p className="empty">No urgent to-dos right now.</p>
         )}
       </section>
+
+      <GymTile />
 
       <NewsTile />
 

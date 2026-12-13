@@ -27,6 +27,7 @@ export const QUICK_PAGES: readonly QuickPage[] = [
   { id: 'shelf', label: 'Shelf', section: 'Read', href: '#shelf', keywords: ['books', 'podcasts', 'films', 'movies', 'shows', 'media'] },
   { id: 'practice', label: 'Habits', section: 'Practice', href: '#habits', keywords: ['routine', 'streaks', 'daily', 'morning', 'evening'] },
   { id: 'meditate', label: 'Meditate', section: 'Practice', href: '#meditate', keywords: ['timer', 'breath', 'breathing', 'mindfulness', 'calm'] },
+  { id: 'gym', label: 'Gym', section: 'Practice', href: '#gym', keywords: ['workout', 'training', 'lifting', 'weights', 'exercise', 'sets', 'reps', 'routine'] },
   { id: 'journal', label: 'Journal', section: 'Practice', href: '#journal', keywords: ['diary', 'writing', 'affirmations', 'story', 'reflect'] },
   { id: 'vakitler', label: 'Namaz vakitleri', section: 'Gratitude', href: '#gratitude', keywords: ['prayer', 'times', 'namaz', 'vakit', 'ezan', 'imsak', 'iftar', 'ramazan', 'diyanet'] },
   { id: 'kible', label: 'Kıble', section: 'Gratitude', href: '#kible', keywords: ['qibla', 'kible', 'compass', 'pusula', 'mecca', 'kaaba', 'kabe'] },

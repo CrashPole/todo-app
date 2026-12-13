@@ -47,12 +47,13 @@ const ShelfView = lazyView(() => import('./views/ShelfView.tsx').then((m) => m.S
 const PracticeView = lazyView(() => import('./views/PracticeView.tsx').then((m) => m.PracticeView))
 const MeditateView = lazyView(() => import('./views/MeditateView.tsx').then((m) => m.MeditateView))
 const JournalView = lazyView(() => import('./views/JournalView.tsx').then((m) => m.JournalView))
+const GymView = lazyView(() => import('./views/GymView.tsx').then((m) => m.GymView))
 const GratitudeView = lazyView(() => import('./views/GratitudeView.tsx').then((m) => m.GratitudeView))
 const NumbersView = lazyView(() => import('./views/NumbersView.tsx').then((m) => m.NumbersView))
 const SettingsView = lazyView(() => import('./views/SettingsView.tsx').then((m) => m.SettingsView))
 
 /** Every page, loaded ahead while idle so the first open of a tab is instant. */
-const VIEWS = [NowView, CategoriesView, IdeasView, JobsView, DumpsView, ReadingView, QuotesView, PapersView, ShelfView, PracticeView, MeditateView, JournalView, GratitudeView, NumbersView, SettingsView]
+const VIEWS = [NowView, CategoriesView, IdeasView, JobsView, DumpsView, ReadingView, QuotesView, PapersView, ShelfView, PracticeView, MeditateView, GymView, JournalView, GratitudeView, NumbersView, SettingsView]
 
 class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -179,6 +180,7 @@ const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
 
 const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
   meditate: 'Meditate',
+  gym: 'Gym',
   journal: 'Journal',
   habits: 'Habits',
 }
@@ -386,6 +388,8 @@ function Shell({ email }: { email: string }) {
                   </nav>
                   {route.page === 'meditate' ? (
                     <MeditateView />
+                  ) : route.page === 'gym' ? (
+                    <GymView />
                   ) : route.page === 'journal' ? (
                     <JournalView />
                   ) : (
