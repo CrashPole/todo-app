@@ -4,6 +4,8 @@ import {
   authorizeUrl,
   challengeFor,
   donePage,
+  keyWords,
+  matchesTopic,
   MAX_BOOKS,
   pickAudiobook,
   pickEpisodes,
@@ -135,11 +137,84 @@ Deno.test('search answers become audiobooks, episodes and shows', () => {
     ],
   )
 
-  const shows = { shows: { items: [{ id: 's1', name: 'Followed', external_urls: urlOf('show/s1') }, { id: 's2', name: 'New one', description: 'x'.repeat(400), external_urls: urlOf('show/s2') }, { id: 's3', name: 'Third', external_urls: urlOf('show/s3') }, { id: 's4', name: 'Fourth', external_urls: urlOf('show/s4') }] } }
+  const shows = {
+    shows: {
+      items: [
+        { id: 's1', name: 'Followed Stoicism', external_urls: urlOf('show/s1') },
+        { id: 's2', name: 'Daily Stoicism', description: 'stoicism ' + 'x'.repeat(400), external_urls: urlOf('show/s2') },
+        { id: 's3', name: 'Modern Stoicism', external_urls: urlOf('show/s3') },
+        { id: 's4', name: 'Fourth Stoicism', external_urls: urlOf('show/s4') },
+      ],
+    },
+  }
   const picked = pickShows('stoicism', shows, new Set(['s1']))
   assert.deepEqual(picked.map((s) => s.id), ['s2', 's3'])
   assert.equal(picked[0].about?.length, 240)
   assert.equal(picked[0].topic, 'stoicism')
+})
+
+Deno.test('podcast picks must match the interest key words', () => {
+  const interest = 'Military psychology and decision-making under stress'
+  assert.deepEqual(keyWords(interest), ['Military', 'psychology', 'decision-making', 'stress'])
+
+  const shows = {
+    shows: {
+      items: [
+        {
+          id: 'prod',
+          name: 'Deep Focus Productivity',
+          description: 'Work smarter under pressure and reduce stress every day.',
+          external_urls: urlOf('show/prod'),
+        },
+        {
+          id: 'partial',
+          name: 'Paramilitary Chronicles',
+          description: 'Stories about psychology.',
+          external_urls: urlOf('show/partial'),
+        },
+        {
+          id: 'mil',
+          name: 'Combat Mind',
+          description: 'Research in military psychology and high-stakes stress resilience.',
+          external_urls: urlOf('show/mil'),
+        },
+      ],
+    },
+  }
+  assert.equal(matchesTopic(interest, 'Deep Focus Productivity', 'Work smarter under pressure and reduce stress.'), false)
+  assert.equal(matchesTopic(interest, 'Paramilitary Chronicles', 'Stories about psychology.'), false)
+  assert.equal(matchesTopic(interest, 'Combat Mind', 'Research in military psychology and stress.'), true)
+  // Hyphenated key word matches unhyphenated text, and accents fold.
+  assert.equal(matchesTopic(interest, 'Decision making', 'Handling stréss in the field.'), true)
+  // Trailing "s" counts as a match.
+  assert.equal(matchesTopic('habit', 'Daily Habits', 'Small routines that stick.'), true)
+  // Single-word interest still works, and rejects unrelated shows.
+  assert.deepEqual(
+    pickShows(
+      'stoicism',
+      {
+        shows: {
+          items: [
+            { id: 'no', name: 'Morning Productivity', description: 'Plan your week.', external_urls: urlOf('show/no') },
+            { id: 'yes', name: 'The Practical Stoicism Podcast', description: 'Marcus Aurelius.', external_urls: urlOf('show/yes') },
+          ],
+        },
+      },
+      new Set(),
+    ).map((s) => s.id),
+    ['yes'],
+  )
+  // Only the military psychology show survives for the long interest.
+  assert.deepEqual(pickShows(interest, shows, new Set()).map((s) => s.id), ['mil'])
+  // When every show in a search answer is off-topic, pickShows returns empty so the caller tries the next query (or shows none).
+  assert.deepEqual(
+    pickShows(
+      interest,
+      { shows: { items: [{ id: 'prod', name: 'Deep Focus Productivity', description: 'Get more done.', external_urls: urlOf('show/prod') }] } },
+      new Set(),
+    ),
+    [],
+  )
 })
 
 Deno.test("a refused call keeps Spotify's own words, short", () => {

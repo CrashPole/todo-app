@@ -85,8 +85,16 @@ export function topicsFrom(interests: string): string[] {
 }
 
 const STOP_WORDS = new Set(
-  'a an and or of the in on for to with about from at by into how what why when between its their my our your vs via its using based'.split(' '),
+  'a an and or of the in on for to with about from at by into under how what why when between its their my our your vs via using based'.split(' '),
 )
+
+/** Meaningful words in an interest, in order, with punctuation and stop words stripped. */
+export function keyWords(topic: string): string[] {
+  return topic
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((w) => w && !STOP_WORDS.has(w.toLowerCase()))
+}
 
 /**
  * Searches to try for one interest, most exact first. Spotify matches every word, so a research
@@ -94,10 +102,7 @@ const STOP_WORDS = new Set(
  * three key words, then two ("behavioural economics"), usually find shows.
  */
 export function topicQueries(topic: string): string[] {
-  const words = topic
-    .split(/\s+/)
-    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-    .filter((w) => w && !STOP_WORDS.has(w.toLowerCase()))
+  const words = keyWords(topic)
   const out = [topic.trim()]
   for (const n of [3, 2]) if (words.length > n) out.push(words.slice(0, n).join(' '))
   return [...new Set(out.filter(Boolean))]
@@ -216,7 +221,27 @@ export function pickEpisodes(book: BookIn, answer: unknown): Episode[] {
   return out
 }
 
-/** Shows for a topic from a search answer, leaving out ones already followed or picked. */
+/**
+ * Whether a podcast matches an interest: its name or description mentions at least two of the
+ * interest's key words (one for a single-word interest), folded, as whole words or with a
+ * trailing "s".
+ */
+export function matchesTopic(topic: string, name: string, description: string): boolean {
+  const wants = [...new Set(keyWords(topic).map(fold).filter(Boolean))]
+  if (!wants.length) return false
+  const need = wants.length === 1 ? 1 : 2
+  const text = ` ${fold(name)} ${fold(description.slice(0, 2000))} `
+  let hits = 0
+  for (const w of wants) {
+    if (text.includes(` ${w} `) || text.includes(` ${w}s `)) {
+      hits++
+      if (hits >= need) return true
+    }
+  }
+  return false
+}
+
+/** Shows for a topic from a search answer, keeping only matching ones not already followed or picked. */
 export function pickShows(topic: string, answer: unknown, skip: ReadonlySet<string>, take = 2): Show[] {
   const out: Show[] = []
   for (const s of itemsOf(answer, 'shows')) {
@@ -225,6 +250,7 @@ export function pickShows(topic: string, answer: unknown, skip: ReadonlySet<stri
     const url = spotifyUrl(s)
     if (!id || !name || !url || skip.has(id)) continue
     const about = str(s.description)
+    if (!matchesTopic(topic, name, about ?? '')) continue
     out.push({ id, name, about: about ? about.slice(0, 240) : null, url, image: imageOf(s), topic })
     if (out.length === take) break
   }

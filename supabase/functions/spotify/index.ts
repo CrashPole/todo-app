@@ -227,9 +227,9 @@ async function listen(access: string, books: { id: string; title: string; author
   )
   const shows: Show[] = []
   for (const topic of topics) {
-    // The whole phrase first, then fewer key words, until one finds shows.
+    // The whole phrase first, then fewer key words, until one yields matching shows.
     for (const q of topicQueries(topic)) {
-      const picked = pickShows(topic, await search(access, q, 'show', 6, checked), skip)
+      const picked = pickShows(topic, await search(access, q, 'show', 10, checked), skip)
       if (!picked.length) continue
       for (const s of picked) skip.add(s.id)
       shows.push(...picked)
