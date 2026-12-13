@@ -3,7 +3,7 @@
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
 // #quotes, #news, #papers and #shelf open those pages in Read. #weather opens the weather detail from Today.
 // Numbers sits under Settings (#numbers). #gratitude opens the Gratitude tab (namaz vakitleri,
-// kıble and dini günler, in Turkish), on its prayer times.
+// kıble, dini günler and kaza takibi, in Turkish), on its prayer times.
 
 export type Tab = 'today' | 'do' | 'read' | 'practice' | 'gratitude'
 
@@ -20,7 +20,7 @@ export const PRACTICE_PAGES = ['habits', 'meditate', 'journal'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
 /** The pages inside the Gratitude tab, in the order of its sub-tabs. */
-export const GRATITUDE_PAGES = ['vakitler', 'kible', 'dini-gunler'] as const
+export const GRATITUDE_PAGES = ['vakitler', 'kible', 'dini-gunler', 'kaza'] as const
 export type GratitudePage = (typeof GRATITUDE_PAGES)[number]
 
 /** The pages behind the account button, in the order of their sub-tabs. */
@@ -71,6 +71,7 @@ function gratitudePage(page: string | undefined): GratitudePage {
   const p = page?.toLowerCase()
   if (p === 'kible' || p === 'kıble' || p === 'qibla') return 'kible'
   if (p === 'dini-gunler' || p === 'dini-günler') return 'dini-gunler'
+  if (p === 'kaza') return 'kaza'
   return 'vakitler'
 }
 
@@ -93,6 +94,7 @@ export function parseRoute(hash: string): Route {
     case 'vakitler':
     case 'kible':
     case 'dini-gunler':
+    case 'kaza':
       return { tab: 'gratitude', page: first }
     case 'numbers':
       return { tab: null, page: 'numbers' }

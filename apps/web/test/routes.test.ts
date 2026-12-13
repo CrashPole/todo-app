@@ -58,7 +58,9 @@ describe('parseRoute', () => {
     expect(parseRoute('#kible')).toEqual({ tab: 'gratitude', page: 'kible' })
     expect(parseRoute('#dini-gunler')).toEqual({ tab: 'gratitude', page: 'dini-gunler' })
     expect(parseRoute('#gratitude/other')).toEqual({ tab: 'gratitude', page: 'vakitler' })
-    for (const page of ['vakitler', 'kible', 'dini-gunler'] as const) {
+    expect(parseRoute('#kaza')).toEqual({ tab: 'gratitude', page: 'kaza' })
+    expect(parseRoute('#gratitude/kaza')).toEqual({ tab: 'gratitude', page: 'kaza' })
+    for (const page of ['vakitler', 'kible', 'dini-gunler', 'kaza'] as const) {
       expect(parseRoute(gratitudeHref(page))).toEqual({ tab: 'gratitude', page })
     }
     expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'habits' })

@@ -181,6 +181,7 @@ const GRATITUDE_LABELS: Record<(typeof GRATITUDE_PAGES)[number], string> = {
   vakitler: 'Vakitler',
   kible: 'Kıble',
   'dini-gunler': 'Dini Günler',
+  kaza: 'Kaza',
 }
 
 const SETTINGS_LABELS: Record<(typeof SETTINGS_PAGES)[number], string> = {

@@ -256,3 +256,32 @@ export function directionName(bearing: number): string {
 export function turnTo(heading: number, bearing: number): number {
   return ((bearing - heading + 540) % 360) - 180
 }
+
+/**
+ * Kerahat vakitleri, as Diyanet's fatwa gives them: from sunrise until about 40–50 minutes
+ * after it, about 10 minutes before öğle, and from about 40–50 minutes before sunset until
+ * akşam. The middle of each range is used, and the times shown are the day's own.
+ */
+export const KERAHAT_MINUTES = { dogus: 45, zeval: 10, batis: 45 } as const
+
+export interface Kerahat {
+  key: 'dogus' | 'zeval' | 'batis'
+  name: string
+  from: Date
+  to: Date
+}
+
+export function kerahatVakitleri(times: Record<VakitKey, Date>): Kerahat[] {
+  const min = 60_000
+  return [
+    { key: 'dogus', name: 'Güneş doğarken', from: times.gunes, to: new Date(times.gunes.getTime() + KERAHAT_MINUTES.dogus * min) },
+    { key: 'zeval', name: 'Güneş tepedeyken', from: new Date(times.ogle.getTime() - KERAHAT_MINUTES.zeval * min), to: times.ogle },
+    { key: 'batis', name: 'Güneş batarken', from: new Date(times.aksam.getTime() - KERAHAT_MINUTES.batis * min), to: times.aksam },
+  ]
+}
+
+/** The kerahat time an instant falls in, if any. */
+export function kerahatAt(now: Date, list: readonly Kerahat[]): Kerahat | null {
+  const t = now.getTime()
+  return list.find((k) => t >= k.from.getTime() && t < k.to.getTime()) ?? null
+}
