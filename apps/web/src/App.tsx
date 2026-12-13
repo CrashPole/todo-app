@@ -289,13 +289,6 @@ function Shell({ email }: { email: string }) {
             icon={<Ticket size={20} />}
             label="Weekend"
           />
-          <Tab
-            href={TAB_HREF.gratitude}
-            active={route.tab === 'gratitude'}
-            icon={<MoonStar size={20} />}
-            label="Gratitude"
-            compact
-          />
         </nav>
         <div className="top-actions">
           <button
@@ -311,6 +304,16 @@ function Shell({ email }: { email: string }) {
             <Search size={18} strokeWidth={1.8} />
             <kbd className="search-kbd">{searchShortcut()}</kbd>
           </button>
+          {/* Gratitude (prayer times, Kıble, Dini Günler, Kaza) sits up here rather than in the tabs. */}
+          <a
+            className="top-icon-btn"
+            href={TAB_HREF.gratitude}
+            aria-label="Gratitude"
+            title="Gratitude"
+            aria-current={route.tab === 'gratitude' ? 'page' : undefined}
+          >
+            <MoonStar size={18} strokeWidth={1.8} />
+          </a>
           <Account email={email} sync={sync} />
         </div>
       </header>
@@ -496,21 +499,17 @@ function Tab({
   icon,
   label,
   badge,
-  compact,
 }: {
   href: string
   active: boolean
   icon: ReactNode
   label: string
   badge?: number
-  /** Show icon only on phones and narrow headers so all six tabs fit cleanly. */
-  compact?: boolean
 }) {
   return (
     <a
-      className={compact ? 'tab tab-compact' : 'tab'}
+      className="tab"
       href={href}
-      title={compact ? label : undefined}
       aria-current={active ? 'page' : undefined}
       onClick={(e) => {
         if (!active) return
