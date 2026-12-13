@@ -591,6 +591,7 @@ a.ghost {
 
 .dump-dialog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   width: min(100%, 600px);
   padding: var(--space-4);
@@ -1090,6 +1091,8 @@ a.ghost {
 
 .dump-foot {
   display: flex;
+  /* On a phone the buttons go to their own line rather than push the window wider. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -5747,6 +5750,9 @@ a.read-title:hover {
   inset: 0;
   z-index: 60;
   display: grid;
+  /* No wider than the screen: a window's one-line label would otherwise widen this column,
+     and the centred window then ran off both edges of a phone. */
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   justify-items: center;
   padding: max(12px, env(safe-area-inset-top, 0px)) 12px 12px;
