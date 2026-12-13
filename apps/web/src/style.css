@@ -425,19 +425,6 @@ a.ghost {
   transition: color var(--dur-fast) var(--ease-out);
 }
 
-.tab-compact {
-  flex: 0 0 44px;
-}
-
-.tab-compact .tab-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .tab[aria-current='page'] {
   color: var(--accent-text);
 }
@@ -454,10 +441,6 @@ a.ghost {
 @media (max-width: 359px) {
   .tab {
     font-size: 0.65rem;
-  }
-
-  .tab-compact {
-    flex: 0 0 38px;
   }
 
   .tab-icon {
@@ -530,11 +513,6 @@ a.ghost {
       color var(--dur-fast) var(--ease-out);
   }
 
-  .tab-compact {
-    flex: none;
-    padding: 7px 9px;
-  }
-
   .tab:hover {
     background: var(--surface-2);
     color: var(--text);
@@ -593,18 +571,6 @@ a.ghost {
   .tab .tab-icon svg {
     width: 14px;
     height: 14px;
-  }
-
-  .tab-compact {
-    padding: 6px 6px;
-  }
-
-  .tab-compact .tab-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
   }
 }
 
@@ -699,6 +665,30 @@ a.ghost {
 .search-btn:hover {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* Gratitude, between Search and the account button. */
+.top-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  text-decoration: none;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.top-icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.top-icon-btn[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .search-kbd {
