@@ -120,6 +120,12 @@
   box-sizing: border-box;
 }
 
+/* Text stays the size it is set to: iOS otherwise enlarges text in blocks it thinks are too wide. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -7142,6 +7148,9 @@ a.primary.listen-go {
 .listen-books,
 .listen-shows {
   display: grid;
+  /* One column no wider than the card: a long one-line title would otherwise widen it to the
+     title's full length, past the screen (and iOS then enlarged the text to fit). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -7150,6 +7159,7 @@ a.primary.listen-go {
 
 .listen-book {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
