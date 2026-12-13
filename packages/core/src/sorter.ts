@@ -59,6 +59,24 @@ export const sorterItemSchema = z.discriminatedUnion(
   itemSchemas as unknown as [ReturnType<typeof itemSchemaFor>, ...ReturnType<typeof itemSchemaFor>[]],
 )
 
+/** One line of a workout the user logged in a dump: "squats 3x5 at 80" is 3 sets of 5 reps at 80 kg. */
+export const sorterGymSetSchema = z.object({
+  exercise: z
+    .string()
+    .describe(
+      "The exercise. When it is one in the user's gym routine (listed in the context), use that name exactly; otherwise a short plain name such as \"Squat\" or \"Pull-up\".",
+    ),
+  sets: z
+    .number()
+    .int()
+    .describe('How many sets were done with these reps and this weight: 3 for "3x5" or "three sets of five", 1 for a single set.'),
+  reps: z.number().int().describe('Reps in each of those sets.'),
+  weight_kg: z
+    .number()
+    .describe('Weight in kilograms (1 lb = 0.4536 kg); 0 for bodyweight, or when no weight is said.'),
+  done_on: z.string().describe('YYYY-MM-DD when the dump says it was another day ("yesterday"); "" for today.'),
+})
+
 export const sorterOutputSchema = z.object({
   summary: z
     .string()
@@ -83,6 +101,12 @@ export const sorterOutputSchema = z.object({
     )
     .describe(
       'Only when a theme clearly does not fit any existing category. The user approves these first.',
+    ),
+  gym_sets: z
+    .array(sorterGymSetSchema)
+    .default([])
+    .describe(
+      'Sets the user says they did in a workout (exercise, sets, reps, weight), logged on their Gym page. A workout logged here is not also an item. Leave empty if none.',
     ),
 })
 
@@ -214,6 +238,7 @@ export function fromWire(wire: SorterWireOutput): SorterOutput {
     }),
     links: wire.links,
     new_categories: wire.new_categories,
+    gym_sets: wire.gym_sets,
   })
 }
 

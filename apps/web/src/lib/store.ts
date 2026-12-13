@@ -984,7 +984,12 @@ interface SorterResult {
   items?: Record<string, unknown>[]
   links?: Record<string, unknown>[]
   new_categories?: Record<string, unknown>[]
+  /** How many gym sets the dump logged on the Gym page. */
+  gym_sets?: number
 }
+
+/** Sent when a dump logged gym sets, so the Gym page fetches them. */
+export const GYM_LOGGED_EVENT = 'kuteos:gym-logged'
 
 /**
  * Runs the `process-capture` Edge Function on a dump. It answers once sorting is done
@@ -1007,6 +1012,14 @@ export async function sortCapture(captureId: string): Promise<void> {
     for (const item of data.items ?? []) upsertRow('items', item)
     for (const link of data.links ?? []) upsertRow('links', link)
     if (data.items?.length) queueEmbedding()
+    if (data.gym_sets) {
+      window.dispatchEvent(new Event(GYM_LOGGED_EVENT))
+      const n = data.gym_sets
+      showToast(`Logged ${n} set${n === 1 ? '' : 's'} on the Gym page`, {
+        label: 'Open Gym',
+        run: () => (window.location.hash = '#gym'),
+      })
+    }
   }
   if (failure && failure.code !== 'busy') console.warn('Kuteos: process-capture failed', failure, error)
   // 409 busy: another tab or device is sorting it; its progress arrives over Realtime.

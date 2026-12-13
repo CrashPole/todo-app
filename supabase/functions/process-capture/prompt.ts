@@ -64,6 +64,9 @@ Suggest a new category in \`new_categories\` only when a theme clearly doesn't f
 - For an article, use the page's title, and its site and author for \`article_site\` and \`article_author\`; say what it is about in the body in one or two sentences of your own words.
 - For a job, take the company and role from the page, the URL or the user's words, and use any application deadline as \`due_on\`.
 
+## Workouts
+When the user says what they did in a workout ("legs today, squats 3x5 at 80, then leg press 120 for 10, 10 and 8"), log it in \`gym_sets\` so it shows on their Gym page, and don't make items out of it. One entry per exercise and weight: \`sets\` is how many sets were done with those reps at that weight ("3x5" or "three sets of five" is 3 sets of 5 reps). Sets with different reps or weights are separate entries ("10, 10 and 8" is 2 sets of 10 and 1 set of 8). Use the exercise's name from the user's routine when the context lists one that matches ("bench" is "Bench press" if that is in the routine); otherwise a short plain name. Weights are in kilograms: convert pounds, and use 0 for bodyweight or when no weight is said. Fill \`done_on\` only when the user says it was another day. Log only what was done, not plans ("legs tomorrow" or "need to start doing pull-ups" is a task or a note, not a set). Mention what you logged in the summary.
+
 ## Connections
 Ideas connect a lot, and spotting those connections is part of your job. Add a link when two items genuinely inform each other: an idea and the task that moves it forward, two ideas that could merge, an article that feeds an idea or a piece of research, a job that fits an ambition the user mentioned. Link new items to each other by \`ref\`, and new items to existing items by the exact id shown in the context. Don't link items just because they share a category. Give each link a short reason the user will find useful.
 
@@ -74,7 +77,7 @@ The context lists the user's recent corrections: items they moved to another cat
 Write two or three plain sentences to the user ("You ...") on what this dump was about and anything that stands out, such as a deadline or a recurring theme.
 
 ## Output
-Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\` (only a quote or a book may have ""). Use "" for any text field that doesn't apply. In \`data\`, fill only the fields that start with the item's kind (\`task_effort\` for a task, \`job_company\` for a job) and leave the rest "".`
+Return JSON that matches the schema. Number refs "n1", "n2", ... in order. Every \`category\` must be the name of an existing category or of one you list in \`new_categories\` (only a quote or a book may have ""). Use "" for any text field that doesn't apply, and leave \`gym_sets\` empty unless the dump logs a workout. In \`data\`, fill only the fields that start with the item's kind (\`task_effort\` for a task, \`job_company\` for a job) and leave the rest "".`
 }
 
 export interface DumpInput {
@@ -103,6 +106,8 @@ export interface PromptContext {
   dump: DumpInput
   /** What was read behind a shared link, if anything was tried. */
   page?: LinkPreview | null
+  /** The exercises in the user's gym routine, so logged sets use the same names. */
+  gymExercises?: string[]
 }
 
 export function buildUserMessage(ctx: PromptContext, contract: SorterContract): string {
@@ -115,6 +120,7 @@ export function buildUserMessage(ctx: PromptContext, contract: SorterContract): 
     formatCorrections(ctx.corrections, ctx.categories),
     '',
     formatExistingItems(ctx.existingItems, ctx.categories),
+    ...(ctx.gymExercises?.length ? ['', formatGymExercises(ctx.gymExercises)] : []),
     '</context>',
     '',
     formatDump(ctx.dump),
@@ -125,6 +131,11 @@ export function buildUserMessage(ctx: PromptContext, contract: SorterContract): 
       : 'Sort this dump.',
   ]
   return parts.join('\n')
+}
+
+/** The exercise names in the user's gym routine, for naming logged sets. */
+export function formatGymExercises(names: string[]): string {
+  return `<gym_routine>\nExercises in the user's gym routine: ${names.slice(0, 60).join(', ')}\n</gym_routine>`
 }
 
 export function formatNow(date: Date, timeZone: string): string {
