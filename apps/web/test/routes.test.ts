@@ -67,6 +67,9 @@ describe('parseRoute', () => {
     }
     expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#journal')).toEqual({ tab: 'practice', page: 'journal' })
+    expect(parseRoute('#gym')).toEqual({ tab: 'practice', page: 'gym' })
+    expect(parseRoute('#practice/gym')).toEqual({ tab: 'practice', page: 'gym' })
+    expect(parseRoute(practiceHref('gym'))).toEqual({ tab: 'practice', page: 'gym' })
     expect(parseRoute('#practice/journal')).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute(practiceHref('journal'))).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute('#practice/other')).toEqual({ tab: 'practice', page: 'meditate' })

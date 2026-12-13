@@ -860,3 +860,45 @@ describe('spotify tokens', () => {
     await expect(as(A, 'delete from spotify_tokens')).rejects.toThrow(/permission denied/)
   })
 })
+
+describe('gym routine and sets', () => {
+  const week = (first: string) =>
+    JSON.stringify([{ name: first, exercises: [{ name: 'Bench press', sets: 3, reps: 8, weight: 60 }] }, ...Array(6).fill({ name: 'Rest', exercises: [] })])
+
+  it('keeps one routine per user, as seven days', async () => {
+    const [row] = await as<{ user_id: string }>(A, `insert into gym_routines (days) values ($1::jsonb) returning user_id`, [week('Push')])
+    expect(row.user_id).toBe(A)
+    await as(A, `insert into gym_routines (days) values ($1::jsonb) on conflict (user_id) do update set days = excluded.days`, [week('Upper')])
+    const [mine] = await as<{ days: { name: string }[] }>(A, 'select days from gym_routines')
+    expect(mine.days[0].name).toBe('Upper')
+    await expect(as(B, `insert into gym_routines (days) values ('[]'::jsonb)`)).rejects.toThrow(/check constraint/)
+    await expect(as(B, `insert into gym_routines (days) values ('{"a":1}'::jsonb)`)).rejects.toThrow(/check constraint|array/)
+  })
+
+  it('saves a set once per exercise, set and day, and checks the numbers', async () => {
+    await as(A, `insert into gym_sets (local_date, exercise, set_no, reps, weight) values ('2026-12-14', 'Bench press', 1, 8, 60)`)
+    await as(A, `insert into gym_sets (local_date, exercise, set_no, reps, weight) values ('2026-12-14', 'Bench press', 1, 7, 62.5)
+      on conflict (user_id, local_date, exercise, set_no) do update set reps = excluded.reps, weight = excluded.weight`)
+    const sets = await as<{ reps: number; weight: string }>(A, 'select reps, weight from gym_sets')
+    expect(sets).toHaveLength(1)
+    expect(sets[0]).toMatchObject({ reps: 7 })
+    expect(Number(sets[0].weight)).toBe(62.5)
+    await as(A, `insert into gym_sets (local_date, exercise, set_no, reps) values ('2026-12-14', 'Pull-up', 1, 10)`)
+    await expect(as(A, `insert into gym_sets (local_date, exercise, set_no, reps) values ('2026-12-14', 'Pull-up', 21, 1)`)).rejects.toThrow(/check constraint/)
+    await expect(as(A, `insert into gym_sets (local_date, exercise, set_no, reps, weight) values ('2026-12-14', 'Squat', 1, 5, -5)`)).rejects.toThrow(/check constraint/)
+    await expect(as(A, `insert into gym_sets (local_date, exercise, set_no, reps) values ('2026-12-14', '  ', 1, 5)`)).rejects.toThrow(/check constraint/)
+  })
+
+  it("hides one user's routine and sets from another user and from anon", async () => {
+    expect(await as(B, 'select * from gym_routines')).toHaveLength(0)
+    expect(await as(B, 'select * from gym_sets')).toHaveLength(0)
+    expect(await as(B, `update gym_sets set reps = 0 returning id`)).toHaveLength(0)
+    expect(await as(B, `delete from gym_routines returning user_id`)).toHaveLength(0)
+    await expect(
+      as(B, `insert into gym_sets (user_id, local_date, exercise, set_no, reps) values ($1, '2026-12-14', 'Squat', 1, 5)`, [A]),
+    ).rejects.toThrow(/row-level security/)
+    await expect(as(null, 'select * from gym_sets')).rejects.toThrow(/permission denied/)
+    await expect(as(null, 'select * from gym_routines')).rejects.toThrow(/permission denied/)
+    expect(await as(A, 'select * from gym_sets')).toHaveLength(2)
+  })
+})
