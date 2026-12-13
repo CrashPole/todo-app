@@ -42,6 +42,8 @@ import {
 } from '../lib/weekend.ts'
 
 const LOOK_COLUMNS = 'weekend_start, category, city, interests, looked_at'
+/** localStorage key prefix: this device has had this weekend's stored links rechecked. */
+const LINK_CHECK_PREFIX = 'kuteos.weekend.links.v1:'
 
 const EMPTY_PREFS: WeekendPrefs = {
   city: '',
@@ -118,6 +120,8 @@ export function WeekendView({ page: route }: { page: WeekendPage }) {
 
   // Guard automatic looks so StrictMode / re-renders never fire duplicate Edge Function calls.
   const autoLookedKey = useRef<string | null>(null)
+  // The once-a-weekend recheck of stored links (see below), per device.
+  const linkCheckRan = useRef<string | null>(null)
 
   const persistCache = useCallback(
     (nextPrefs: WeekendPrefs, nextEvents: WeekendEvent[], nextLooks: WeekendLook[]) => {
@@ -253,6 +257,37 @@ export function WeekendView({ page: route }: { page: WeekendPage }) {
       void runLook(page, false)
     }
   }, [overview, loaded, missingTables, looking, prefs.city, currentLook, currentInterests, weekend, page, timeZone, runLook])
+
+  // Once a weekend on each device, ask the server to recheck the stored event links: plain
+  // fetches, no search. Broken ones come back repaired, or gone if the event wasn't saved. Not
+  // while a look is running or due, since a look checks its own links.
+  useEffect(() => {
+    if (!userId || !loaded || missingTables || looking || !prefs.city || events.length === 0) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    if (!overview && isAutoLookDue(currentLook, weekend, prefs.city, currentInterests, new Date(), timeZone)) return
+    const key = `${LINK_CHECK_PREFIX}${userId}:${weekend.friday}`
+    if (linkCheckRan.current === key) return
+    try {
+      if (localStorage.getItem(key)) return
+    } catch {
+      // no storage: check once per page load instead
+    }
+    linkCheckRan.current = key
+    void (async () => {
+      const { data, error } = await supabase.functions.invoke('weekend', { body: { check_links: true } })
+      if (error) return
+      const parsed = readWeekendResponse(data)
+      if (!parsed) return
+      setEvents(parsed.events)
+      setLooks(parsed.looks)
+      persistCache(prefs, parsed.events, parsed.looks)
+      try {
+        localStorage.setItem(key, new Date().toISOString())
+      } catch {
+        // fine
+      }
+    })()
+  }, [userId, loaded, missingTables, looking, prefs, events.length, overview, currentLook, currentInterests, weekend, timeZone, persistCache])
 
   const savePrefs = useCallback(
     async (next: WeekendPrefs): Promise<boolean> => {

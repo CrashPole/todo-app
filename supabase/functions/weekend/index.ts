@@ -2,13 +2,15 @@
 // using Gemini with Google Search grounding (GEMINI_API_KEY + SORTER_MODEL).
 //
 // POST { category?: 'parties' | 'culture', force?: boolean } with the user's session token in the
-// Authorization header. Reads `weekend_prefs` (city, interests) and `profiles.time_zone` through the
+// Authorization header. POST { check_links: true } instead rechecks the links already stored for
+// this weekend (plain fetches, no search): a broken one is repaired or, if the event was not saved,
+// dropped; a saved event's to-do gets the repaired link too. Reads `weekend_prefs` (city, interests) and `profiles.time_zone` through the
 // caller's RLS-scoped client. Only the city and the interests ever go to Gemini.
 //
 // 200 { status: 'ok' | 'no_city' | 'limit', weekend_start, events, looks, looked }
 // 4xx/5xx { error }
 
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
   CATEGORIES,
   cleanCity,
@@ -21,6 +23,7 @@ import {
   WeekendError,
   type WeekendLook,
 } from './weekend.ts'
+import { verifyEventLinks } from './links.ts'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -47,10 +50,11 @@ Deno.serve(async (req) => {
     const { data: auth, error: authError } = await db.auth.getUser(token)
     if (authError || !auth.user) return json({ error: 'Your session has expired. Sign in again.' }, 401)
 
-    const body = (await req.json().catch(() => null)) as { category?: unknown; force?: unknown } | null
+    const body = (await req.json().catch(() => null)) as { category?: unknown; force?: unknown; check_links?: unknown } | null
     const requested: WeekendCategory[] =
       body?.category === 'parties' || body?.category === 'culture' ? [body.category] : [...CATEGORIES]
     const force = body?.force === true
+    const checkLinks = body?.check_links === true
 
     const [prefsRes, profileRes] = await Promise.all([
       db.from('weekend_prefs').select('city, parties_interests, culture_interests').maybeSingle(),
@@ -94,9 +98,13 @@ Deno.serve(async (req) => {
     const model = /^gemini-/i.test(sorterModel) ? sorterModel : undefined
     const limit = dailyLimit(Deno.env.get('WEEKEND_DAILY_LIMIT'))
 
-    const due = requested.filter(
-      (cat) => force || isAutoLookDue(existingLooks.get(cat) ?? null, window, city, byCategory[cat], now, timeZone),
-    )
+    if (checkLinks) await recheckStoredLinks(db, (eventsRes.data ?? []) as StoredEvent[], window.from)
+
+    const due = checkLinks
+      ? []
+      : requested.filter(
+          (cat) => force || isAutoLookDue(existingLooks.get(cat) ?? null, window, city, byCategory[cat], now, timeZone),
+        )
 
     let status: 'ok' | 'limit' = 'ok'
     const looked: WeekendCategory[] = []
@@ -201,6 +209,73 @@ Deno.serve(async (req) => {
     return json({ error: "Couldn't load weekend events right now." }, 502)
   }
 })
+
+interface StoredEvent {
+  id: string
+  weekend_start: string
+  category: string
+  city: string
+  name: string
+  venue: string
+  starts_on: string
+  start_time: string | null
+  price: string | null
+  reason: string
+  link: string
+  decision: string
+  item_id: string | null
+  fetched_at: string
+}
+
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, 'public', 'public', any, any>
+
+/**
+ * Rechecks the stored links of this weekend's undecided and saved events. A repaired event is
+ * stored again with the new link (the user may insert and delete their rows, not change a link)
+ * and the old row removed; a saved one keeps its decision and to-do, and the to-do's link follows.
+ * An undecided event with no working link is removed; a saved one is left as it is.
+ */
+async function recheckStoredLinks(db: Db, stored: StoredEvent[], from: string): Promise<void> {
+  const live = stored.filter((e) => e.decision !== 'dismissed' && e.starts_on >= from)
+  const checked = await verifyEventLinks(live, [], fetch)
+  let repaired = 0
+  let dropped = 0
+  for (const { event: ev, link, changed } of checked) {
+    if (!changed) continue
+    if (!link) {
+      if (ev.decision === 'new') {
+        const del = await db.from('weekend_events').delete().eq('id', ev.id)
+        if (!del.error) dropped++
+      }
+      continue
+    }
+    const { id: _id, ...row } = ev
+    const ins = await db
+      .from('weekend_events')
+      .upsert({ ...row, link }, { onConflict: 'user_id,weekend_start,category,link', ignoreDuplicates: true })
+      .select('id')
+    if (ins.error) {
+      console.error(JSON.stringify({ fn: 'weekend', recheck: 'insert', error: ins.error.message }))
+      continue
+    }
+    // Already listed under the new link: keep a saved row rather than lose its decision.
+    if ((ins.data ?? []).length === 0 && ev.decision === 'saved') continue
+    await db.from('weekend_events').delete().eq('id', ev.id)
+    repaired++
+    if (ev.decision === 'saved' && ev.item_id) await moveTodoLink(db, ev.item_id, ev.link, link)
+  }
+  console.log(JSON.stringify({ fn: 'weekend', recheck: live.length, repaired, dropped }))
+}
+
+/** Points a saved event's to-do at the repaired link, if it still has the old one. */
+async function moveTodoLink(db: Db, itemId: string, from: string, to: string): Promise<void> {
+  const { data } = await db.from('items').select('data').eq('id', itemId).maybeSingle()
+  const current = (data as { data?: Record<string, unknown> } | null)?.data
+  if (!current || current.url !== from) return
+  const up = await db.from('items').update({ data: { ...current, url: to } }).eq('id', itemId)
+  if (up.error) console.error(JSON.stringify({ fn: 'weekend', recheck: 'todo', error: up.error.message }))
+}
 
 function dailyLimit(value: string | undefined): number {
   const text = value?.trim() ?? ''
