@@ -28,6 +28,29 @@ export type PapersAnswer =
   | { status: 'unreachable' }
 
 export const SNIPPET_CHARS = 320
+
+/** How long a "nothing today" answer stands before Today asks the server again. */
+export const MISS_WAIT_MS = 30 * 60_000
+
+export interface PaperMiss {
+  date: string
+  interests: string
+  at: number
+  kind: 'none-found' | 'unreachable'
+}
+
+/**
+ * A remembered "nothing today" answer that still holds, or null. Today shows the papers tile on
+ * every visit; without this, each visit would run the whole OpenAlex and arXiv search again.
+ */
+export function freshMiss(value: unknown, date: string, interests: string, now: number): PaperMiss | null {
+  if (!value || typeof value !== 'object') return null
+  const v = value as Partial<PaperMiss>
+  if (v.date !== date || v.interests !== interests) return null
+  if (v.kind !== 'none-found' && v.kind !== 'unreachable') return null
+  if (typeof v.at !== 'number' || !Number.isFinite(v.at) || now - v.at < 0 || now - v.at >= MISS_WAIT_MS) return null
+  return { date, interests, at: v.at, kind: v.kind }
+}
 export const SOURCE_LABEL: Record<PaperPick['source'], string> = { openalex: 'OpenAlex', arxiv: 'arXiv' }
 const FEEDBACK = new Set<string>(['saved', 'skipped', 'more'])
 

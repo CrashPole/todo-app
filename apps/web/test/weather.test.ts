@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  chipText,
   barShare,
   currentTemp,
   geocodeUrl,
@@ -222,5 +223,20 @@ describe('the place', () => {
       { name: 'Gent, Belgium', lat: 51.05, lon: 3.72 },
     ])
     expect(readPlaces({})).toEqual([])
+  })
+})
+
+describe('the Weather chip on Today', () => {
+  const dry = { willRain: false, rainingNow: false, text: 'Dry next hour' }
+  it('says the rain when there is a forecast', () => {
+    expect(chipText(dry, true, 'ok', 'Utrecht')).toBe('Dry next hour')
+  })
+  it('names the place once a report is in, even with no rain steps left', () => {
+    expect(chipText(null, true, 'ok', 'Utrecht')).toBe('Utrecht')
+    expect(chipText(null, false, 'failed', 'Utrecht')).toBe('Utrecht')
+  })
+  it('says it is offline, or still checking before any report', () => {
+    expect(chipText(null, true, 'offline', 'Utrecht')).toBe('Offline')
+    expect(chipText(null, false, 'loading', 'Utrecht')).toBe('Checking rain…')
   })
 })

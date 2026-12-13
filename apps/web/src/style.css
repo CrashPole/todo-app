@@ -5210,3 +5210,25 @@ a.read-title:hover {
     display: none;
   }
 }
+
+/* Short labels stay on one line at any width: the search shortcut, Today's section links,
+   counts beside a heading, and the dump box's save button. */
+.search-kbd,
+.today-review-pill,
+.today-head-links > a,
+.section-head .count,
+.section-head > .ghost,
+.dump-actions .primary {
+  white-space: nowrap;
+}
+
+.todo-urgent .section-head h2 {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  /* The "new to check" pill already leads to To do, so the plain link can go on a phone. */
+  .today-review-pill + a {
+    display: none;
+  }
+}

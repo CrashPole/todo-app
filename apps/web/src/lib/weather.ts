@@ -169,6 +169,19 @@ export function nextHourRain(rain: RainStep[], now: Date, zone?: string): NextHo
   }
 }
 
+/** The Weather chip's words: the next hour's rain, else why there's none to show, else the place. */
+export function chipText(
+  rain: NextHourRain | null,
+  hasReport: boolean,
+  status: string,
+  placeName: string,
+): string {
+  if (rain) return rain.text
+  if (status === 'offline') return 'Offline'
+  if (hasReport || status === 'failed') return placeName
+  return 'Checking rain…'
+}
+
 /** Current temperature in °C (from `report.now`, falling back to the nearest hour). */
 export function currentTemp(report: WeatherReport | null, now: Date): number | null {
   if (!report) return null
