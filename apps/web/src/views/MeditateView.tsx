@@ -364,12 +364,8 @@ function Timer({ habitId }: { habitId: string | null }) {
     const active = activeMs(session, now)
     const label = view.phase === 'warmup' ? 'Settling in' : view.paused ? 'Paused' : 'Breathe'
     const clock = view.phase === 'warmup' ? formatClock(view.warmupLeftMs) : formatClock(view.remainingMs)
-    const progress =
-      view.phase === 'warmup'
-        ? session.config.warmupMs > 0
-          ? 1 - view.warmupLeftMs / session.config.warmupMs
-          : 1
-        : Math.min(1, view.elapsedMs / session.config.durationMs)
+    // The ring stays empty while settling in, then fills over the sit.
+    const progress = view.phase === 'warmup' ? 0 : Math.min(1, view.elapsedMs / session.config.durationMs)
     const radius = 118
     const circumference = 2 * Math.PI * radius
     const dashOffset = circumference * (1 - progress)
