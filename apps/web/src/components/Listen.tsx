@@ -17,6 +17,7 @@ import {
   listenBooks,
   readCache,
   readListen,
+  worthKeeping,
   writeCache,
   type Listen as ListenData,
   type ListenShow,
@@ -62,7 +63,7 @@ export function Listen({ items }: { items: ItemRow[] }) {
         if (error) throw error
         const listen = readListen(data)
         if (!listen) throw new Error('bad answer')
-        if (listen.connected) storage()?.setItem(CACHE_KEY, writeCache(key, listen))
+        if (listen.connected && worthKeeping(listen)) storage()?.setItem(CACHE_KEY, writeCache(key, listen))
         else storage()?.removeItem(CACHE_KEY)
         setState({ status: 'ready', data: listen, refreshing: false })
       } catch {
@@ -161,6 +162,12 @@ export function Listen({ items }: { items: ItemRow[] }) {
             <ShowCard key={s.id} show={s} kept={onShelf(items, s.name)} />
           ))}
         </ul>
+      )}
+
+      {data.failed > 0 && (
+        <p className="muted small listen-problem">
+          Spotify turned down {data.failed === 1 ? 'a search' : `${data.failed} searches`} just now, so this may be missing things. Look again in a while.
+        </p>
       )}
 
       <div className="listen-foot">

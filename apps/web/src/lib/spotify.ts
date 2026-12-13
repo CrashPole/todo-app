@@ -6,7 +6,8 @@ import type { ItemRow } from '@kuteos/core'
 import { bookAuthor, bookFormat, bookStatus } from './shelf.ts'
 
 export const MAX_BOOKS = 6
-export const CACHE_KEY = 'kuteos.spotify.listen'
+// v2: answers kept before long interests were searched by key words found nothing; start afresh.
+export const CACHE_KEY = 'kuteos.spotify.listen.v2'
 export const CACHE_MS = 12 * 3600_000
 
 export interface ListenAudiobook {
@@ -42,7 +43,7 @@ export interface ListenBook {
 export type Listen =
   | { configured: false; connected: false }
   | { configured: true; connected: false }
-  | { configured: true; connected: true; books: ListenBook[]; shows: ListenShow[] }
+  | { configured: true; connected: true; books: ListenBook[]; shows: ListenShow[]; failed: number }
 
 export interface BookQuery {
   id: string
@@ -113,7 +114,16 @@ export function readListen(value: unknown): Listen | null {
     return [{ id, audiobook: readAudiobook(b.audiobook), episodes: objects(b.episodes).map(readEpisode).filter((e): e is ListenEpisode => !!e) }]
   })
   const shows = objects(v.shows).map(readShow).filter((s): s is ListenShow => !!s)
-  return { configured: true, connected: true, books, shows }
+  // Searches Spotify turned down (rate limits, a lapsed Premium): said on the card.
+  const counts = (v.checked as { failed?: unknown } | undefined)?.failed
+  // (A kept answer carries the total as `failed`.)
+  const failed =
+    typeof v.failed === 'number' && v.failed >= 0
+      ? v.failed
+      : counts && typeof counts === 'object'
+      ? Object.values(counts as Record<string, unknown>).reduce<number>((n, c) => n + (typeof c === 'number' && c > 0 ? c : 0), 0)
+      : 0
+  return { configured: true, connected: true, books, shows, failed }
 }
 
 /** Episode details for a line: "52 min · Mar 2024". */
@@ -140,10 +150,17 @@ export function readCache(raw: string | null, key: string, now = Date.now()): Li
     const c = JSON.parse(raw) as Cached
     if (c.key !== key || typeof c.at !== 'number' || now - c.at > CACHE_MS || now < c.at) return null
     const data = readListen(c.data)
-    return data?.connected ? data : null
+    return data?.connected && worthKeeping(data) ? data : null
   } catch {
     return null
   }
+}
+
+/** An answer that found something and had no refused searches; an empty one is asked again next time. */
+export function worthKeeping(data: Listen): boolean {
+  if (!data.connected) return false
+  const found = data.shows.length > 0 || data.books.some((b) => b.audiobook || b.episodes.length > 0)
+  return found && data.failed === 0
 }
 
 export const writeCache = (key: string, data: Listen, now = Date.now()) => JSON.stringify({ key, at: now, data } satisfies Cached)

@@ -12,6 +12,7 @@ import {
   randomToken,
   readBooks,
   sameBook,
+  topicQueries,
   topicsFrom,
   TtlCache,
 } from '../spotify.ts'
@@ -57,6 +58,16 @@ Deno.test('topics come from the interests, short and without repeats', () => {
     'Turkish history',
     'stoicism',
   ])
+})
+
+Deno.test('long interests are searched with fewer key words too', () => {
+  assert.deepEqual(topicQueries('Behavioural economics of household energy use'), [
+    'Behavioural economics of household energy use',
+    'Behavioural economics household',
+    'Behavioural economics',
+  ])
+  assert.deepEqual(topicQueries('stoicism'), ['stoicism'])
+  assert.deepEqual(topicQueries('AI safety and policy'), ['AI safety and policy', 'AI safety'])
 })
 
 Deno.test('titles compare plainly and audiobooks must be the same book', () => {

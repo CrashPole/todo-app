@@ -68,6 +68,7 @@ describe("reading the function's answer", () => {
     expect(out).toEqual({
       configured: true,
       connected: true,
+      failed: 0,
       books: [
         {
           id: 'a',
@@ -77,6 +78,11 @@ describe("reading the function's answer", () => {
       ],
       shows: [{ id: 's', name: 'Philosophize This', url: 'https://open.spotify.com/show/s', topic: 'stoicism', about: 'Ideas.', image: 'https://i.scdn.co/x' }],
     })
+  })
+
+  it('counts the searches Spotify turned down', () => {
+    const out = readListen({ configured: true, connected: true, books: [], shows: [], checked: { calls: 9, failed: { '403': 2, '429': 1, bad: 'x' } } })
+    expect(out).toMatchObject({ connected: true, failed: 3 })
   })
 
   it('describes episodes briefly', () => {
@@ -89,7 +95,14 @@ describe("reading the function's answer", () => {
 })
 
 describe('the answer kept on the device', () => {
-  const data = { configured: true as const, connected: true as const, books: [], shows: [] }
+  const show = { id: 's', name: 'Show', url: 'https://open.spotify.com/show/s', topic: 't', about: null, image: null }
+  const data = { configured: true as const, connected: true as const, books: [], shows: [show], failed: 0 }
+  it('keeps only answers that found something without refused searches', () => {
+    expect(readCache(writeCache('k', { ...data, shows: [] }, 1000), 'k', 2000)).toBeNull()
+    expect(readCache(writeCache('k', { ...data, failed: 1 }, 1000), 'k', 2000)).toBeNull()
+    expect(readCache(writeCache('k', data, 1000), 'k', 2000)).toEqual(data)
+  })
+
   it('is used for the same books within half a day', () => {
     const raw = writeCache('k', data, 1000)
     expect(readCache(raw, 'k', 1000 + CACHE_MS - 1)).toEqual(data)
