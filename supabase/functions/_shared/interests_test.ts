@@ -26,3 +26,11 @@ Deno.test('parseInterests splitList mode handles bullets, commas, length bounds,
     ['Behavioural economics', 'AI safety', 'Turkish history', 'stoicism'],
   )
 })
+
+Deno.test('parseInterests keeps a leading number that is not a list number', () => {
+  assert.deepEqual(parseInterests('1.5 degree warming\n2) carbon markets\n•stoicism', { max: 4 }), [
+    '1.5 degree warming',
+    'carbon markets',
+    'stoicism',
+  ])
+})

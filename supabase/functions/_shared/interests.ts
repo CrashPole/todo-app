@@ -27,7 +27,8 @@ export function parseInterests(text: string, options: ParseInterestsOptions = {}
   const primarySplit = splitList ? /[\r\n,;•·]+/ : /[\r\n;]+/
 
   for (const raw of text.split(primarySplit)) {
-    const clean = raw.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim()
+    // A bullet may touch its text ("•stoicism"); a list number needs a space after it, so "1.5 °C warming" stays whole.
+    const clean = raw.replace(/^\s*(?:[-*•]+\s*|\d+[.)]\s+)/, '').trim()
     if (!clean) continue
     let parts: string[] = [clean]
     if (!splitList) {
