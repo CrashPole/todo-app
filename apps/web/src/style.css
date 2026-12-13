@@ -6469,3 +6469,182 @@ a.read-title:hover {
     font-size: 0.85rem;
   }
 }
+
+/* Kerahat vakitleri (Vakitler) */
+.namaz-kerahat-now {
+  margin-top: var(--space-2) !important;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.namaz-kerahat h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.namaz-kerahat ul {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.namaz-kerahat li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.namaz-kerahat li.is-now {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.namaz-kerahat-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.namaz-kerahat p {
+  margin: 0;
+}
+
+.namaz-kaza-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.namaz-kaza-link:hover {
+  border-color: color-mix(in srgb, var(--namaz) 45%, transparent);
+}
+
+/* Kaza takibi */
+.kaza-total {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  text-align: center;
+  background: linear-gradient(160deg, var(--namaz-soft), transparent 70%), var(--surface);
+}
+
+.kaza-total p {
+  margin: 0;
+}
+
+.kaza-total-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.kaza-total-value {
+  color: var(--namaz);
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.kaza-updated {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.kaza-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.kaza-list ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kaza-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 44px 44px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.kaza-row:first-child {
+  border-top: 0;
+}
+
+.kaza-name {
+  font-weight: 600;
+}
+
+.kaza-count {
+  width: 100%;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.kaza-count:focus {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.kaza-step {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--namaz-soft);
+  color: var(--namaz);
+}
+
+.kaza-step:disabled {
+  opacity: 0.4;
+}
+
+.kaza-all {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.kaza-all-btn {
+  padding: 12px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--namaz);
+  font-weight: 700;
+}
+
+.kaza-all-btn:hover {
+  background: var(--namaz-soft);
+}
+
+.kaza-all-btn:disabled {
+  color: var(--faint);
+}

@@ -744,3 +744,45 @@ describe('photo dumps', () => {
     expect(await as(A, `select name from storage.objects where bucket_id = 'photos'`)).toHaveLength(0)
   })
 })
+
+describe('kaza counts', () => {
+  type Counts = { user_id: string; sabah: number; ogle: number; ikindi: number; aksam: number; yatsi: number; updated_at: Date }
+  const add = (user: string | null, d: Partial<Record<'sabah' | 'ogle' | 'ikindi' | 'aksam' | 'yatsi', number>>) =>
+    as<Counts>(user, `select * from kaza_add(d_sabah => $1, d_ogle => $2, d_ikindi => $3, d_aksam => $4, d_yatsi => $5)`, [
+      d.sabah ?? 0, d.ogle ?? 0, d.ikindi ?? 0, d.aksam ?? 0, d.yatsi ?? 0,
+    ])
+
+  it("makes the signed-in user's row on first use and adds to it after", async () => {
+    const [first] = await add(A, { sabah: 3, yatsi: 2 })
+    expect(first).toMatchObject({ user_id: A, sabah: 3, ogle: 0, ikindi: 0, aksam: 0, yatsi: 2 })
+    // Two devices adding at once both count.
+    await add(A, { sabah: 1 })
+    const [row] = await add(A, { sabah: 1, ogle: 5 })
+    expect(row).toMatchObject({ sabah: 5, ogle: 5, yatsi: 2 })
+  })
+
+  it('never goes below 0 or above 100000', async () => {
+    const [row] = await add(A, { sabah: -10, ogle: -1, ikindi: 2_000_000_000, aksam: -2_000_000_000 })
+    expect(row).toMatchObject({ sabah: 0, ogle: 4, ikindi: 100000, aksam: 0 })
+    const [fresh] = await add(B, { sabah: -5 })
+    expect(fresh).toMatchObject({ user_id: B, sabah: 0 })
+    await expect(as(A, 'update kaza_counts set sabah = -1')).rejects.toThrow(/check constraint/)
+  })
+
+  it("keeps one user's counts from another and from anon", async () => {
+    expect(await as(B, 'select * from kaza_counts')).toHaveLength(1)
+    expect(await as(B, 'update kaza_counts set sabah = 9 where user_id = $1 returning user_id', [A])).toHaveLength(0)
+    expect(await as(B, 'delete from kaza_counts where user_id = $1 returning user_id', [A])).toHaveLength(0)
+    await expect(as(B, 'insert into kaza_counts (user_id) values ($1)', [A])).rejects.toThrow(/row-level security|duplicate key/)
+    await expect(as(null, 'select * from kaza_counts')).rejects.toThrow(/permission denied/)
+    await expect(add(null, { sabah: 1 })).rejects.toThrow(/permission denied/)
+    const [row] = await as<Counts>(A, 'select sabah from kaza_counts')
+    expect(row.sabah).toBe(0)
+  })
+
+  it('stamps updated_at on every change', async () => {
+    await db.exec(`update kaza_counts set updated_at = '2000-01-01' where user_id = '${A}'`)
+    const [row] = await add(A, { yatsi: 1 })
+    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
+  })
+})

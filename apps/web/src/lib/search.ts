@@ -31,6 +31,7 @@ export const QUICK_PAGES: readonly QuickPage[] = [
   { id: 'vakitler', label: 'Namaz vakitleri', section: 'Gratitude', href: '#gratitude', keywords: ['prayer', 'times', 'namaz', 'vakit', 'ezan', 'imsak', 'iftar', 'ramazan', 'diyanet'] },
   { id: 'kible', label: 'Kıble', section: 'Gratitude', href: '#kible', keywords: ['qibla', 'kible', 'compass', 'pusula', 'mecca', 'kaaba', 'kabe'] },
   { id: 'dini-gunler', label: 'Dini Günler', section: 'Gratitude', href: '#dini-gunler', keywords: ['religious', 'days', 'holidays', 'kandil', 'bayram', 'ramazan', 'calendar', 'takvim'] },
+  { id: 'kaza', label: 'Kaza Takibi', section: 'Gratitude', href: '#kaza', keywords: ['missed', 'prayers', 'kaza', 'namaz', 'count', 'tracker'] },
   { id: 'numbers', label: 'Numbers', section: 'Account', href: '#numbers', keywords: ['stats', 'review', 'weekly', 'activity', 'streaks', 'heatmap'] },
   { id: 'weather', label: 'Rain & weather', section: 'Today', href: '#weather', keywords: ['rain', 'radar', 'forecast', 'location', 'temperature'] },
   { id: 'settings', label: 'Settings', section: 'Account', href: '#settings', keywords: ['preferences', 'export', 'csv', 'json', 'backup', 'timezone', 'feeds', 'notifications'] },

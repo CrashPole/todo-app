@@ -4,7 +4,7 @@
 import { MapPin, Minus, Plus, RotateCcw, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { dayMonth, hicriFor, hicriText, ramazanFor, shortDate, untilText } from '../../lib/diniGunler.ts'
-import { clockIn, countdown, dateIn, nextDay, nextVakit, VAKITLER, type VakitKey } from '../../lib/namaz.ts'
+import { clockIn, countdown, dateIn, kerahatAt, kerahatVakitleri, nextDay, nextVakit, VAKITLER, type VakitKey } from '../../lib/namaz.ts'
 import { ADJUST_MAX, dayTimes, NO_ADJUST, qiblaTimeText, sourceName, sourceZone, type NamazSettings } from '../../lib/namazPlace.ts'
 import { Konum } from './Konum.tsx'
 import { useNamaz, useNow } from './useNamaz.ts'
@@ -74,6 +74,8 @@ export function Vakitler() {
   const hicri = todayTimes.hicri ?? (hicriFor(today) ? hicriText(hicriFor(today)!) : null)
   const ramazan = ramazanFor(today)
   const qiblaTime = qiblaTimeText(today, source, table)
+  const kerahat = kerahatVakitleri(todayTimes.times)
+  const kerahatNow = kerahatAt(now, kerahat)
 
   return (
     <div className="namaz-page">
@@ -112,6 +114,11 @@ export function Vakitler() {
           {shortDate(today)}
           {hicri && <> • {hicri}</>}
         </p>
+        {kerahatNow && (
+          <p className="namaz-kerahat-now" role="status">
+            Şu an kerahat vakti · bitiş {clockIn(kerahatNow.to, tz)}
+          </p>
+        )}
       </section>
 
       <ol className="namaz-strip" aria-label={next.tomorrow ? 'Yarının vakitleri' : 'Bugünün vakitleri'}>
@@ -133,6 +140,29 @@ export function Vakitler() {
           <span>Bugün kıble saati yok · güneş kıble yönüne gelmiyor</span>
         )}
       </p>
+
+      <section className="namaz-card namaz-kerahat" aria-labelledby="kerahat-title">
+        <h2 id="kerahat-title">Kerahat vakitleri</h2>
+        <ul>
+          {kerahat.map((k) => (
+            <li key={k.key} className={kerahatNow?.key === k.key ? 'is-now' : undefined}>
+              <span>{k.name}</span>
+              <span className="namaz-kerahat-time">
+                {clockIn(k.from, tz)} – {clockIn(k.to, tz)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="muted small">
+          Bu vakitlerde namaz kılınmaz; batıştan önce yalnızca o günün ikindisi kılınabilir. Süreler yaklaşıktır: Diyanet doğuştan
+          sonra ve batıştan önce 40–50 dakika, öğleden önce 10 dakika der.
+        </p>
+      </section>
+
+      <a className="namaz-card namaz-kaza-link" href="#kaza">
+        <span>Kaza Takibi</span>
+        <span className="muted small">Kılınamayan namazları sayın</span>
+      </a>
 
       <p className="namaz-source muted small">
         {official
