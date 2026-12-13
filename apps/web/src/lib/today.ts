@@ -173,7 +173,7 @@ export function reminderFor(habit: HabitRow, part: RoutinePart): Reminder {
     case 'meditate':
       return { habit, title: `${habit.name}: a few quiet minutes`, hint: routine, href: '#meditate', action: 'Start' }
     case 'gratitude':
-      return { habit, title: `${habit.name}: three good things`, hint: 'Takes two quiet minutes', href: '#gratitude', action: 'Write' }
+      return { habit, title: `${habit.name}: three good things`, hint: 'Think of them, then tick', href: null, action: 'Done' }
     case 'journal':
       return {
         habit,

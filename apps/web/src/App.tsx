@@ -18,6 +18,8 @@ import {
   readHref,
   READ_PAGES,
   routeKey,
+  settingsHref,
+  SETTINGS_PAGES,
   showsDumpButton,
   TAB_HREF,
 } from './lib/routes.ts'
@@ -40,7 +42,6 @@ const PapersView = lazy(() => import('./views/PapersView.tsx').then((m) => ({ de
 const ShelfView = lazy(() => import('./views/ShelfView.tsx').then((m) => ({ default: m.ShelfView })))
 const PracticeView = lazy(() => import('./views/PracticeView.tsx').then((m) => ({ default: m.PracticeView })))
 const MeditateView = lazy(() => import('./views/MeditateView.tsx').then((m) => ({ default: m.MeditateView })))
-const GratitudeView = lazy(() => import('./views/GratitudeView.tsx').then((m) => ({ default: m.GratitudeView })))
 const JournalView = lazy(() => import('./views/JournalView.tsx').then((m) => ({ default: m.JournalView })))
 const NumbersView = lazy(() => import('./views/NumbersView.tsx').then((m) => ({ default: m.NumbersView })))
 const SettingsView = lazy(() => import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView })))
@@ -113,9 +114,10 @@ export function App() {
       {
         save: (text) => addCapture(text, { shared: true }),
         keep: (text) => {
+          // Into the dump box: one that is open takes it now, else the new-dump sheet opens with it.
           keepForDumpBox(text, sessionStorage)
           window.dispatchEvent(new Event(SHARE_EVENT))
-          window.location.hash = '#now'
+          window.dispatchEvent(new Event(CAPTURE_EVENT))
         },
       },
       (text, inRead) =>
@@ -168,8 +170,12 @@ const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
 const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
   habits: 'Habits',
   meditate: 'Meditate',
-  gratitude: 'Gratitude',
   journal: 'Journal',
+}
+
+const SETTINGS_LABELS: Record<(typeof SETTINGS_PAGES)[number], string> = {
+  settings: 'Settings',
+  numbers: 'Numbers',
 }
 
 function Shell({ email }: { email: string }) {
@@ -223,7 +229,7 @@ function Shell({ email }: { email: string }) {
   const unreviewed = items.filter((i) => !i.reviewed).length
   const suggested = categories.filter((c) => c.status === 'suggested').length
   const wide = route.tab === 'do' && (route.page === 'jobs' || route.page === 'ideas')
-  const medium = route.tab === 'numbers'
+  const medium = route.tab === null && route.page === 'numbers'
   const appClass = wide ? 'app wide' : medium ? 'app medium' : 'app'
 
   return (
@@ -248,12 +254,6 @@ function Shell({ email }: { email: string }) {
             active={route.tab === 'practice'}
             icon={<Sprout size={20} />}
             label="Practice"
-          />
-          <Tab
-            href={TAB_HREF.numbers}
-            active={route.tab === 'numbers'}
-            icon={<ChartColumn size={20} />}
-            label="Numbers"
           />
         </nav>
         <div className="top-actions">
@@ -362,20 +362,30 @@ function Shell({ email }: { email: string }) {
                   </nav>
                   {route.page === 'meditate' ? (
                     <MeditateView />
-                  ) : route.page === 'gratitude' ? (
-                    <GratitudeView />
                   ) : route.page === 'journal' ? (
                     <JournalView />
                   ) : (
                     <PracticeView />
                   )}
                 </>
-              ) : route.tab === 'numbers' ? (
-                <NumbersView />
               ) : route.tab === 'today' && 'page' in route ? (
                 <WeatherView />
               ) : route.tab === null ? (
-                <SettingsView />
+                <>
+                  <nav className="subtabs" aria-label="Settings">
+                    {SETTINGS_PAGES.map((page) => (
+                      <a
+                        key={page}
+                        className="subtab"
+                        href={settingsHref(page)}
+                        aria-current={route.page === page ? 'page' : undefined}
+                      >
+                        {SETTINGS_LABELS[page]}
+                      </a>
+                    ))}
+                  </nav>
+                  {route.page === 'numbers' ? <NumbersView /> : <SettingsView />}
+                </>
               ) : (
                 <TodayView />
               )}
@@ -491,6 +501,16 @@ function Account({ email, sync }: { email: string; sync: SyncState }) {
         >
           <Settings size={16} />
           Settings
+        </a>
+        <a
+          className="ghost"
+          href="#numbers"
+          onClick={() => {
+            if (ref.current) ref.current.open = false
+          }}
+        >
+          <ChartColumn size={16} />
+          Numbers
         </a>
         <button
           type="button"

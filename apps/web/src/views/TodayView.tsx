@@ -1,10 +1,10 @@
 // Today, the calm editorial home screen:
-// 1. A slick quote line from your own Quotes at the very top
-// 2. Greeting + compact weather & next-hour rain chip (tap for the full rain graph)
+// 1. Greeting + compact weather & next-hour rain chip (tap for the full rain graph)
+// 2. A slick quote line from your own Quotes
 // 3. Urgent to-dos
 // 4. Newsfeed with thumbnails
 // 5. Scientific articles to read
-// Capture starts from the "+" button in the header; numbers live in Numbers; practices live in Practice.
+// Capture starts from the floating "+" button; numbers live in Numbers; practices live in Practice.
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ItemRowView } from '../components/Item.tsx'
@@ -42,13 +42,6 @@ export function TodayView() {
 
   return (
     <div className={`today-view today-${hello.part}`}>
-      {quote && (
-        <a className="today-quote-line" href="#quotes" aria-label="Quote of the day">
-          <span className="today-quote-body">“{unquote(quoteText(quote))}”</span>
-          {credit && <span className="today-quote-credit"> — {credit}</span>}
-        </a>
-      )}
-
       <section className="today-greeting" aria-labelledby="today-heading">
         <div className="today-greeting-main">
           <h1 id="today-heading" className="page-title">
@@ -58,6 +51,13 @@ export function TodayView() {
         </div>
         <WeatherChip evening={evening} zone={zone} />
       </section>
+
+      {quote && (
+        <a className="today-quote-line" href="#quotes" aria-label="Quote of the day">
+          <span className="today-quote-body">“{unquote(quoteText(quote))}”</span>
+          {credit && <span className="today-quote-credit"> — {credit}</span>}
+        </a>
+      )}
 
       <section className="today-panel todo-urgent" aria-labelledby="today-urgent-heading">
         <div className="section-head">

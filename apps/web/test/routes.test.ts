@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doSubTab, parseRoute, practiceHref, readHref, routeKey, showsDumpButton, TAB_HREF } from '../src/lib/routes.ts'
+import { doSubTab, parseRoute, practiceHref, readHref, routeKey, settingsHref, showsDumpButton, TAB_HREF } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
   it('opens the weather detail from Today', () => {
@@ -51,14 +51,18 @@ describe('parseRoute', () => {
     expect(parseRoute('#practice')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })
-    expect(parseRoute('#gratitude')).toEqual({ tab: 'practice', page: 'gratitude' })
-    expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'gratitude' })
-    expect(parseRoute(practiceHref('gratitude'))).toEqual({ tab: 'practice', page: 'gratitude' })
+    // Gratitude has no page any more: old links open Practice.
+    expect(parseRoute('#gratitude')).toEqual({ tab: 'practice', page: 'habits' })
+    expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#journal')).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute('#practice/journal')).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute(practiceHref('journal'))).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute('#practice/other')).toEqual({ tab: 'practice', page: 'habits' })
-    expect(parseRoute('#numbers')).toEqual({ tab: 'numbers' })
+    // Numbers sits under Settings.
+    expect(parseRoute('#numbers')).toEqual({ tab: null, page: 'numbers' })
+    expect(parseRoute('#settings/numbers')).toEqual({ tab: null, page: 'numbers' })
+    expect(parseRoute(settingsHref('numbers'))).toEqual({ tab: null, page: 'numbers' })
+    expect(parseRoute(settingsHref('settings'))).toEqual({ tab: null, page: 'settings' })
     expect(parseRoute('#Today')).toEqual({ tab: 'today' })
   })
 
@@ -71,7 +75,7 @@ describe('parseRoute', () => {
     expect(parseRoute(TAB_HREF.do).tab).toBe('do')
     expect(parseRoute(TAB_HREF.read).tab).toBe('read')
     expect(parseRoute(TAB_HREF.practice).tab).toBe('practice')
-    expect(parseRoute(TAB_HREF.numbers).tab).toBe('numbers')
+    expect(Object.keys(TAB_HREF)).toEqual(['today', 'do', 'read', 'practice'])
   })
 })
 
@@ -85,6 +89,7 @@ describe('doSubTab and routeKey', () => {
     expect(routeKey(parseRoute('#categories/a'))).toBe(routeKey(parseRoute('#categories/b')))
     expect(routeKey(parseRoute('#now'))).not.toBe(routeKey(parseRoute('#jobs')))
     expect(routeKey(parseRoute('#settings'))).toBe('settings')
+    expect(routeKey(parseRoute('#numbers'))).toBe('numbers')
     expect(routeKey(parseRoute(''))).toBe('today')
     expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#meditate')))
   })
