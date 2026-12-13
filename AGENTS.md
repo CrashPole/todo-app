@@ -11,7 +11,7 @@ If the owner says "continue Kuteos", tell them the nightly runs have stopped and
 Build only what the owner asks for in the chat. Claude, in the "Kuteos (Windows)" thread, reviews, merges and publishes.
 
 1. **Start from the live code:** `git fetch origin --prune`, then `git checkout -B gemini/<short-name> origin/kuteos-2`.
-2. **Build it with tests.** Before the checks, run `$env:DENO_DIR = "$PWD/node_modules/.cache/deno"` in the same PowerShell terminal, so you don't share Claude's Deno cache. All four must pass: `npm test`, `npm run test:functions`, `npm run check:functions`, `npm run build`.
+2. **Build it with tests.** Before the checks, set your own Deno cache in the same terminal: `$env:DENO_DIR = "$PWD/node_modules/.cache/deno"` in PowerShell on Windows, or `export DENO_DIR="$PWD/node_modules/.cache/deno"` in zsh on the Mac, so you don't share Claude's Deno cache. All four must pass: `npm test`, `npm run test:functions`, `npm run check:functions`, `npm run build`.
 3. **Push your branch** (`git push -u origin HEAD`) and open a pull request into `kuteos-2`, titled `Gemini: <what it does>`.
 4. **Tell the owner** in plain words what you built, what you tested and what is left, including any function to deploy or migration to apply.
 
