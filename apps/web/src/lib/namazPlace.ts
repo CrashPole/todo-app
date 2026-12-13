@@ -235,7 +235,8 @@ export function sourceName(source: NamazSource): string {
  * without Turkish letters, so a plain I stays a plain i.
  */
 export function titleCase(s: string): string {
-  if (s !== s.toLocaleUpperCase('tr-TR')) return s
+  // Mixed case already, or a short name like ABD that is an abbreviation.
+  if (s !== s.toLocaleUpperCase('tr-TR') || s.trim().length <= 3) return s
   return s
     .split(/(\s+|-|\()/)
     .map((w) => (w.length > 1 ? w[0] + w.slice(1).replace(/İ/g, 'i').toLowerCase() : w))
