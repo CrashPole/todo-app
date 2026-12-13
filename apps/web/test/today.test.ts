@@ -206,7 +206,8 @@ describe('nextThings', () => {
 describe('reminderFor', () => {
   it('sends the built-ins to their page', () => {
     const g = reminderFor(habit({ key: 'gratitude', name: 'Gratitude', source: 'auto', routine: 'evening' }), 'evening')
-    expect(g).toMatchObject({ title: 'Gratitude: three good things', href: '#gratitude', action: 'Write' })
+    // Gratitude has no page any more: it is ticked right in the routine.
+    expect(g).toMatchObject({ title: 'Gratitude: three good things', href: null, action: 'Done' })
     const m = reminderFor(habit({ key: 'meditate', name: 'Meditate', source: 'auto', routine: 'morning' }), 'morning')
     expect(m).toMatchObject({ href: '#meditate', action: 'Start', hint: 'Morning routine' })
     expect(reminderFor(habit({ key: 'read', name: 'Read', source: 'auto' }), 'day')).toMatchObject({ href: '#reading' })

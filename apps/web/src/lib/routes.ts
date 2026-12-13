@@ -1,9 +1,10 @@
-// The five tabs and the pages inside them, and how a `#` link maps onto them.
+// The four tabs and the pages inside them, and how a `#` link maps onto them.
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
 // #quotes, #news, #papers and #shelf open those pages in Read. #weather opens the weather detail from Today.
+// Numbers sits under Settings (#numbers). #gratitude, whose page is gone, opens Practice.
 
-export type Tab = 'today' | 'do' | 'read' | 'practice' | 'numbers'
+export type Tab = 'today' | 'do' | 'read' | 'practice'
 
 /** The pages inside the Do tab, in the order of its sub-tabs. */
 export const DO_PAGES = ['now', 'categories', 'jobs', 'dumps'] as const
@@ -14,12 +15,16 @@ export const READ_PAGES = ['reading', 'quotes', 'news', 'papers', 'shelf'] as co
 export type ReadPage = (typeof READ_PAGES)[number]
 
 /** The pages inside the Practice tab. */
-export const PRACTICE_PAGES = ['habits', 'meditate', 'gratitude', 'journal'] as const
+export const PRACTICE_PAGES = ['habits', 'meditate', 'journal'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
+/** The pages behind the account button, in the order of their sub-tabs. */
+export const SETTINGS_PAGES = ['settings', 'numbers'] as const
+export type SettingsPage = (typeof SETTINGS_PAGES)[number]
+
 /**
- * Whether the floating "+" (new dump) shows. Not on To do, which has its own dump box at the
- * top, nor on Meditate, where it would cover the Start button and has no place during a sit.
+ * Whether the floating "+" (new dump) shows. Not on To do, whose add bar has its own way to
+ * dump, nor on Meditate, where it would cover the Start button and has no place during a sit.
  */
 export function showsDumpButton(route: Route): boolean {
   return !('page' in route) || (route.page !== 'now' && route.page !== 'meditate')
@@ -32,9 +37,8 @@ export type Route =
   | { tab: 'do'; page: DoPage; sub: string | null }
   | { tab: 'read'; page: ReadPage; sub: string | null }
   | { tab: 'practice'; page: PracticePage }
-  | { tab: 'numbers' }
-  /** Settings sit behind the account button, in no tab. */
-  | { tab: null; page: 'settings' }
+  /** Settings and Numbers sit behind the account button, in no tab. */
+  | { tab: null; page: SettingsPage }
 
 const decode = (s: string | undefined): string | null => {
   if (!s) return null
@@ -53,7 +57,7 @@ function doRoute(page: string | undefined, sub: string | undefined): Route {
 
 function practicePage(page: string | undefined): PracticePage {
   const p = page?.toLowerCase()
-  return p === 'meditate' || p === 'gratitude' || p === 'journal' ? p : 'habits'
+  return p === 'meditate' || p === 'journal' ? p : 'habits'
 }
 
 /** Where a `location.hash` lands. Anything unknown, and an empty hash, is Today. */
@@ -68,13 +72,14 @@ export function parseRoute(hash: string): Route {
     case 'practice':
       return { tab: 'practice', page: practicePage(rest[0]) }
     case 'meditate':
-    case 'gratitude':
     case 'journal':
       return { tab: 'practice', page: first }
+    case 'gratitude':
+      return { tab: 'practice', page: 'habits' }
     case 'numbers':
-      return { tab: 'numbers' }
+      return { tab: null, page: 'numbers' }
     case 'settings':
-      return { tab: null, page: 'settings' }
+      return { tab: null, page: rest[0]?.toLowerCase() === 'numbers' ? 'numbers' : 'settings' }
     case 'do':
       return doRoute(rest[0], rest[1])
     case 'now':
@@ -104,7 +109,11 @@ export const TAB_HREF: Record<Tab, string> = {
   do: '#now',
   read: '#reading',
   practice: '#practice',
-  numbers: '#numbers',
+}
+
+/** The hash for a page behind the account button. */
+export function settingsHref(page: SettingsPage): string {
+  return `#${page}`
 }
 
 /** The hash for a Do page; Categories and the Idea map share one sub-tab. */

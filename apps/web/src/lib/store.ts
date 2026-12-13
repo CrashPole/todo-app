@@ -63,6 +63,7 @@ import { audioContentType, audioExtension, type Recording } from './voice.ts'
 import { MAX_PHOTOS, PHOTO_URL_TTL_MS, photoPaths, splitCachedUrls, type CachedPhotoUrl } from './photo.ts'
 import { supabase } from './supabase.ts'
 import { quoteFields } from './quotes.ts'
+import { taskFields, type NewTask } from './todo.ts'
 import { articleFromPick, type PaperFeedback, type PaperPick } from './papers.ts'
 import type { BookFormat, ShelfStatus } from './shelf.ts'
 import { showToast } from './toast.ts'
@@ -1239,6 +1240,61 @@ async function restoreItem(item: ItemRow, links: ItemLinkRow[]): Promise<void> {
   // Links to anything deleted in the meantime stay gone.
   const kept = links.filter((l) => state.items.some((i) => i.id === otherEnd(l, item.id)))
   for (const link of kept) await saveLink(link)
+}
+
+// ---------------------------------------------------------------------------
+// To-dos typed by hand
+// ---------------------------------------------------------------------------
+
+/** Saves a to-do typed on the To do page: a task, already kept, with no trip through the sorter. */
+export async function addTask(input: NewTask): Promise<string | null> {
+  if (!state.userId) return null
+  const fields = taskFields(input)
+  if (!fields) return null
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'task',
+    title: fields.title,
+    body: null,
+    category_id: fields.category_id,
+    status: 'open',
+    due_on: fields.due_on,
+    person: null,
+    priority: fields.priority,
+    data: { effort: null, recurring: null },
+    reviewed: true,
+    pinned: false,
+    created_at: now,
+    // Empty so the server's copy (and its own timestamps) always replaces this one.
+    updated_at: '',
+    done_at: null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      category_id: row.category_id,
+      status: row.status,
+      due_on: row.due_on,
+      priority: row.priority,
+      data: row.data,
+      reviewed: true,
+    })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't add that to-do", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  return row.id
 }
 
 // ---------------------------------------------------------------------------

@@ -27,9 +27,8 @@ export const QUICK_PAGES: readonly QuickPage[] = [
   { id: 'shelf', label: 'Shelf', section: 'Read', href: '#shelf', keywords: ['books', 'podcasts', 'films', 'movies', 'shows', 'media'] },
   { id: 'practice', label: 'Habits', section: 'Practice', href: '#practice', keywords: ['routine', 'streaks', 'daily', 'morning', 'evening'] },
   { id: 'meditate', label: 'Meditate', section: 'Practice', href: '#meditate', keywords: ['timer', 'breath', 'breathing', 'mindfulness', 'calm'] },
-  { id: 'gratitude', label: 'Gratitude', section: 'Practice', href: '#gratitude', keywords: ['thanks', 'thankful', 'three things'] },
   { id: 'journal', label: 'Journal', section: 'Practice', href: '#journal', keywords: ['diary', 'writing', 'affirmations', 'story', 'reflect'] },
-  { id: 'numbers', label: 'Numbers', section: 'Numbers', href: '#numbers', keywords: ['stats', 'review', 'weekly', 'activity', 'streaks', 'heatmap'] },
+  { id: 'numbers', label: 'Numbers', section: 'Account', href: '#numbers', keywords: ['stats', 'review', 'weekly', 'activity', 'streaks', 'heatmap'] },
   { id: 'weather', label: 'Rain & weather', section: 'Today', href: '#weather', keywords: ['rain', 'radar', 'forecast', 'location', 'temperature'] },
   { id: 'settings', label: 'Settings', section: 'Account', href: '#settings', keywords: ['preferences', 'export', 'csv', 'json', 'backup', 'timezone', 'feeds', 'notifications'] },
 ]

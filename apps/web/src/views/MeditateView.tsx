@@ -1,6 +1,6 @@
-// Meditate, inside Practice: Insight Timer-inspired timer with authentic Tibetan singing
-// bowls, chimes, woodblock, interval & random bells, ambient soundscapes, breathing progress
-// ring, serene completion state, calendar, streak/totals, and manual sessions.
+// Meditate, inside Practice: a calm timer. Pick a length on the dial and begin; bells, warm-up
+// and background sound fold away under "Bells and sounds". While sitting, soft breathing rings
+// and a thin progress ring; then streak and totals, the month's calendar and past sessions.
 import {
   dailySeries,
   dailyStreak,
@@ -11,8 +11,8 @@ import {
   type DateOnly,
   type HabitLogRow,
 } from '@kuteos/core'
-import { Bell, Check, ChevronLeft, ChevronRight, Pause, Play, Plus, Square, Trash2, Volume2, VolumeX } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Plus, Square, Trash2, Volume2, VolumeX } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   AMBIENT_SOUNDS,
   BELL_SOUNDS,
@@ -327,15 +327,18 @@ function Timer({ habitId }: { habitId: string | null }) {
     if (nextMuted) stopBells()
   }
 
+  const bellName = (id: BellSound) => BELL_SOUNDS.find((b) => b.id === id)?.name ?? id
+  const ambientName = AMBIENT_SOUNDS.find((a) => a.id === prefs.ambient)?.name ?? 'Silence'
+
   if (completed) {
     return (
       <section className="meditate-timer meditate-complete" aria-labelledby="meditate-heading">
-        <div className="section-head">
-          <h1 id="meditate-heading" className="page-title">Meditate</h1>
-        </div>
+        <h1 id="meditate-heading" className="sr-only">
+          Meditate
+        </h1>
         <div className="meditate-complete-body">
           <span className="meditate-complete-badge" aria-hidden="true">
-            <Check size={24} strokeWidth={2.4} />
+            <Check size={26} strokeWidth={2.2} />
           </span>
           <h2>Session complete</h2>
           <p className="muted">
@@ -344,7 +347,7 @@ function Timer({ habitId }: { habitId: string | null }) {
         </div>
         <button
           type="button"
-          className="primary wide"
+          className="primary meditate-begin"
           onClick={() => {
             stopBells()
             setCompleted(null)
@@ -359,7 +362,7 @@ function Timer({ habitId }: { habitId: string | null }) {
   if (session) {
     const view = timerView(session, now)
     const active = activeMs(session, now)
-    const label = view.phase === 'warmup' ? 'Settling in' : view.paused ? 'Paused' : 'Sitting'
+    const label = view.phase === 'warmup' ? 'Settling in' : view.paused ? 'Paused' : 'Breathe'
     const clock = view.phase === 'warmup' ? formatClock(view.warmupLeftMs) : formatClock(view.remainingMs)
     const progress =
       view.phase === 'warmup'
@@ -367,43 +370,47 @@ function Timer({ habitId }: { habitId: string | null }) {
           ? 1 - view.warmupLeftMs / session.config.warmupMs
           : 1
         : Math.min(1, view.elapsedMs / session.config.durationMs)
-    const radius = 104
+    const radius = 118
     const circumference = 2 * Math.PI * radius
     const dashOffset = circumference * (1 - progress)
     const upcoming = nextBell(session.config, active)
     const satMinutes = sessionMinutes(session, now)
+    const still = view.paused || view.phase === 'warmup'
 
     return (
-      <section className="meditate-timer" aria-labelledby="meditate-heading">
-        <div className="section-head">
-          <h1 id="meditate-heading" className="page-title">Meditate</h1>
+      <section className="meditate-timer meditate-running" aria-labelledby="meditate-heading">
+        <h1 id="meditate-heading" className="sr-only">
+          Meditate
+        </h1>
+        <div className="meditate-top">
+          <span className="meditate-phase">{label}</span>
           <MuteButton muted={prefs.muted} onToggle={toggleMute} />
         </div>
         <div className="meditate-face">
-          <div
-            className={view.paused || view.phase === 'warmup' ? 'meditate-breath still' : 'meditate-breath'}
-            aria-hidden="true"
-          />
-          <svg className="meditate-ring" viewBox="0 0 232 232" aria-hidden="true">
-            <circle className="meditate-ring-track" cx="116" cy="116" r={radius} />
+          <div className={still ? 'meditate-breath still' : 'meditate-breath'} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <svg className="meditate-ring" viewBox="0 0 248 248" aria-hidden="true">
+            <circle className="meditate-ring-track" cx="124" cy="124" r={radius} />
             <circle
               className="meditate-ring-fill"
-              cx="116"
-              cy="116"
+              cx="124"
+              cy="124"
               r={radius}
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
             />
           </svg>
           <div className="meditate-clock">
-            <span className="meditate-phase">{label}</span>
             <span className="meditate-time" role="timer" aria-label={`${clock} left`}>
               {clock}
             </span>
-            <span className="muted small">
+            <span className="meditate-sub">
               {upcoming && upcoming.kind === 'interval'
                 ? `Next bell in ${formatClock(upcoming.inMs)}`
-                : minutesText(session.config.durationMs / 60_000)}
+                : `of ${minutesText(session.config.durationMs / 60_000)}`}
             </span>
           </div>
         </div>
@@ -411,7 +418,9 @@ function Timer({ habitId }: { habitId: string | null }) {
           {view.paused ? (
             <button
               type="button"
-              className="primary"
+              className="meditate-round"
+              aria-label="Resume"
+              title="Resume"
               onClick={() => {
                 unlockAudio()
                 startAmbient(prefs.ambient, prefs.muted, 600)
@@ -420,205 +429,178 @@ function Timer({ habitId }: { habitId: string | null }) {
                 setNow(t)
               }}
             >
-              <Play size={16} />
-              Resume
+              <Play size={24} fill="currentColor" />
             </button>
           ) : (
             <button
               type="button"
-              className="primary"
+              className="meditate-round"
+              aria-label="Pause"
+              title="Pause"
               onClick={() => {
                 stopAmbient(300)
                 save(pauseSession(session, Date.now()))
               }}
             >
-              <Pause size={16} />
-              Pause
+              <Pause size={24} fill="currentColor" />
             </button>
           )}
-          {satMinutes >= 1 ? (
-            <>
+          <div className="meditate-secondary">
+            {satMinutes >= 1 ? (
+              <>
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={() => {
+                    const t = Date.now()
+                    ring('end')
+                    void finish(session, t, { showDone: true })
+                  }}
+                >
+                  <Check size={15} strokeWidth={2.4} />
+                  Finish ({satMinutes} min)
+                </button>
+                <button
+                  type="button"
+                  className="ghost small danger"
+                  onClick={() => void finish(session, Date.now(), { showDone: false, discard: true })}
+                >
+                  Discard
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                className="keep"
-                onClick={() => {
-                  const t = Date.now()
-                  ring('end')
-                  void finish(session, t, { showDone: true })
-                }}
-              >
-                <Check size={15} strokeWidth={2.4} />
-                Finish ({satMinutes} min)
-              </button>
-              <button
-                type="button"
-                className="ghost small danger"
+                className="ghost small"
                 onClick={() => void finish(session, Date.now(), { showDone: false, discard: true })}
               >
-                Discard
+                <Square size={13} />
+                Cancel
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => void finish(session, Date.now(), { showDone: false, discard: true })}
-            >
-              <Square size={14} />
-              Cancel
-            </button>
-          )}
+            )}
+          </div>
         </div>
-        <p className="muted small meditate-note">
-          {prefs.ambient !== 'none' && !prefs.muted
-            ? `${AMBIENT_SOUNDS.find((a) => a.id === prefs.ambient)?.name} playing · `
-            : ''}
-          Ending with {prefs.endStrikes}× {BELL_SOUNDS.find((b) => b.id === prefs.endBell)?.name}.
+        <p className="meditate-note">
+          {prefs.ambient !== 'none' && !prefs.muted ? `${ambientName} · ` : ''}
+          Ends with {prefs.endStrikes}× {bellName(prefs.endBell)}
         </p>
       </section>
     )
   }
 
+  const soundSummary = [
+    bellName(prefs.startBell),
+    prefs.warmup ? `${prefs.warmup < 60 ? `${prefs.warmup} s` : '1 min'} to settle` : 'no warm-up',
+    prefs.ambient === 'none' ? 'silence' : ambientName.toLowerCase(),
+  ].join(' · ')
+
   return (
-    <section className="meditate-timer" aria-labelledby="meditate-heading">
-      <div className="section-head">
-        <h1 id="meditate-heading" className="page-title">Meditate</h1>
+    <section className="meditate-timer meditate-idle" aria-labelledby="meditate-heading">
+      <div className="meditate-top">
+        <h1 id="meditate-heading" className="page-title">
+          Meditate
+        </h1>
         <MuteButton muted={prefs.muted} onToggle={toggleMute} />
       </div>
 
-      <div className="chips meditate-presets" role="group" aria-label="Length">
+      <div className="meditate-dial" aria-hidden="true">
+        <span className="meditate-dial-halo" />
+        <span className="meditate-dial-num">{prefs.minutes}</span>
+        <span className="meditate-dial-unit">{prefs.minutes === 1 ? 'minute' : 'minutes'}</span>
+      </div>
+
+      <div className="meditate-presets" role="group" aria-label="Length">
         {PRESET_MINUTES.map((m) => (
           <button
             key={m}
             type="button"
-            className="chip"
+            className="meditate-preset"
             aria-pressed={!custom && prefs.minutes === m}
+            aria-label={minutesText(m)}
             onClick={() => {
               setCustom(false)
               setCustomDraft(String(m))
               setPref({ minutes: m })
             }}
           >
-            {m} min
+            {m}
           </button>
         ))}
         <button
           type="button"
-          className="chip"
+          className="meditate-preset meditate-preset-custom"
           aria-pressed={custom}
           onClick={() => {
             setCustomDraft(String(prefs.minutes))
             setCustom(true)
           }}
         >
-          Custom
+          Other
         </button>
       </div>
 
-      <div className="meditate-options">
-        {custom && (
-          <label className="field">
-            <span>Minutes</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_MINUTES}
-              value={customDraft}
-              onChange={(e) => {
-                const raw = e.target.value
-                setCustomDraft(raw)
-                const parsed = Math.round(Number(raw))
-                if (Number.isFinite(parsed) && parsed >= 1 && parsed <= MAX_MINUTES) {
-                  setPref({ minutes: parsed })
-                }
-              }}
-              onBlur={() => {
-                const parsed = Math.min(MAX_MINUTES, Math.max(1, Math.round(Number(customDraft) || prefs.minutes)))
-                setCustomDraft(String(parsed))
-                setPref({ minutes: parsed })
-              }}
-            />
-          </label>
-        )}
-
-        <label className="field">
-          <span>Warm-up</span>
-          <select value={prefs.warmup} onChange={(e) => setPref({ warmup: Number(e.target.value) })}>
-            <option value={0}>None</option>
-            <option value={10}>10 seconds</option>
-            <option value={15}>15 seconds</option>
-            <option value={30}>30 seconds</option>
-            <option value={60}>1 minute</option>
-          </select>
-        </label>
-
-        <div className="field">
-          <span>Starting bell</span>
-          <div className="meditate-sound-row">
-            <select
-              aria-label="Starting bell"
-              value={prefs.startBell}
-              onChange={(e) => setPref({ startBell: e.target.value as BellSound })}
-            >
-              {BELL_SOUNDS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="icon-button meditate-preview"
-              aria-label="Preview starting bell"
-              title="Preview bell"
-              onClick={() => {
-                unlockAudio()
-                previewBell(prefs.startBell, 1)
-              }}
-            >
-              <Bell size={16} />
-            </button>
-          </div>
-        </div>
-
-        <div className="field">
-          <span>Interval bells</span>
-          <select
-            aria-label="Interval schedule"
-            value={prefs.intervalMode === 'every' ? `every:${prefs.intervalEvery}` : prefs.intervalMode}
+      {custom && (
+        <label className="meditate-custom">
+          <span>Minutes</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_MINUTES}
+            value={customDraft}
             onChange={(e) => {
-              const v = e.target.value
-              if (v.startsWith('every:')) {
-                setPref({ intervalMode: 'every', intervalEvery: Number(v.slice(6)) })
-              } else {
-                setPref({ intervalMode: v as IntervalMode })
+              const raw = e.target.value
+              setCustomDraft(raw)
+              const parsed = Math.round(Number(raw))
+              if (Number.isFinite(parsed) && parsed >= 1 && parsed <= MAX_MINUTES) {
+                setPref({ minutes: parsed })
               }
             }}
-          >
-            <option value="none">None</option>
-            <option value="halfway" disabled={prefs.minutes < 2}>
-              Halfway
-            </option>
-            <option value="random" disabled={prefs.minutes < 3}>
-              Random mindfulness
-            </option>
-            {[1, 2, 5, 10, 15].map((m) => (
-              <option key={m} value={`every:${m}`} disabled={m >= prefs.minutes}>
-                Every {plural(m, 'minute')}
-              </option>
-            ))}
-          </select>
-        </div>
+            onBlur={() => {
+              const parsed = Math.min(MAX_MINUTES, Math.max(1, Math.round(Number(customDraft) || prefs.minutes)))
+              setCustomDraft(String(parsed))
+              setPref({ minutes: parsed })
+            }}
+          />
+        </label>
+      )}
 
-        {prefs.intervalMode !== 'none' && (
-          <div className="field">
-            <span>Interval sound</span>
+      <button type="button" className="primary meditate-begin" onClick={start}>
+        <Play size={17} fill="currentColor" />
+        Begin
+      </button>
+
+      <details className="meditate-sounds">
+        <summary>
+          <span className="meditate-sounds-title">
+            <Bell size={15} aria-hidden="true" />
+            Bells and sounds
+          </span>
+          <span className="meditate-sounds-summary">{soundSummary}</span>
+          <ChevronDown className="meditate-sounds-chevron" size={16} aria-hidden="true" />
+        </summary>
+
+        <div className="meditate-settings">
+          <div className="meditate-setting">
+            <span>Warm-up</span>
+            <div className="meditate-sound-row">
+              <select aria-label="Warm-up" value={prefs.warmup} onChange={(e) => setPref({ warmup: Number(e.target.value) })}>
+                <option value={0}>None</option>
+                <option value={10}>10 seconds</option>
+                <option value={15}>15 seconds</option>
+                <option value={30}>30 seconds</option>
+                <option value={60}>1 minute</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="meditate-setting">
+            <span>Starting bell</span>
             <div className="meditate-sound-row">
               <select
-                aria-label="Interval bell sound"
-                value={prefs.intervalBell}
-                onChange={(e) => setPref({ intervalBell: e.target.value as BellSound })}
+                aria-label="Starting bell"
+                value={prefs.startBell}
+                onChange={(e) => setPref({ startBell: e.target.value as BellSound })}
               >
                 {BELL_SOUNDS.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -626,108 +608,166 @@ function Timer({ habitId }: { habitId: string | null }) {
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                className="icon-button meditate-preview"
-                aria-label="Preview interval bell"
-                title="Preview bell"
-                onClick={() => {
-                  unlockAudio()
-                  previewBell(prefs.intervalBell, 1)
-                }}
-              >
-                <Bell size={16} />
-              </button>
+              <PreviewButton
+                label="Preview starting bell"
+                onPreview={() => previewBell(prefs.startBell, 1)}
+              />
             </div>
           </div>
-        )}
 
-        <div className="field">
-          <span>Ending bell</span>
-          <div className="meditate-sound-row">
-            <select
-              aria-label="Ending bell"
-              value={prefs.endBell}
-              onChange={(e) => setPref({ endBell: e.target.value as BellSound })}
-            >
-              {BELL_SOUNDS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
+          <div className="meditate-setting">
+            <span>Interval bells</span>
+            <div className="meditate-sound-row">
+              <select
+                aria-label="Interval schedule"
+                value={prefs.intervalMode === 'every' ? `every:${prefs.intervalEvery}` : prefs.intervalMode}
+                onChange={(e) => {
+                  const v = e.target.value
+                  if (v.startsWith('every:')) {
+                    setPref({ intervalMode: 'every', intervalEvery: Number(v.slice(6)) })
+                  } else {
+                    setPref({ intervalMode: v as IntervalMode })
+                  }
+                }}
+              >
+                <option value="none">None</option>
+                <option value="halfway" disabled={prefs.minutes < 2}>
+                  Halfway
                 </option>
-              ))}
-            </select>
-            <select
-              aria-label="Ending bell chimes"
-              className="meditate-strikes"
-              value={prefs.endStrikes}
-              onChange={(e) => setPref({ endStrikes: Number(e.target.value) as 1 | 2 | 3 })}
-            >
-              <option value={1}>1×</option>
-              <option value={2}>2×</option>
-              <option value={3}>3×</option>
-            </select>
-            <button
-              type="button"
-              className="icon-button meditate-preview"
-              aria-label="Preview ending bell"
-              title="Preview ending bell"
-              onClick={() => {
-                unlockAudio()
-                previewBell(prefs.endBell, prefs.endStrikes)
-              }}
-            >
-              <Bell size={16} />
-            </button>
-          </div>
-        </div>
-
-        <div className="field">
-          <span>Ambient sound</span>
-          <div className="meditate-sound-row">
-            <select
-              aria-label="Ambient sound"
-              value={prefs.ambient}
-              onChange={(e) => setPref({ ambient: e.target.value as AmbientSound })}
-            >
-              {AMBIENT_SOUNDS.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
+                <option value="random" disabled={prefs.minutes < 3}>
+                  Random mindfulness
                 </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="icon-button meditate-preview"
-              aria-label="Preview ambient sound"
-              title="Preview ambient sound"
-              disabled={prefs.ambient === 'none'}
-              onClick={() => {
-                unlockAudio()
-                previewAmbient(prefs.ambient)
-              }}
-            >
-              <Volume2 size={16} />
-            </button>
+                {[1, 2, 5, 10, 15].map((m) => (
+                  <option key={m} value={`every:${m}`} disabled={m >= prefs.minutes}>
+                    Every {plural(m, 'minute')}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <button type="button" className="primary wide" onClick={start}>
-        <Play size={16} />
-        Start {prefs.minutes} min
-      </button>
-      <p className="muted small">
-        Tap the bell icons to preview sounds. Screen stays awake while sitting and elapsed time stays accurate if backgrounded.
-      </p>
+          {prefs.intervalMode !== 'none' && (
+            <div className="meditate-setting">
+              <span>Interval sound</span>
+              <div className="meditate-sound-row">
+                <select
+                  aria-label="Interval bell sound"
+                  value={prefs.intervalBell}
+                  onChange={(e) => setPref({ intervalBell: e.target.value as BellSound })}
+                >
+                  {BELL_SOUNDS.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <PreviewButton
+                  label="Preview interval bell"
+                  onPreview={() => previewBell(prefs.intervalBell, 1)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="meditate-setting">
+            <span>Ending bell</span>
+            <div className="meditate-sound-row">
+              <select
+                aria-label="Ending bell"
+                value={prefs.endBell}
+                onChange={(e) => setPref({ endBell: e.target.value as BellSound })}
+              >
+                {BELL_SOUNDS.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Ending bell chimes"
+                className="meditate-strikes"
+                value={prefs.endStrikes}
+                onChange={(e) => setPref({ endStrikes: Number(e.target.value) as 1 | 2 | 3 })}
+              >
+                <option value={1}>1×</option>
+                <option value={2}>2×</option>
+                <option value={3}>3×</option>
+              </select>
+              <PreviewButton
+                label="Preview ending bell"
+                onPreview={() => previewBell(prefs.endBell, prefs.endStrikes)}
+              />
+            </div>
+          </div>
+
+          <div className="meditate-setting">
+            <span>Background</span>
+            <div className="meditate-sound-row">
+              <select
+                aria-label="Ambient sound"
+                value={prefs.ambient}
+                onChange={(e) => setPref({ ambient: e.target.value as AmbientSound })}
+              >
+                {AMBIENT_SOUNDS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              <PreviewButton
+                label="Preview ambient sound"
+                disabled={prefs.ambient === 'none'}
+                icon={<Volume2 size={16} />}
+                onPreview={() => previewAmbient(prefs.ambient)}
+              />
+            </div>
+          </div>
+          <p className="meditate-hint">The screen stays awake while you sit, and the time stays right if you leave the app.</p>
+        </div>
+      </details>
     </section>
+  )
+}
+
+function PreviewButton({
+  label,
+  onPreview,
+  disabled = false,
+  icon = <Bell size={16} />,
+}: {
+  label: string
+  onPreview: () => void
+  disabled?: boolean
+  icon?: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="icon-button meditate-preview"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={() => {
+        unlockAudio()
+        onPreview()
+      }}
+    >
+      {icon}
+    </button>
   )
 }
 
 function MuteButton({ muted, onToggle }: { muted: boolean; onToggle: () => void }) {
   return (
-    <button type="button" className="ghost small" aria-pressed={muted} onClick={onToggle}>
-      {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-      {muted ? 'Sound off' : 'Sound on'}
+    <button
+      type="button"
+      className="icon-button meditate-mute"
+      aria-pressed={muted}
+      aria-label={muted ? 'Sound is off' : 'Sound is on'}
+      title={muted ? 'Sound off: tap to turn on' : 'Sound on: tap to turn off'}
+      onClick={onToggle}
+    >
+      {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
     </button>
   )
 }
@@ -740,25 +780,23 @@ function Summary({ logs, today }: { logs: HabitLogRow[]; today: DateOnly }) {
   const streak = dailyStreak(logs, today)
   const week = totalBetween(logs, weekStart(today), today)
   const month = totalBetween(logs, `${monthKey(today)}-01`, today)
+  const cells = [
+    { label: 'Streak', value: streak.current, unit: streak.current === 1 ? 'day' : 'days' },
+    { label: 'Longest', value: streak.longest, unit: streak.longest === 1 ? 'day' : 'days' },
+    { label: 'This week', value: week.value, unit: 'min' },
+    { label: 'This month', value: month.value, unit: 'min' },
+  ]
   return (
     <section aria-label="Meditation streak and totals">
       <dl className="meditate-stats">
-        <div>
-          <dt>Streak</dt>
-          <dd>{plural(streak.current, 'day')}</dd>
-        </div>
-        <div>
-          <dt>Longest</dt>
-          <dd>{plural(streak.longest, 'day')}</dd>
-        </div>
-        <div>
-          <dt>This week</dt>
-          <dd>{week.value} min</dd>
-        </div>
-        <div>
-          <dt>This month</dt>
-          <dd>{month.value} min</dd>
-        </div>
+        {cells.map((c) => (
+          <div key={c.label}>
+            <dt>{c.label}</dt>
+            <dd>
+              <strong>{c.value}</strong> <span>{c.unit}</span>
+            </dd>
+          </div>
+        ))}
       </dl>
     </section>
   )
@@ -781,7 +819,7 @@ function Calendar({ logs, today }: { logs: HabitLogRow[]; today: DateOnly }) {
   const isThisMonth = month >= monthKey(today)
 
   return (
-    <section aria-labelledby="meditate-calendar-heading">
+    <section className="meditate-card" aria-labelledby="meditate-calendar-heading">
       <div className="section-head">
         <h2 id="meditate-calendar-heading">{monthName(month)}</h2>
         <div className="meditate-month-nav">
@@ -857,12 +895,14 @@ function Sessions({ habitId, logs, today }: { habitId: string; logs: HabitLogRow
   const n = Math.round(Number(minutes))
   const valid = n >= 1 && n <= MAX_MINUTES && !!date && date <= today
 
+  const [adding, setAdding] = useState(false)
   const add = async (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return
     const id = await logHabit(habitId, { value: n, source: MEDITATION_SOURCE, date, note: 'Added by hand' })
     if (id) {
       setMinutes('')
+      setAdding(false)
       showToast(`${minutesText(n)} added.`)
     }
   }
@@ -873,29 +913,40 @@ function Sessions({ habitId, logs, today }: { habitId: string; logs: HabitLogRow
     <section aria-labelledby="meditate-sessions-heading">
       <div className="section-head">
         <h2 id="meditate-sessions-heading">Sessions</h2>
+        {!adding && (
+          <button type="button" className="ghost small" onClick={() => setAdding(true)}>
+            <Plus size={15} />
+            Add by hand
+          </button>
+        )}
       </div>
-      <form className="settings-add meditate-add" onSubmit={(e) => void add(e)} aria-label="Add a session">
-        <label className="field">
-          <span>Date</span>
-          <input type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Minutes</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={MAX_MINUTES}
-            placeholder="15"
-            value={minutes}
-            onChange={(e) => setMinutes(e.target.value)}
-          />
-        </label>
-        <button type="submit" className="primary" disabled={!valid}>
-          <Plus size={16} />
-          Add a session
-        </button>
-      </form>
+      {adding && (
+        <form className="settings-add meditate-add" onSubmit={(e) => void add(e)} aria-label="Add a session">
+          <label className="field">
+            <span>Date</span>
+            <input type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Minutes</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_MINUTES}
+              placeholder="15"
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="primary" disabled={!valid}>
+            <Plus size={16} />
+            Add
+          </button>
+          <button type="button" className="ghost small" onClick={() => setAdding(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
       {shown.length > 0 ? (
         <ul className="items card-items meditate-sessions">
           {shown.map((l) => (

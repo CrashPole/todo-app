@@ -1,7 +1,7 @@
 // The big box: type or say everything on your mind, Cmd/Ctrl+Enter saves it.
 // The draft is kept on this device until it is saved, so nothing typed is lost.
 // The mic writes what you say into the box live (where the browser can) and keeps
-// the audio; the text can be edited before it is saved.
+// the audio, shown only as a small tag by the save button; the text can be edited before it is saved.
 // The camera adds up to four photos of a paper list (also by pasting or dropping an
 // image); each is shrunk on this device, without its EXIF, before it is kept.
 import {
@@ -88,7 +88,6 @@ export function DumpBox({
   const session = useRef<VoiceSession | null>(null)
   const mounted = useRef(true)
   const [recording, setRecording] = useState<Recording | null>(null)
-  const audioUrl = useObjectUrl(recording?.blob)
   const [now, setNow] = useState(() => Date.now())
   const live = voice.status !== 'idle'
 
@@ -506,21 +505,6 @@ export function DumpBox({
               ) : null}
             </p>
           ) : null}
-          {recording && audioUrl && !live ? (
-            <div className="voice-clip">
-              <audio controls preload="metadata" src={audioUrl} />
-              <button
-                type="button"
-                className="ghost small"
-                onClick={() => setRecording(null)}
-                aria-label="Discard the recording"
-                title="Discard the recording"
-              >
-                <X size={16} />
-              </button>
-              {!text.trim() ? <p className="hint">No words yet, so it will be saved as audio only.</p> : null}
-            </div>
-          ) : null}
           {hasPhotos || preparing ? (
             <div className="dump-photos-tray">
               <ul className="photo-thumbs" aria-label="Photos in this dump">
@@ -572,6 +556,22 @@ export function DumpBox({
               <p className="form-msg ok" role="status">
                 {info}
               </p>
+            ) : recording ? (
+              <span className="voice-kept" role="status">
+                <Mic size={13} aria-hidden="true" />
+                <span>
+                  {text.trim() ? 'Voice note kept' : 'Saved as audio only'} · {formatDuration(recording.durationMs)}
+                </span>
+                <button
+                  type="button"
+                  className="voice-kept-x"
+                  onClick={() => setRecording(null)}
+                  aria-label="Drop the voice note"
+                  title="Drop the voice note"
+                >
+                  <X size={12} />
+                </button>
+              </span>
             ) : link ? (
               <span className="link-hint" role="status">
                 <Link2 size={14} aria-hidden="true" />

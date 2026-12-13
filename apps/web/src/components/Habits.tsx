@@ -11,7 +11,7 @@ import { ChipSelect } from './Item.tsx'
 
 const AUTO_HINT: Record<string, string> = {
   meditate: 'Tap to tick · or from timer',
-  gratitude: 'Tap to tick · or from Gratitude',
+  gratitude: 'Tap to tick',
   journal: 'Tap to tick · or from Journal',
   run: 'Tap to tick · or from Strava',
   read: 'Tap to tick · or from Read',
