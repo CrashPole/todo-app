@@ -84,6 +84,25 @@ export function topicsFrom(interests: string): string[] {
   return out
 }
 
+const STOP_WORDS = new Set(
+  'a an and or of the in on for to with about from at by into how what why when between its their my our your vs via its using based'.split(' '),
+)
+
+/**
+ * Searches to try for one interest, most exact first. Spotify matches every word, so a research
+ * phrase ("behavioural economics of household energy use") finds nothing as it is; its first
+ * three key words, then two ("behavioural economics"), usually find shows.
+ */
+export function topicQueries(topic: string): string[] {
+  const words = topic
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((w) => w && !STOP_WORDS.has(w.toLowerCase()))
+  const out = [topic.trim()]
+  for (const n of [3, 2]) if (words.length > n) out.push(words.slice(0, n).join(' '))
+  return [...new Set(out.filter(Boolean))]
+}
+
 /** Lowercase words without accents or punctuation. */
 export const fold = (s: string) =>
   s

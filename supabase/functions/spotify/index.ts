@@ -26,6 +26,7 @@ import {
   readBooks,
   SPOTIFY_CLIENT_ID,
   STATE_TTL_MS,
+  topicQueries,
   topicsFrom,
   TtlCache,
   type Audiobook,
@@ -49,6 +50,8 @@ interface Listen {
   connected: true
   books: { id: string; audiobook: Audiobook | null; episodes: Episode[] }[]
   shows: Show[]
+  /** Spotify calls made and the ones that failed, by HTTP status: for finding out why a list is empty. */
+  checked: { calls: number; failed: Record<string, number> }
 }
 
 const cache = new TtlCache<Listen>(6 * 3600_000)
@@ -110,7 +113,7 @@ Deno.serve(async (req) => {
       if (hit) return json(hit, 200)
       const result = await listen(access, books, topics)
       cache.set(key, result)
-      console.log(JSON.stringify({ fn: 'spotify', books: books.length, audiobooks: result.books.filter((b) => b.audiobook).length, shows: result.shows.length }))
+      console.log(JSON.stringify({ fn: 'spotify', books: books.length, audiobooks: result.books.filter((b) => b.audiobook).length, shows: result.shows.length, checked: result.checked }))
       return json(result, 200)
     }
 
@@ -189,38 +192,48 @@ async function accessToken(db: SupabaseClient, userId: string): Promise<string |
   return tokens.access_token
 }
 
-async function spotify(access: string, path: string): Promise<unknown> {
-  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${access}` } })
-  if (!res.ok) {
-    console.error(JSON.stringify({ fn: 'spotify', step: path.split('?')[0], status: res.status }))
+type Checked = Listen['checked']
+
+async function spotify(access: string, path: string, checked: Checked): Promise<unknown> {
+  checked.calls++
+  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${access}` } }).catch(() => null)
+  if (!res?.ok) {
+    const status = String(res?.status ?? 'network')
+    checked.failed[status] = (checked.failed[status] ?? 0) + 1
+    console.error(JSON.stringify({ fn: 'spotify', step: path.split('?')[0], status }))
     return null
   }
-  return res.json()
+  return res.json().catch(() => null)
 }
 
-const search = (access: string, q: string, type: string, limit: number) =>
-  spotify(access, `/search?${new URLSearchParams({ q, type, limit: String(limit), market: 'from_token' })}`)
+const search = (access: string, q: string, type: string, limit: number, checked: Checked) =>
+  spotify(access, `/search?${new URLSearchParams({ q, type, limit: String(limit), market: 'from_token' })}`, checked)
 
 async function listen(access: string, books: { id: string; title: string; author: string | null }[], topics: string[]): Promise<Listen> {
+  const checked: Checked = { calls: 0, failed: {} }
   const perBook = await Promise.all(
     books.map(async (book) => {
       const q = [book.title, book.author].filter(Boolean).join(' ')
-      const [audio, episodes] = await Promise.all([search(access, q, 'audiobook', 5), search(access, q, 'episode', 8)])
+      const [audio, episodes] = await Promise.all([search(access, q, 'audiobook', 5, checked), search(access, q, 'episode', 8, checked)])
       return { id: book.id, audiobook: pickAudiobook(book, audio), episodes: pickEpisodes(book, episodes) }
     }),
   )
-  const saved = await spotify(access, '/me/shows?limit=50')
+  const saved = await spotify(access, '/me/shows?limit=50', checked)
   const skip = new Set(
     (((saved as { items?: { show?: { id?: string } }[] } | null)?.items ?? []).map((i) => i.show?.id).filter(Boolean) as string[]),
   )
   const shows: Show[] = []
   for (const topic of topics) {
-    const answer = await search(access, topic, 'show', 6)
-    const picked = pickShows(topic, answer, skip)
-    for (const s of picked) skip.add(s.id)
-    shows.push(...picked)
+    // The whole phrase first, then fewer key words, until one finds shows.
+    for (const q of topicQueries(topic)) {
+      const picked = pickShows(topic, await search(access, q, 'show', 6, checked), skip)
+      if (!picked.length) continue
+      for (const s of picked) skip.add(s.id)
+      shows.push(...picked)
+      break
+    }
   }
-  return { configured: true, connected: true, books: perBook, shows }
+  return { configured: true, connected: true, books: perBook, shows, checked }
 }
 
 function redirect(location: string): Response {
