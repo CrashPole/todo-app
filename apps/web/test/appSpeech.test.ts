@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { appLanguage, appResults, createAppRecognition, type SpeechPlugin } from '../src/lib/appSpeech.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appLanguage, appResults, createAppRecognition, FINAL_WAIT_MS, type SpeechPlugin } from '../src/lib/appSpeech.ts'
 import { readResults } from '../src/lib/voice.ts'
 
 type Listener = (data: never) => void
 
 function fakePlugin(options: { available?: boolean; permission?: string; afterRequest?: string } = {}) {
-  const listeners = new Map<string, Listener>()
+  const listeners = new Map<string, Set<Listener>>()
   const calls: string[] = []
   let permission = options.permission ?? 'granted'
   const plugin: SpeechPlugin = {
@@ -17,23 +17,26 @@ function fakePlugin(options: { available?: boolean; permission?: string; afterRe
       return { speechRecognition: permission }
     },
     start: async (o) => void calls.push(`start ${o.language}`),
+    // Like the plugin: stop() reports "stopped" itself, before it answers.
     stop: async () => {
       calls.push('stop')
-      ;(listeners.get('listeningState') as (d: { status: string }) => void)?.({ status: 'stopped' })
+      emit('listeningState', { status: 'stopped' })
     },
     addListener: (async (event: string, listener: Listener) => {
-      listeners.set(event, listener)
-      return { remove: async () => void listeners.delete(event) }
+      if (!listeners.has(event)) listeners.set(event, new Set())
+      listeners.get(event)!.add(listener)
+      return { remove: async () => void listeners.get(event)?.delete(listener) }
     }) as SpeechPlugin['addListener'],
   }
-  const emit = (event: string, data: unknown) => (listeners.get(event) as ((d: unknown) => void) | undefined)?.(data)
+  function emit(event: string, data: unknown) {
+    for (const l of [...(listeners.get(event) ?? [])]) (l as (d: unknown) => void)(data)
+  }
   return { plugin, calls, emit, listeners }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-function recognition(fake: ReturnType<typeof fakePlugin>) {
-  const Recognition = createAppRecognition(async () => ({ SpeechRecognition: fake.plugin }))
+function recognition(fake: ReturnType<typeof fakePlugin>, Recognition = createAppRecognition(async () => ({ SpeechRecognition: fake.plugin }))) {
   const r = new Recognition()
   const heard: string[] = []
   const errors: string[] = []
@@ -43,6 +46,10 @@ function recognition(fake: ReturnType<typeof fakePlugin>) {
   r.onend = () => void ended++
   return { r, heard, errors, ended: () => ended }
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('live text in the iPhone app', () => {
   it('listens in an English Apple knows, else US English', () => {
@@ -74,15 +81,58 @@ describe('live text in the iPhone app', () => {
     expect(t.ended()).toBe(1)
   })
 
-  it('stops the iPhone listening when asked', async () => {
+  it('stops when asked, and still takes the last words that come after', async () => {
     const fake = fakePlugin()
     const t = recognition(fake)
     t.r.start()
     await settle()
+    fake.emit('partialResults', { matches: ['call the'] })
     t.r.stop()
     await settle()
     expect(fake.calls).toContain('stop')
+    // stop()'s own "stopped" is not the end: the recognizer's last answer is still to come.
+    expect(t.ended()).toBe(0)
+    fake.emit('partialResults', { matches: ['Call the bank.'] })
+    fake.emit('listeningState', { status: 'stopped' })
+    expect(t.heard).toEqual(['call the', 'Call the bank.'])
     expect(t.ended()).toBe(1)
+  })
+
+  it('ends anyway when the last answer never comes', async () => {
+    vi.useFakeTimers()
+    const fake = fakePlugin()
+    const t = recognition(fake)
+    t.r.start()
+    await vi.advanceTimersByTimeAsync(0)
+    t.r.stop()
+    await vi.advanceTimersByTimeAsync(FINAL_WAIT_MS - 100)
+    expect(t.ended()).toBe(0)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(t.ended()).toBe(1)
+  })
+
+  it('starts a second take only once the first has finished, so they never share the engine', async () => {
+    const fake = fakePlugin()
+    const Recognition = createAppRecognition(async () => ({ SpeechRecognition: fake.plugin }))
+    const first = recognition(fake, Recognition)
+    first.r.start()
+    await settle()
+    first.r.stop()
+    await settle()
+    const second = recognition(fake, Recognition)
+    second.r.start()
+    await settle()
+    expect(fake.calls).toEqual(['start en-US', 'stop'])
+    // The first take's last answer arrives: it ends, and only then does the second start.
+    fake.emit('partialResults', { matches: ['first take'] })
+    fake.emit('listeningState', { status: 'stopped' })
+    await settle()
+    expect(first.ended()).toBe(1)
+    expect(fake.calls).toEqual(['start en-US', 'stop', 'start en-US'])
+    fake.emit('partialResults', { matches: ['second take'] })
+    expect(first.heard).toEqual(['first take'])
+    expect(second.heard).toEqual(['second take'])
+    expect(second.ended()).toBe(0)
   })
 
   it('asks for permission once, and says so when it is refused', async () => {

@@ -9,7 +9,7 @@ Settings, found with the owner's own Spotify account.
 1. On https://developer.spotify.com/dashboard, create an app (the owner's account needs Spotify
    Premium for Development Mode). APIs used: Web API. Redirect URI, exactly:
    `https://yvlkkgaywihcjndfibca.supabase.co/functions/v1/spotify`
-2. Put the app's **Client ID** in `SPOTIFY_CLIENT_ID` in `spotify.ts`. It is public (it shows in
+2. Put the app's **Client ID** in `SPOTIFY_CLIENT_ID` in `spotify.ts` (done, 13 Dec). It is public (it shows in
    every sign-in link). There is no client secret: sign-in uses PKCE.
 3. Apply the migration (`spotify_auth_states`, `spotify_tokens`) and deploy without the gateway's
    JWT check, because Spotify's redirect is a plain GET:

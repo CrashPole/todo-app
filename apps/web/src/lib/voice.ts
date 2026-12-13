@@ -41,7 +41,8 @@ export type VoiceEvent =
   | { type: 'speech'; finals: string; interim: string }
   | { type: 'liveTextLost'; notice: string }
   | { type: 'stop' }
-  | { type: 'stopped' }
+  /** `heard`: the take added words to the dump. */
+  | { type: 'stopped'; heard?: boolean }
   | { type: 'failed'; notice: string }
   | { type: 'dismiss' }
 
@@ -63,8 +64,10 @@ export function voiceReducer(s: VoiceState, e: VoiceEvent): VoiceState {
     case 'stop':
       return s.status === 'recording' ? { ...s, status: 'stopping' } : s
     case 'stopped':
-      // The notice stays so the reason live text was off is still readable.
-      return s.status === 'idle' ? s : { ...idleVoice, notice: s.notice }
+      // The notice stays so the reason live text was off is still readable. A take that ran
+      // with live text and added nothing says so: the sorter reads only the words in the box.
+      if (s.status === 'idle') return s
+      return { ...idleVoice, notice: e.heard === false && s.liveText ? NO_WORDS : s.notice }
     case 'failed':
       return { ...idleVoice, notice: e.notice }
     case 'dismiss':
@@ -193,7 +196,12 @@ export function micNotice(err: unknown): string {
   return "Couldn't start the microphone."
 }
 
+export const NO_WORDS = 'No words came through in that take, so nothing was added. Try again, or type it.'
+
 export const NO_LIVE_TEXT = "Live text isn't available in this browser, so only the audio is recorded."
+
+/** After stop, how long to wait for the last words (the iPhone's come up to ~2 s later). */
+export const FINAL_WORDS_MS = 2500
 
 /** Recordings stop on their own after this long. */
 export const MAX_RECORDING_MS = 10 * 60 * 1000
@@ -385,7 +393,7 @@ export async function startVoice(handlers: VoiceHandlers, lang = speechLanguage(
     if (recorder && recorder.state !== 'inactive') recorder.stop()
     void (async () => {
       // Final words arrive just after stop(); don't wait for them forever.
-      await Promise.all([recorderStopped, Promise.race([recognitionEnded, wait(2000)])])
+      await Promise.all([recorderStopped, Promise.race([recognitionEnded, wait(FINAL_WORDS_MS)])])
       release()
       const mime = recorder?.mimeType || chunks[0]?.type || ''
       const recording = chunks.length
