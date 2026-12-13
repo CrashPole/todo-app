@@ -13,6 +13,7 @@ import {
   safeEventLink,
   savedByDay,
   ticketDueOn,
+  weekendTileSummary,
   toggleInterest,
   visibleEvents,
   type WeekendEvent,
@@ -153,6 +154,13 @@ describe('visibleEvents, safeEventLink, and eventTaskInput', () => {
     })
     expect(eventTaskInput(sampleEvent({ price: 'Free entry' })).title).toBe('Get tickets: Shelter Friday')
     expect(eventTaskInput(sampleEvent({ price: null, start_time: null })).body).toBe('Shelter · Fri 18 Dec')
+  })
+
+  it('sums up the Today card', () => {
+    expect(weekendTileSummary(1, 0, 0)).toBe('1 saved')
+    expect(weekendTileSummary(2, 1, 2)).toBe('2 saved · 1 ticket to get')
+    expect(weekendTileSummary(3, 2, 3)).toBe('3 saved · 2 tickets to get')
+    expect(weekendTileSummary(2, 0, 2)).toBe('2 saved · tickets sorted')
   })
 
   it('never makes the ticket to-do due before today', () => {

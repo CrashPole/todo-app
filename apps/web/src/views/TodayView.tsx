@@ -8,6 +8,7 @@
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { GymTile } from '../components/GymTile.tsx'
+import { WeekendTile } from '../components/WeekendTile.tsx'
 import { ItemRowView } from '../components/Item.tsx'
 import { NewsTile } from '../components/News.tsx'
 import { PapersTile } from '../components/Papers.tsx'
@@ -90,6 +91,8 @@ export function TodayView() {
       </section>
 
       <GymTile />
+
+      <WeekendTile />
 
       <NewsTile />
 
