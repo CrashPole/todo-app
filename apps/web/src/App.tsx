@@ -1,4 +1,4 @@
-import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, MoonStar, Plus, Search, Settings, Sprout, Sun } from 'lucide-react'
+import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, MoonStar, Plus, Search, Settings, Sprout, Sun, Ticket } from 'lucide-react'
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { lazyView, preloadWhenIdle } from './lib/lazyView.tsx'
 import { Auth, NewPassword } from './components/Auth.tsx'
@@ -25,6 +25,8 @@ import {
   SETTINGS_PAGES,
   showsDumpButton,
   TAB_HREF,
+  weekendHref,
+  WEEKEND_PAGES,
 } from './lib/routes.ts'
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
@@ -48,12 +50,13 @@ const PracticeView = lazyView(() => import('./views/PracticeView.tsx').then((m) 
 const MeditateView = lazyView(() => import('./views/MeditateView.tsx').then((m) => m.MeditateView))
 const JournalView = lazyView(() => import('./views/JournalView.tsx').then((m) => m.JournalView))
 const GymView = lazyView(() => import('./views/GymView.tsx').then((m) => m.GymView))
+const WeekendView = lazyView(() => import('./views/WeekendView.tsx').then((m) => m.WeekendView))
 const GratitudeView = lazyView(() => import('./views/GratitudeView.tsx').then((m) => m.GratitudeView))
 const NumbersView = lazyView(() => import('./views/NumbersView.tsx').then((m) => m.NumbersView))
 const SettingsView = lazyView(() => import('./views/SettingsView.tsx').then((m) => m.SettingsView))
 
 /** Every page, loaded ahead while idle so the first open of a tab is instant. */
-const VIEWS = [NowView, CategoriesView, IdeasView, JobsView, DumpsView, ReadingView, QuotesView, PapersView, ShelfView, PracticeView, MeditateView, GymView, JournalView, GratitudeView, NumbersView, SettingsView]
+const VIEWS = [NowView, CategoriesView, IdeasView, JobsView, DumpsView, ReadingView, QuotesView, PapersView, ShelfView, PracticeView, MeditateView, GymView, JournalView, WeekendView, GratitudeView, NumbersView, SettingsView]
 
 class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -185,6 +188,11 @@ const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
   habits: 'Habits',
 }
 
+const WEEKEND_LABELS: Record<(typeof WEEKEND_PAGES)[number], string> = {
+  parties: 'Parties',
+  culture: 'Culture',
+}
+
 /** The Gratitude tab is in Turkish. */
 const GRATITUDE_LABELS: Record<(typeof GRATITUDE_PAGES)[number], string> = {
   vakitler: 'Vakitler',
@@ -276,10 +284,17 @@ function Shell({ email }: { email: string }) {
             label="Practice"
           />
           <Tab
+            href={TAB_HREF.weekend}
+            active={route.tab === 'weekend'}
+            icon={<Ticket size={20} />}
+            label="Weekend"
+          />
+          <Tab
             href={TAB_HREF.gratitude}
             active={route.tab === 'gratitude'}
             icon={<MoonStar size={20} />}
             label="Gratitude"
+            compact
           />
         </nav>
         <div className="top-actions">
@@ -396,6 +411,22 @@ function Shell({ email }: { email: string }) {
                     <PracticeView />
                   )}
                 </>
+              ) : route.tab === 'weekend' ? (
+                <>
+                  <nav className="subtabs" aria-label="Weekend">
+                    {WEEKEND_PAGES.map((page) => (
+                      <a
+                        key={page}
+                        className="subtab"
+                        href={weekendHref(page)}
+                        aria-current={route.page === page ? 'page' : undefined}
+                      >
+                        {WEEKEND_LABELS[page]}
+                      </a>
+                    ))}
+                  </nav>
+                  <WeekendView page={route.page} />
+                </>
               ) : route.tab === 'gratitude' ? (
                 <>
                   <nav className="subtabs" aria-label="Gratitude" lang="tr">
@@ -465,17 +496,21 @@ function Tab({
   icon,
   label,
   badge,
+  compact,
 }: {
   href: string
   active: boolean
   icon: ReactNode
   label: string
   badge?: number
+  /** Show icon only on phones and narrow headers so all six tabs fit cleanly. */
+  compact?: boolean
 }) {
   return (
     <a
-      className="tab"
+      className={compact ? 'tab tab-compact' : 'tab'}
       href={href}
+      title={compact ? label : undefined}
       aria-current={active ? 'page' : undefined}
       onClick={(e) => {
         if (!active) return

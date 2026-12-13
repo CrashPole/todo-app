@@ -44,6 +44,26 @@ describe('a to-do typed by hand', () => {
     expect(taskFields({ title: 'Book dentist', categoryId: '' })?.category_id).toBeNull()
   })
 
+  it('keeps an optional note and safe web link, and drops unsafe links', () => {
+    expect(
+      taskFields({
+        title: 'Klubnacht',
+        dueOn: '2026-12-19',
+        body: '  Berghain · 23:59  ',
+        url: 'https://www.berghain.berlin/en/events/1',
+      }),
+    ).toEqual({
+      title: 'Klubnacht',
+      category_id: null,
+      due_on: '2026-12-19',
+      priority: 'normal',
+      body: 'Berghain · 23:59',
+      url: 'https://www.berghain.berlin/en/events/1',
+    })
+    expect(taskFields({ title: 'Event', url: 'javascript:alert(1)' })?.url).toBeUndefined()
+    expect(taskFields({ title: 'Event', body: '   ' })?.body).toBeUndefined()
+  })
+
   it('turns a quick due choice into a date', () => {
     expect(dueFor('none', '2026-12-13')).toBeNull()
     expect(dueFor('today', '2026-12-13')).toBe('2026-12-13')

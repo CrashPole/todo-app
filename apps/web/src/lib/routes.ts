@@ -1,11 +1,12 @@
-// The five tabs and the pages inside them, and how a `#` link maps onto them.
+// The six tabs and the pages inside them, and how a `#` link maps onto them.
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
 // #quotes, #news, #papers and #shelf open those pages in Read. #weather opens the weather detail from Today.
+// #weekend (#parties, #culture) opens the Weekend tab.
 // Numbers sits under Settings (#numbers). #gratitude opens the Gratitude tab (namaz vakitleri,
 // kıble, dini günler and kaza takibi, in Turkish), on its prayer times.
 
-export type Tab = 'today' | 'do' | 'read' | 'practice' | 'gratitude'
+export type Tab = 'today' | 'do' | 'read' | 'practice' | 'weekend' | 'gratitude'
 
 /** The pages inside the Do tab, in the order of its sub-tabs. */
 export const DO_PAGES = ['now', 'categories', 'jobs', 'dumps'] as const
@@ -18,6 +19,10 @@ export type ReadPage = (typeof READ_PAGES)[number]
 /** The pages inside the Practice tab. */
 export const PRACTICE_PAGES = ['meditate', 'gym', 'journal', 'habits'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
+
+/** The pages inside the Weekend tab, in the order of its sub-tabs. */
+export const WEEKEND_PAGES = ['parties', 'culture'] as const
+export type WeekendPage = (typeof WEEKEND_PAGES)[number]
 
 /** The pages inside the Gratitude tab, in the order of its sub-tabs. */
 export const GRATITUDE_PAGES = ['vakitler', 'kible', 'dini-gunler', 'kaza'] as const
@@ -43,6 +48,7 @@ export type Route =
   | { tab: 'do'; page: DoPage; sub: string | null }
   | { tab: 'read'; page: ReadPage; sub: string | null }
   | { tab: 'practice'; page: PracticePage }
+  | { tab: 'weekend'; page: WeekendPage }
   | { tab: 'gratitude'; page: GratitudePage }
   /** Settings and Numbers sit behind the account button, in no tab. */
   | { tab: null; page: SettingsPage }
@@ -65,6 +71,10 @@ function doRoute(page: string | undefined, sub: string | undefined): Route {
 function practicePage(page: string | undefined): PracticePage {
   const p = page?.toLowerCase()
   return p === 'habits' || p === 'journal' || p === 'gym' ? p : 'meditate'
+}
+
+function weekendPage(page: string | undefined): WeekendPage {
+  return page?.toLowerCase() === 'culture' ? 'culture' : 'parties'
 }
 
 function gratitudePage(page: string | undefined): GratitudePage {
@@ -91,6 +101,11 @@ export function parseRoute(hash: string): Route {
     case 'journal':
     case 'habits':
       return { tab: 'practice', page: first }
+    case 'weekend':
+      return { tab: 'weekend', page: weekendPage(rest[0]) }
+    case 'parties':
+    case 'culture':
+      return { tab: 'weekend', page: first }
     case 'gratitude':
       return { tab: 'gratitude', page: gratitudePage(rest[0]) }
     case 'vakitler':
@@ -131,6 +146,7 @@ export const TAB_HREF: Record<Tab, string> = {
   do: '#now',
   read: '#reading',
   practice: '#practice',
+  weekend: '#weekend',
   gratitude: '#gratitude',
 }
 
@@ -159,6 +175,11 @@ export function practiceHref(page: PracticePage): string {
   return page === 'meditate' ? '#practice' : `#${page}`
 }
 
+/** The hash for a Weekend page. */
+export function weekendHref(page: WeekendPage): string {
+  return page === 'parties' ? '#weekend' : `#${page}`
+}
+
 /** The hash for a Gratitude page. */
 export function gratitudeHref(page: GratitudePage): string {
   return page === 'vakitler' ? '#gratitude' : `#${page}`
@@ -167,7 +188,7 @@ export function gratitudeHref(page: GratitudePage): string {
 /** A string key for a route, to scroll to the top when it changes. */
 export function routeKey(route: Route): string {
   if (route.tab === null) return route.page
-  if (route.tab === 'do' || route.tab === 'read' || route.tab === 'practice' || route.tab === 'gratitude') return `${route.tab}/${route.page}`
+  if (route.tab === 'do' || route.tab === 'read' || route.tab === 'practice' || route.tab === 'weekend' || route.tab === 'gratitude') return `${route.tab}/${route.page}`
   if (route.tab === 'today' && 'page' in route) return 'today/weather'
   return route.tab
 }
