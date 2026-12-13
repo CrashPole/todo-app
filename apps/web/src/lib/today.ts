@@ -185,7 +185,7 @@ export function reminderFor(habit: HabitRow, part: RoutinePart): Reminder {
     case 'read':
       return { habit, title: habit.name, hint: 'Something from the reading list', href: '#reading', action: 'Open' }
     case 'run':
-      return { habit, title: habit.name, hint: routine, href: '#practice', action: 'Open' }
+      return { habit, title: habit.name, hint: routine, href: '#habits', action: 'Open' }
     default:
       return { habit, title: habit.name, hint: routine, href: null, action: 'Done' }
   }

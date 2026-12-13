@@ -1,6 +1,6 @@
-// The To do page: add a to-do by hand on top (dumping is the second option there), the tray of
-// newly sorted items, then what's urgent (overdue, due within two days, pinned or high priority),
-// then every other open task under its category. Tasks count
+// The To do page: add a to-do by hand on top (dumping is the second option there), then what's
+// urgent (overdue, due within two days, flagged or high priority), then every other open task
+// under its category, and last the tray of items newly sorted from dumps. Tasks count
 // as soon as they are sorted, kept or not (a "New" mark shows which). Categories can be folded
 // away; the choice is kept on this device.
 import { useMemo, useState } from 'react'
@@ -58,7 +58,6 @@ export function NowView() {
       </div>
       <AddTodo autoFocus />
       <PendingCaptures />
-      <Tray />
 
       <section className="now-section todo-urgent" aria-labelledby="urgent-heading">
         <div className="section-head">
@@ -75,7 +74,7 @@ export function NowView() {
           ready && (
             <p className="empty">
               {hasAny
-                ? 'Nothing urgent. Overdue, pinned, high-priority and soon-due items show up here.'
+                ? 'Nothing urgent. Overdue, flagged, high-priority and soon-due items show up here.'
                 : 'Nothing here yet. Add a to-do above, or dump whatever is on your mind and Kuteos will sort it.'}
             </p>
           )
@@ -102,6 +101,8 @@ export function NowView() {
           </div>
         </section>
       )}
+
+      <Tray />
     </>
   )
 }

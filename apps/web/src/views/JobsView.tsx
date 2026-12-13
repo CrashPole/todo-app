@@ -1,8 +1,10 @@
 // The jobs board: one column per application stage. On a phone the columns scroll sideways.
+// Above it, the roles the daily job search sent (see JobLeads).
 import { getKind, type ItemRow } from '@kuteos/core'
 import { ArrowRight, ExternalLink, Pencil } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ChipSelect, ItemEditor } from '../components/Item.tsx'
+import { JobLeads } from '../components/JobLeads.tsx'
 import { dueLabel, itemUrl, jobColumns, jobStage, linkHost, localDate, nextJobStage, statusPatch } from '../lib/logic.ts'
 import { updateItem, useAppState } from '../lib/store.ts'
 
@@ -80,6 +82,7 @@ export function JobsView() {
       <div className="section-head">
         <h1 id="jobs-heading" className="page-title">Jobs</h1>
       </div>
+      <JobLeads />
       {jobs.length === 0 ? (
         ready && <p className="empty">No jobs yet. Paste a link to a posting into the dump box and Kuteos will file it here.</p>
       ) : (

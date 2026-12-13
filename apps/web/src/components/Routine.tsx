@@ -49,7 +49,7 @@ export function ReminderStrip({
       {heading && (
         <div className="section-head">
           <h2 id="today-practices-heading">{heading}</h2>
-          <a className="muted small" href="#practice">
+          <a className="muted small" href="#habits">
             Practice
           </a>
         </div>

@@ -145,3 +145,18 @@ export function readPick(value: unknown): ShelfPick | null {
     cover_url: https(p.cover_url) ? p.cover_url : null,
   }
 }
+
+/**
+ * A Spotify search for a book, podcast or audiobook by its title and creator. It opens the
+ * Spotify app where it is installed, and the web player elsewhere. Nothing is sent to Spotify
+ * until the owner taps it.
+ */
+export function spotifySearchUrl(title: string, creator: string | null = null): string {
+  const q = [title, creator]
+    .filter((s): s is string => !!s && !!s.trim())
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200)
+  return `https://open.spotify.com/search/${encodeURIComponent(q)}`
+}

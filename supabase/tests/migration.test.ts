@@ -786,3 +786,64 @@ describe('kaza counts', () => {
     expect(new Date(row.updated_at).getFullYear()).toBeGreaterThan(2000)
   })
 })
+
+describe('job leads from the daily job search', () => {
+  type Lead = { user_id: string; key: string; title: string; organisation: string | null; deadline: string | null; link: string | null; fit: string | null; decision: string; found_on: string | null }
+  const newKey = async (user: string | null) => (await as<{ k: string }>(user, 'select job_feed_key_new() as k'))[0].k
+  const send = (key: string, roles: unknown) =>
+    as<{ r: { received: number; saved: number } }>(null, 'select job_feed_import($1, $2::jsonb) as r', [key, JSON.stringify(roles)])
+
+  it('makes a key that is kept only as its hash', async () => {
+    const key = await newKey(A)
+    expect(key).toMatch(/^kjf_[0-9a-f]{64}$/)
+    const [row] = await as<{ key_hash: string }>(A, 'select key_hash from job_feed_keys')
+    expect(row.key_hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(row.key_hash).not.toContain(key.slice(4, 20))
+    await expect(newKey(null)).rejects.toThrow(/permission denied/)
+    await expect(as(A, `insert into job_feed_keys (key_hash) values ('${'0'.repeat(64)}')`)).rejects.toThrow(/permission denied/)
+  })
+
+  it("files a search's roles for the key's owner, leaving out what isn't a role", async () => {
+    const key = await newKey(A)
+    const [{ r }] = await send(key, [
+      { title: 'Data analyst', organisation: 'Example Agency', location: 'Brussels', deadline: '2027-01-15', link: 'https://example.org/jobs/1', fit: 8, reason: 'Defence data', found: '2026-12-13' },
+      { title: '  Policy   officer ', org: 'Think Tank', deadline: '2027-02-31', link: 'javascript:alert(1)', fit: 'high' },
+      { organisation: 'No title' },
+      'not a role',
+    ])
+    expect(r).toEqual({ received: 4, saved: 2 })
+    const rows = await as<Lead>(A, 'select * from job_leads order by title')
+    expect(rows.map((l) => [l.title, l.organisation, l.link, l.decision])).toEqual([
+      ['Data analyst', 'Example Agency', 'https://example.org/jobs/1', 'new'],
+      ['Policy officer', 'Think Tank', null, 'new'],
+    ])
+    expect(rows[1].deadline).toBeNull()
+    expect(Number(rows[0].fit)).toBe(8)
+    expect(rows.every((l) => l.user_id === A)).toBe(true)
+  })
+
+  it("updates a role sent again but keeps the owner's decision", async () => {
+    const key = await newKey(A)
+    await send(key, [{ title: 'Data analyst', link: 'https://example.org/jobs/2', fit: 5 }])
+    await as(A, `update job_leads set decision = 'dismissed' where link = 'https://example.org/jobs/2'`)
+    await send(key, [{ title: 'Data analyst (renamed)', link: 'https://example.org/jobs/2', fit: 6 }])
+    const [row] = await as<Lead>(A, `select * from job_leads where link = 'https://example.org/jobs/2'`)
+    expect(row).toMatchObject({ title: 'Data analyst (renamed)', decision: 'dismissed' })
+    expect(Number(row.fit)).toBe(6)
+    await expect(as(A, `update job_leads set title = 'x'`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('refuses unknown or replaced keys, and keeps leads private', async () => {
+    const old = await newKey(B)
+    await send(old, [{ title: 'Only for B' }])
+    const fresh = await newKey(B)
+    await expect(send(old, [{ title: 'Late' }])).rejects.toThrow(/not known/)
+    await expect(send('kjf_' + '1'.repeat(64), [])).rejects.toThrow(/not known/)
+    await expect(send('short', [])).rejects.toThrow(/feed key/)
+    await expect(send(fresh, { title: 'not a list' })).rejects.toThrow(/as a list/)
+    expect((await as<Lead>(B, 'select * from job_leads')).map((l) => l.title)).toEqual(['Only for B'])
+    expect((await as<Lead>(A, 'select * from job_leads')).some((l) => l.title === 'Only for B')).toBe(false)
+    await expect(as(null, 'select * from job_leads')).rejects.toThrow(/permission denied/)
+    await expect(as(null, 'select * from job_feed_keys')).rejects.toThrow(/permission denied/)
+  })
+})

@@ -10,6 +10,7 @@ import { addDays, BUILT_IN_HABITS, cleanHabitName, DEFAULT_CATEGORIES, missingBu
 import type {
   CaptureRow,
   CategoryRow,
+  DateOnly,
   GratitudeRow,
   JournalForm,
   JournalRow,
@@ -1308,6 +1309,89 @@ export interface NewQuote {
 }
 
 /** Saves a quote typed or pasted on the Quotes page: the exact words, already accepted. */
+/** Adds an idea typed on the idea map. Like a typed to-do it is kept at once, no sorting. */
+export async function addIdea(input: { title: string; categoryId: string | null }): Promise<string | null> {
+  if (!state.userId) return null
+  const title = input.title.trim().replace(/\s+/g, ' ').slice(0, 300)
+  if (!title) return null
+  const now = new Date().toISOString()
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'idea',
+    title,
+    body: null,
+    category_id: input.categoryId,
+    status: 'new',
+    due_on: null,
+    person: null,
+    priority: 'normal',
+    data: { next_step: null },
+    reviewed: true,
+    pinned: false,
+    created_at: now,
+    updated_at: '',
+    done_at: null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({ id: row.id, kind: row.kind, title: row.title, category_id: row.category_id, status: row.status, priority: row.priority, data: row.data, reviewed: true })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't add that idea", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  return row.id
+}
+
+/** Puts a role on the Jobs board as saved, kept at once (used for roles from the job search). */
+export async function addJob(input: {
+  title: string
+  dueOn: DateOnly | null
+  data: { url: string | null; company: string | null; role: string | null; location: string | null; salary: string | null }
+}): Promise<string | null> {
+  if (!state.userId) return null
+  const title = input.title.trim().replace(/\s+/g, ' ').slice(0, 300)
+  if (!title) return null
+  const row: ItemRow = {
+    id: uuid(),
+    user_id: state.userId,
+    capture_id: null,
+    kind: 'job',
+    title,
+    body: null,
+    category_id: null,
+    status: 'saved',
+    due_on: input.dueOn,
+    person: null,
+    priority: 'normal',
+    data: input.data,
+    reviewed: true,
+    pinned: false,
+    created_at: new Date().toISOString(),
+    updated_at: '',
+    done_at: null,
+  }
+  setState({ items: [row, ...state.items] })
+  const { data, error } = await supabase
+    .from('items')
+    .insert({ id: row.id, kind: row.kind, title: row.title, status: row.status, due_on: row.due_on, priority: row.priority, data: row.data, reviewed: true })
+    .select(ITEM_COLUMNS)
+    .single()
+  if (error) {
+    await rollback("Couldn't add that job", error)
+    return null
+  }
+  upsertRow('items', data as unknown as Record<string, unknown>)
+  queueEmbedding()
+  return row.id
+}
+
 export async function addQuote(input: NewQuote): Promise<string | null> {
   if (!state.userId) return null
   const text = input.text.trim()
