@@ -88,6 +88,8 @@ export function DumpBox({
   const session = useRef<VoiceSession | null>(null)
   const mounted = useRef(true)
   const [recording, setRecording] = useState<Recording | null>(null)
+  // Takes that added words to this dump; a second take keeps the first one's words.
+  const [takes, setTakes] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   const live = voice.status !== 'idle'
 
@@ -217,9 +219,11 @@ export function DumpBox({
         onStopped: (clip, transcript) => {
           session.current = null
           if (!mounted.current) return
+          const heard = transcript.trim() !== ''
           setText(joinText(base, transcript))
           setRecording(clip)
-          dispatch({ type: 'stopped' })
+          if (heard) setTakes((n) => n + 1)
+          dispatch({ type: 'stopped', heard })
         },
       })
       if (!mounted.current) return started.cancel()
@@ -302,8 +306,16 @@ export function DumpBox({
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       else if (compact) setOpen(false)
       fromShare.current = false
+      // Cleared here as well as by the draft effect: the + window closes in this same update,
+      // and the effect never runs for a box that is gone, so the saved dump came back as a draft.
+      try {
+        if (userId) saveDraft(localStorage, userId, '')
+      } catch {
+        // ignore
+      }
       setText('')
       setRecording(null)
+      setTakes(0)
       setPhotos([])
       setPhotoNote(null)
       dispatch({ type: 'dismiss' })
@@ -560,12 +572,17 @@ export function DumpBox({
               <span className="voice-kept" role="status">
                 <Mic size={13} aria-hidden="true" />
                 <span>
-                  {text.trim() ? 'Voice note kept' : 'Saved as audio only'} · {formatDuration(recording.durationMs)}
+                  {takes > 1
+                    ? `${takes} takes added · last one ${formatDuration(recording.durationMs)}`
+                    : `${text.trim() ? 'Voice note kept' : 'Saved as audio only'} · ${formatDuration(recording.durationMs)}`}
                 </span>
                 <button
                   type="button"
                   className="voice-kept-x"
-                  onClick={() => setRecording(null)}
+                  onClick={() => {
+                    setRecording(null)
+                    setTakes(0)
+                  }}
                   aria-label="Drop the voice note"
                   title="Drop the voice note"
                 >

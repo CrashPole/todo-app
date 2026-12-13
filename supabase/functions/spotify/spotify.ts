@@ -5,7 +5,7 @@
  * The Spotify app's Client ID, from the owner's Spotify developer dashboard. It is a public
  * identifier (it shows in every sign-in link), not a secret. Empty: Spotify isn't set up.
  */
-export const SPOTIFY_CLIENT_ID = ''
+export const SPOTIFY_CLIENT_ID = '34d07cbd95174788844128a0a7da8bdf'
 
 export const SCOPES = 'user-library-read'
 export const STATE_TTL_MS = 15 * 60_000

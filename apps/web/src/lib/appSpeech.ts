@@ -28,12 +28,27 @@ export function appResults(text: string): SpeechResultList {
   return [Object.assign([{ transcript: text }], { isFinal: false })]
 }
 
+/** After stop(), how long to wait for the plugin's last words before giving up on them. */
+export const FINAL_WAIT_MS = 1800
+/** The longest a new listening session waits for the one before it to finish. */
+export const SETTLE_WAIT_MS = 2500
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 /**
  * A SpeechRecognition-like class over the plugin. `load` gives the plugin; it is called
  * each time instead of being kept in a promise, because a Capacitor plugin answers to
  * `then` and a promise of one never settles.
+ *
+ * The plugin keeps one engine and one request for every session, and a session's last result
+ * comes in after stop() and resets them. A second take started before that result was in got
+ * its engine stopped and its audio dropped, so it wrote nothing. Two rules keep sessions apart:
+ * a stopped session ends only once the plugin's own last stopped arrives (with the last
+ * words), and a new session waits for the one before it to end.
  */
 export function createAppRecognition(load: () => Promise<{ SpeechRecognition: SpeechPlugin }>): RecognitionConstructor {
+  let previous: Promise<void> = Promise.resolve()
+
   return class AppRecognition implements Recognition {
     continuous = true
     interimResults = true
@@ -43,19 +58,29 @@ export function createAppRecognition(load: () => Promise<{ SpeechRecognition: Sp
     onend: Recognition['onend'] = null
     private ended = false
     private stopping = false
+    /** The plugin has answered stop(); its own stopped before that answer is not the last one. */
+    private stopAnswered = false
     private handles: Promise<{ remove(): Promise<void> }>[] = []
+    private release: () => void = () => {}
+    private finished = new Promise<void>((resolve) => (this.release = resolve))
 
     start(): void {
-      void this.run()
+      const before = previous
+      previous = this.finished
+      void this.run(before)
     }
 
     stop(): void {
+      if (this.stopping) return
       this.stopping = true
       void load()
         .then(({ SpeechRecognition }) => SpeechRecognition.stop())
         .catch(() => {})
-        // The plugin says "stopped" once the last words are in; this is only a backstop.
-        .finally(() => setTimeout(() => this.end(), 1500))
+        .finally(() => {
+          this.stopAnswered = true
+          // The plugin sends its last stopped with the last words; this is only a backstop.
+          setTimeout(() => this.end(), FINAL_WAIT_MS)
+        })
     }
 
     abort(): void {
@@ -63,8 +88,10 @@ export function createAppRecognition(load: () => Promise<{ SpeechRecognition: Sp
       this.end()
     }
 
-    private async run(): Promise<void> {
+    private async run(before: Promise<void>): Promise<void> {
       try {
+        await Promise.race([before, wait(SETTLE_WAIT_MS)])
+        if (this.stopping) return this.end()
         const { SpeechRecognition: speech } = await load()
         if (!(await speech.available()).available) return this.fail('service-not-allowed')
         let permission = (await speech.checkPermissions()).speechRecognition
@@ -77,7 +104,10 @@ export function createAppRecognition(load: () => Promise<{ SpeechRecognition: Sp
             this.onresult?.({ results: appResults(matches?.[0] ?? '') })
           }),
           speech.addListener('listeningState', ({ status }) => {
-            if (status === 'stopped') this.end()
+            if (status !== 'stopped') return
+            // stop() reports stopped itself before it answers; the last words come after.
+            if (this.stopping && !this.stopAnswered) return
+            this.end()
           }),
         )
         await speech.start({ language: appLanguage(this.lang), partialResults: true, popup: false, maxResults: 1 })
@@ -96,6 +126,7 @@ export function createAppRecognition(load: () => Promise<{ SpeechRecognition: Sp
       if (this.ended) return
       this.ended = true
       for (const handle of this.handles) void handle.then((h) => h.remove()).catch(() => {})
+      this.release()
       this.onend?.()
     }
   }

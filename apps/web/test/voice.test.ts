@@ -7,6 +7,7 @@ import {
   composeText,
   formatDuration,
   idleVoice,
+  NO_WORDS,
   joinText,
   micNotice,
   pickMimeType,
@@ -74,6 +75,20 @@ describe('voiceReducer', () => {
     s = voiceReducer(s, { type: 'dismiss' })
     expect(s.notice).toBeNull()
     expect(voiceReducer(s, { type: 'dismiss' })).toBe(s)
+  })
+
+  it('says so when a take with live text added no words', () => {
+    const take = (heard: boolean, liveText = true) =>
+      run([
+        { type: 'start', base: 'first take' },
+        { type: 'started', liveText, notice: liveText ? null : 'No live text here.', at: 1 },
+        { type: 'stop' },
+        { type: 'stopped', heard },
+      ])
+    expect(take(false)).toMatchObject({ status: 'idle', notice: NO_WORDS })
+    expect(take(true)).toMatchObject({ status: 'idle', notice: null })
+    // Without live text the reason is already on screen.
+    expect(take(false, false).notice).toBe('No live text here.')
   })
 
   it('returns to idle with a notice when the mic fails', () => {
