@@ -24,6 +24,18 @@ export function checkOnResume(check: () => void, page: Page = document, now: () 
   return () => page.removeEventListener('visibilitychange', onChange)
 }
 
+let registration: ServiceWorkerRegistration | null = null
+
+/** Kept from main.tsx, so a pull-to-refresh can look for a new version before it reloads. */
+export function rememberRegistration(r: ServiceWorkerRegistration): void {
+  registration = r
+}
+
+/** Looks for a new version now. Resolves once the look is done, or at once without a service worker. */
+export async function checkForUpdate(): Promise<void> {
+  await registration?.update().catch(() => {})
+}
+
 declare const __KUTEOS_BUILD__: string | undefined
 
 /** When this version was built, shown in Settings so it's easy to tell which one is running. */

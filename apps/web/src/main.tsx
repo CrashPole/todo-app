@@ -9,7 +9,7 @@ import { openHash } from './lib/push.ts'
 import { classicShareRedirect } from './lib/redirect.ts'
 import { takeShare } from './lib/share.ts'
 import { isWebsite } from './lib/shell.ts'
-import { checkOnResume } from './lib/update.ts'
+import { checkOnResume, rememberRegistration } from './lib/update.ts'
 import './style.css'
 
 // In the iPhone app, live text comes from the iPhone's own speech recognition.
@@ -42,7 +42,9 @@ if (isWebsite(location)) {
     immediate: true,
     // The apps are mostly brought back rather than opened, so coming back looks for a new version too.
     onRegisteredSW: (_url, registration) => {
-      if (registration) checkOnResume(() => void registration.update().catch(() => {}))
+      if (!registration) return
+      rememberRegistration(registration)
+      checkOnResume(() => void registration.update().catch(() => {}))
     },
   })
   // A reminder tapped while Kuteos is open: the service worker (public/push-sw.js) says where to go.
