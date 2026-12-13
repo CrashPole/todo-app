@@ -5,6 +5,7 @@
 // The camera adds up to four photos of a paper list (also by pasting or dropping an
 // image); each is shrunk on this device, without its EXIF, before it is kept.
 import {
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -18,7 +19,7 @@ import {
 import { Camera, ImagePlus, Link2, Mic, Square, X } from 'lucide-react'
 import { CAPTURE_EVENT, isDesktop } from '../lib/desktop.ts'
 import { dumpLink, linkHost } from '../lib/logic.ts'
-import { loadDraft, saveDraft } from '../lib/draft.ts'
+import { DRAFT_EVENT, draftKey, type DraftChange, loadDraft, saveDraft } from '../lib/draft.ts'
 import { isMac } from '../lib/keys.ts'
 import { SHARE_EVENT } from '../lib/native.ts'
 import { claimShare, mergeShare } from '../lib/share.ts'
@@ -62,6 +63,8 @@ function PhotoThumb({ photo, n, onRemove }: { photo: Photo; n: number; onRemove:
   )
 }
 
+let lastBoxId = 0
+
 export function DumpBox({
   autoFocus,
   compact = false,
@@ -82,6 +85,9 @@ export function DumpBox({
   const box = useRef<HTMLTextAreaElement>(null)
   // The box holds a link shared in from another app: it is saved as a `share` dump.
   const fromShare = useRef(false)
+  // This box, among others open at once (Today's box and the + window share one draft).
+  const boxId = useRef(0)
+  if (!boxId.current) boxId.current = ++lastBoxId
 
   const support = useMemo(voiceSupport, [])
   const [voice, dispatch] = useReducer(voiceReducer, idleVoice)
@@ -147,14 +153,37 @@ export function DumpBox({
     window.addEventListener(SHARE_EVENT, onShare)
     return () => window.removeEventListener(SHARE_EVENT, onShare)
   }, [userId, owner])
+  /** Saves the draft and tells any other open box, so none keeps showing an old one. */
+  const writeDraft = useCallback(
+    (draft: string) => {
+      if (!userId) return
+      try {
+        if ((localStorage.getItem(draftKey(userId)) ?? '') === draft) return
+        saveDraft(localStorage, userId, draft)
+      } catch {
+        return
+      }
+      const detail: DraftChange = { userId, text: draft, from: boxId.current }
+      window.dispatchEvent(new CustomEvent(DRAFT_EVENT, { detail }))
+    },
+    [userId],
+  )
   useEffect(() => {
     if (!userId || owner !== userId) return
-    try {
-      saveDraft(localStorage, userId, text)
-    } catch {
-      // ignore
+    writeDraft(text)
+  }, [text, userId, owner, writeDraft])
+  // Busy with something of its own (a take, a recording, photos, saving): another box's draft waits.
+  const holding = useRef(false)
+  useEffect(() => {
+    if (!userId || owner !== userId) return
+    const onDraft = (e: Event) => {
+      const change = (e as CustomEvent<DraftChange>).detail
+      if (!change || change.userId !== userId || change.from === boxId.current || holding.current) return
+      setText(change.text)
     }
-  }, [text, userId, owner])
+    window.addEventListener(DRAFT_EVENT, onDraft)
+    return () => window.removeEventListener(DRAFT_EVENT, onDraft)
+  }, [userId, owner])
   useEffect(() => {
     // Don't pop the keyboard up on phones; do focus on a computer.
     if (autoFocus && window.matchMedia('(hover: hover) and (pointer: fine)').matches) box.current?.focus()
@@ -297,6 +326,9 @@ export function DumpBox({
     setBusy(true)
     setError(null)
     setInfo(null)
+    // Cleared as Save is pressed, not after the upload: the dump is kept on this device first,
+    // and an app closed mid-upload brought the saved dump back as a draft. Put back if it fails.
+    writeDraft('')
     try {
       const { queued } = photos.length
         ? await addPhotoCapture(dump, photos.map((p) => p.blob))
@@ -306,13 +338,6 @@ export function DumpBox({
       if (queued) setInfo("Saved on this device. It uploads when you're back online.")
       else if (compact) setOpen(false)
       fromShare.current = false
-      // Cleared here as well as by the draft effect: the + window closes in this same update,
-      // and the effect never runs for a box that is gone, so the saved dump came back as a draft.
-      try {
-        if (userId) saveDraft(localStorage, userId, '')
-      } catch {
-        // ignore
-      }
       setText('')
       setRecording(null)
       setTakes(0)
@@ -322,6 +347,7 @@ export function DumpBox({
       onSubmitted?.({ queued })
     } catch (err) {
       console.warn('Kuteos: could not save dump', err)
+      writeDraft(text)
       setError("Couldn't save this dump. It's still here; try again when you're back online.")
     } finally {
       setBusy(false)
@@ -337,6 +363,7 @@ export function DumpBox({
     }
   }
 
+  holding.current = live || busy || Boolean(recording) || photos.length > 0 || preparing > 0
   const shown = live ? composeText(voice) : text
   const elapsed = voice.startedAt ? formatDuration(now - voice.startedAt) : '0:00'
   const hasPhotos = photos.length > 0

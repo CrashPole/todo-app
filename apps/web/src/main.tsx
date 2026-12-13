@@ -9,6 +9,7 @@ import { openHash } from './lib/push.ts'
 import { classicShareRedirect } from './lib/redirect.ts'
 import { takeShare } from './lib/share.ts'
 import { isWebsite } from './lib/shell.ts'
+import { checkOnResume } from './lib/update.ts'
 import './style.css'
 
 // In the iPhone app, live text comes from the iPhone's own speech recognition.
@@ -37,7 +38,13 @@ if (classic) {
 // The iPhone and desktop apps load kuteos.com live, so this keeps them current and working
 // offline too. Only a copy bundled inside an older install of an app goes without.
 if (isWebsite(location)) {
-  registerSW({ immediate: true })
+  registerSW({
+    immediate: true,
+    // The apps are mostly brought back rather than opened, so coming back looks for a new version too.
+    onRegisteredSW: (_url, registration) => {
+      if (registration) checkOnResume(() => void registration.update().catch(() => {}))
+    },
+  })
   // A reminder tapped while Kuteos is open: the service worker (public/push-sw.js) says where to go.
   navigator.serviceWorker?.addEventListener('message', (event) => {
     const hash = openHash(event.data)
