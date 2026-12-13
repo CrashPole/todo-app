@@ -5,6 +5,7 @@ import { ArrowRight, ExternalLink, Pencil } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ChipSelect, ItemEditor } from '../components/Item.tsx'
 import { JobLeads } from '../components/JobLeads.tsx'
+import { Tray } from '../components/Tray.tsx'
 import { dueLabel, itemUrl, jobColumns, jobStage, linkHost, localDate, nextJobStage, statusPatch } from '../lib/logic.ts'
 import { updateItem, useAppState } from '../lib/store.ts'
 
@@ -82,6 +83,7 @@ export function JobsView() {
       <div className="section-head">
         <h1 id="jobs-heading" className="page-title">Jobs</h1>
       </div>
+      <Tray kinds={['job']} />
       <JobLeads />
       {jobs.length === 0 ? (
         ready && <p className="empty">No jobs yet. Paste a link to a posting into the dump box and Kuteos will file it here.</p>

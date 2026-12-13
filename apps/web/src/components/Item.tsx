@@ -4,9 +4,9 @@
 // changes in the tray leave it there for review. Each open to-do has a button to move it to Urgent.
 import { getKind, KINDS } from '@kuteos/core'
 import type { CategoryRow, ItemRow, Priority } from '@kuteos/core'
-import { Check, Flag, FlagOff, Trash2 } from 'lucide-react'
+import { Check, ExternalLink, Flag, FlagOff, Trash2 } from 'lucide-react'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { dueLabel, inTaskLists, isDone, isUrgent, keepPatch, kindPatch, localDate, statusPatch, type ItemPatch } from '../lib/logic.ts'
+import { dueLabel, inTaskLists, isDone, isUrgent, itemUrl, keepPatch, kindPatch, linkHost, localDate, statusPatch, type ItemPatch } from '../lib/logic.ts'
 import { personPatch, PRIORITIES } from '../lib/details.ts'
 import { deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
 import { NamedIcon } from './icons.tsx'
@@ -181,6 +181,18 @@ export function DoneButton({ item }: { item: ItemRow }) {
   )
 }
 
+/** A to-do saved from a link (a product, a booking) opens it in one tap. */
+function RowLink({ item }: { item: ItemRow }) {
+  const url = itemUrl(item)
+  if (!url) return null
+  const host = linkHost(url)
+  return (
+    <a className="icon-button row-link" href={url} target="_blank" rel="noreferrer noopener" aria-label={`Open the link: ${host}`} title={host}>
+      <ExternalLink size={16} />
+    </a>
+  )
+}
+
 export function ItemRowView({ item, showCategory = true }: { item: ItemRow; showCategory?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
@@ -192,6 +204,7 @@ export function ItemRowView({ item, showCategory = true }: { item: ItemRow; show
             <span className="item-title">{item.title}</span>
             <ItemMeta item={item} showCategory={showCategory} showNew />
           </button>
+          <RowLink item={item} />
           <UrgentButton item={item} />
         </div>
         {open && <ItemEditor item={item} onClose={() => setOpen(false)} />}

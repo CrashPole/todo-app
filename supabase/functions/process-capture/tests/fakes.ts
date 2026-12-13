@@ -63,7 +63,7 @@ export function sorterOutput(extra: Partial<SorterOutput> = {}): SorterOutput {
         person: 'Mum',
         priority: 'normal',
         done: false,
-        data: { effort: 'quick', recurring: null },
+        data: { effort: 'quick', recurring: null, url: null },
       },
       {
         ref: 'n2',
@@ -75,7 +75,7 @@ export function sorterOutput(extra: Partial<SorterOutput> = {}): SorterOutput {
         person: null,
         priority: 'normal',
         done: false,
-        data: { effort: 'quick', recurring: null },
+        data: { effort: 'quick', recurring: null, url: null },
       },
     ],
     links: [],

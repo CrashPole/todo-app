@@ -2,6 +2,11 @@
 // line each, to keep or remove at a glance, with a toggle to rename, move to another category
 // or kind, or set a due date, person or priority. Reviewing is optional: new tasks are already
 // on the To do list with a "New" mark.
+//
+// Each page has its own tray for the kinds that live there (KIND_PLACES): To do shows new
+// to-dos only, with one line saying where the rest went; quotes wait on Quotes, articles on
+// Read, and so on. Removing an item from a tray deletes it (with Undo), so it only ever
+// shows items that belong on the page it is on.
 import type { CaptureRow, ItemRow } from '@kuteos/core'
 import { Check, ChevronDown, CloudOff, ExternalLink, LoaderCircle, RotateCw, Trash2 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
@@ -12,6 +17,7 @@ import {
   isAudioOnly,
   isPhotoDump,
   linkHost,
+  newElsewhere,
   retryLabel,
   TRAY_PREVIEW,
   waitingNote,
@@ -241,7 +247,8 @@ function TrayItem({ item }: { item: ItemRow }) {
         <button
           type="button"
           className="icon-button"
-          aria-label={`Remove "${item.title}"`}
+          aria-label={`Delete "${item.title}"`}
+          title="Delete (you can undo)"
           onClick={() => void deleteItem(item.id)}
         >
           <Trash2 size={17} />
@@ -285,10 +292,17 @@ function TrayItem({ item }: { item: ItemRow }) {
   )
 }
 
-export function Tray() {
+export function Tray({ kinds, elsewhere: showElsewhere = false }: { kinds: readonly string[]; elsewhere?: boolean }) {
   const { items, captures } = useAppState()
   const [showAll, setShowAll] = useState(false)
-  const unreviewed = useMemo(() => items.filter((i) => !i.reviewed).sort(byNewest), [items])
+  const kindsKey = kinds.join(',')
+  const unreviewed = useMemo(
+    () => items.filter((i) => !i.reviewed && kinds.includes(i.kind)).sort(byNewest),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, kindsKey],
+  )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const elsewhere = useMemo(() => (showElsewhere ? newElsewhere(items, kinds) : []), [items, kindsKey, showElsewhere])
   const shown = useMemo(() => (showAll ? unreviewed : unreviewed.slice(0, TRAY_PREVIEW)), [unreviewed, showAll])
   const groups = useMemo(() => trayGroups(shown, captures), [shown, captures])
   const hidden = unreviewed.length - shown.length
@@ -300,7 +314,20 @@ export function Tray() {
     }
     return map
   }, [items])
-  if (!unreviewed.length) return null
+  const elsewhereLine = elsewhere.length > 0 && (
+    <p className="tray-elsewhere muted small">
+      {unreviewed.length ? 'Also from your dumps: ' : 'New from your dumps, waiting in their places: '}
+      {elsewhere.map((e, i) => (
+        <span key={e.kind}>
+          {i > 0 && ' · '}
+          <a href={e.href}>
+            {e.what} in {e.label}
+          </a>
+        </span>
+      ))}
+    </p>
+  )
+  if (!unreviewed.length) return elsewhereLine || null
   return (
     <section className="tray" aria-labelledby="tray-heading">
       <div className="section-head">
@@ -339,6 +366,7 @@ export function Tray() {
           </ul>
         ),
       )}
+      {elsewhereLine}
       {(hidden > 0 || showAll) && unreviewed.length > TRAY_PREVIEW && (
         <button type="button" className="ghost small tray-all" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
           <ChevronDown size={14} className={showAll ? 'flip' : undefined} aria-hidden="true" />

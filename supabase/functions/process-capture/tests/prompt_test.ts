@@ -47,6 +47,17 @@ Deno.test('system prompt files books, podcasts and audiobooks for the Shelf, in 
   assert.deepEqual(book.dataKeys, { format: 'book_format', author: 'book_author', url: 'book_url' })
 })
 
+Deno.test('system prompt puts a shared link in one place: a to-do keeps its link, no article twin', () => {
+  const system = buildSystemPrompt(CONTRACT)
+  const task = CONTRACT.kinds.find((k) => k.id === 'task')!
+  assert.equal(task.dataKeys.url, 'task_url')
+  assert.match(task.aiHint, /one task with the link in its url/)
+  assert.match(system, /A shared link becomes one item, in the one place it belongs/)
+  assert.match(system, /Don't make both an article and a task out of the same link/)
+  assert.match(system, /a shared link is one item, plus whatever the user's own words ask for/)
+  for (const key of ['task_url', 'article_url', 'book_url', 'job_url', 'quote_url']) assert.ok(system.includes(key), key)
+})
+
 Deno.test('system prompt explains pasted to-do lists: no markers in titles, ticked lines done', () => {
   const system = buildSystemPrompt(CONTRACT)
   assert.match(system, /## Pasted lists/)

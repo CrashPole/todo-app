@@ -33,7 +33,7 @@ Deno.test('wire data: only the item kind fields are kept, "" becomes null', () =
   const task = wire.items[0]
   task.data = { ...task.data, task_effort: '', task_recurring: 'weekly', job_company: 'Acme', idea_next_step: 'x' }
   const output = parseSorterOutput(json(wire), CONTRACT)
-  assert.deepEqual(output.items[0].data, { effort: null, recurring: 'weekly' })
+  assert.deepEqual(output.items[0].data, { effort: null, recurring: 'weekly', url: null })
 })
 
 Deno.test('small slips are tidied instead of failing the dump', () => {

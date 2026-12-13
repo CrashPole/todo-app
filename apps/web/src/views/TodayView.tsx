@@ -37,7 +37,7 @@ export function TodayView() {
   const quote = useMemo(() => quoteOfTheDay(items, today, zone), [items, today, zone])
   const credit = quote ? quoteCredit(quote) : null
   const urgent = useMemo(() => todoSections(items, categories, itemDay).urgent, [items, categories, itemDay])
-  const unreviewed = useMemo(() => items.filter((i) => !i.reviewed).length, [items])
+  const unreviewed = useMemo(() => items.filter((i) => !i.reviewed && i.kind === 'task').length, [items])
   const evening = hello.part === 'evening'
 
   return (
