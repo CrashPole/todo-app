@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Store } from './pipeline.ts'
+import type { GymSetInsert, Store } from './pipeline.ts'
 import type {
   CaptureRow,
   CategoryInsert,
@@ -200,6 +200,48 @@ export class SupabaseStore implements Store {
       })
       .eq('id', id)
     check(error, 'marking the dump as sorted')
+  }
+
+  /** The exercise names in the user's gym routine; [] when there's none (or no gym tables yet). */
+  async gymExercises(): Promise<string[]> {
+    const { data, error } = await this.db.from('gym_routines').select('days').maybeSingle()
+    if (error || !data) return []
+    const days = Array.isArray(data.days) ? data.days : []
+    const names = days.flatMap((d: { exercises?: { name?: unknown }[] } | null) =>
+      (Array.isArray(d?.exercises) ? d.exercises : []).map((e) => (typeof e?.name === 'string' ? e.name.trim() : '')),
+    )
+    return [...new Set(names.filter((n: string) => n.length > 0 && n.length <= 60))]
+  }
+
+  /**
+   * Saves logged sets as the signed-in user, numbered after the sets already done that day
+   * for the same exercise (whatever its case), up to 20 a day.
+   */
+  async saveGymSets(rows: GymSetInsert[]): Promise<number> {
+    const dates = [...new Set(rows.map((r) => r.local_date))]
+    const { data, error } = await this.db.from('gym_sets').select('local_date, exercise, set_no').in('local_date', dates)
+    check(error, 'reading the gym sets')
+    const key = (date: string, exercise: string) => `${date}|${exercise.trim().toLowerCase()}`
+    const top = new Map<string, { exercise: string; setNo: number }>()
+    for (const s of (data ?? []) as { local_date: string; exercise: string; set_no: number }[]) {
+      const k = key(s.local_date, s.exercise)
+      const was = top.get(k)
+      if (!was || s.set_no > was.setNo) top.set(k, { exercise: was?.exercise ?? s.exercise, setNo: Math.max(s.set_no, was?.setNo ?? 0) })
+    }
+    const insert: { local_date: string; exercise: string; set_no: number; reps: number; weight: number | null }[] = []
+    for (const r of rows) {
+      const k = key(r.local_date, r.exercise)
+      const at = top.get(k) ?? { exercise: r.exercise, setNo: 0 }
+      for (let i = 0; i < r.sets && at.setNo < 20; i++) {
+        at.setNo++
+        insert.push({ local_date: r.local_date, exercise: at.exercise, set_no: at.setNo, reps: r.reps, weight: r.weight })
+      }
+      top.set(k, at)
+    }
+    if (!insert.length) return 0
+    const { error: insertError } = await this.db.from('gym_sets').insert(insert)
+    check(insertError, 'saving the gym sets')
+    return insert.length
   }
 
   /** Downloads a voice recording as the signed-in user (the voice bucket allows only their own folder). */

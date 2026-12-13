@@ -1,5 +1,5 @@
 import { CONTRACT } from '../contract.ts'
-import type { Store } from '../pipeline.ts'
+import type { GymSetInsert, Store } from '../pipeline.ts'
 import type {
   CaptureRow,
   CategoryInsert,
@@ -135,6 +135,9 @@ export class FakeStore implements Store {
   /** Files in the `photos` bucket, by path, and the paths asked for. */
   photos = new Map<string, Uint8Array>()
   photosLoaded: string[] = []
+  /** The gym routine's exercise names, and the sets saved from dumps. */
+  routineExercises: string[] = []
+  gymSets: GymSetInsert[] = []
 
   constructor(init: { capture?: CaptureRow; categories?: CategoryRow[]; items?: ItemRow[] } = {}) {
     if (init.capture) this.captures.set(init.capture.id, init.capture)
@@ -292,6 +295,18 @@ export class FakeStore implements Store {
     if (this.sortsToday >= dailyLimit) return Promise.resolve(false)
     this.sortsToday++
     return Promise.resolve(true)
+  }
+
+  // Not a step: most tests compare the order of the other calls.
+  gymExercises() {
+    if (this.failOn === 'gymExercises') return Promise.reject(new Error('gymExercises exploded'))
+    return Promise.resolve([...this.routineExercises])
+  }
+
+  saveGymSets(rows: GymSetInsert[]) {
+    this.step('saveGymSets')
+    this.gymSets.push(...rows)
+    return Promise.resolve(rows.reduce((n, r) => n + r.sets, 0))
   }
 }
 

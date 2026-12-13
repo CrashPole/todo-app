@@ -3,7 +3,7 @@ import type { LinkPreview } from '../_shared/link-reader/types.ts'
 import { ProcessError, toProcessError } from './errors.ts'
 import { loadPhotos, photoPathsOf, type SortImage } from './photos.ts'
 import { type SavePlan, planSave } from './plan.ts'
-import { buildSystemPrompt, buildUserMessage, type DumpInput } from './prompt.ts'
+import { buildSystemPrompt, buildUserMessage, isoDate, type DumpInput } from './prompt.ts'
 import type {
   CaptureRow,
   CategoryInsert,
@@ -15,6 +15,7 @@ import type {
   ItemRow,
   LinkInsert,
   SorterContract,
+  SorterGymSet,
   SorterOutput,
 } from './types.ts'
 
@@ -61,6 +62,19 @@ export interface Store {
   requeueCapture(id: string, note: string): Promise<void>
   /** Uses one of the user's sorts for today; false when they have none left. */
   takeSortSlot(dailyLimit: number): Promise<boolean>
+  /** The exercise names in the user's gym routine; [] when there's none. */
+  gymExercises(): Promise<string[]>
+  /** Saves logged sets after any already done that day; resolves to how many were saved. */
+  saveGymSets(rows: GymSetInsert[]): Promise<number>
+}
+
+/** Sets of one exercise done on one day, as logged in a dump. */
+export interface GymSetInsert {
+  local_date: string
+  exercise: string
+  sets: number
+  reps: number
+  weight: number | null
 }
 
 export interface SortRequest {
@@ -113,6 +127,8 @@ export interface ProcessResult {
   links: ItemLinkRow[]
   /** Suggested categories created (or brought back) by this run. */
   new_categories: CategoryRow[]
+  /** How many gym sets the dump logged on the Gym page. */
+  gym_sets?: number
 }
 
 export const CONTEXT_LIMITS = {
@@ -152,7 +168,7 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     const categories = await ensureCategories(store, contract)
     const done = doneStatuses(contract)
     const reading = readPage(dump.url, deps.readLink)
-    const [corrections, recent, related, page] = await Promise.all([
+    const [corrections, recent, related, page, gymExercises] = await Promise.all([
       store.recentCorrections(CONTEXT_LIMITS.corrections),
       store.recentOpenItems(CONTEXT_LIMITS.recentItems, done, captureId),
       reading.then(async (page) => {
@@ -165,6 +181,8 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
         })
       }),
       reading,
+      // Only for naming logged sets: without them the dump is still sorted.
+      Promise.resolve().then(() => store.gymExercises()).catch(() => [] as string[]),
     ])
     const existingItems = mergeItems(related, recent)
 
@@ -178,6 +196,7 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
         existingItems,
         dump,
         page,
+        gymExercises,
       },
       contract,
     )
@@ -207,12 +226,25 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     // A photo dump keeps what its pages say, so search and Dumps history work as for voice.
     const transcript = images.length ? result.output.transcript?.trim() || null : undefined
     const saved = await save(store, plan, captureId, result.output.summary, transcript)
+    // After the dump is saved, so a failed run retried later can't log the same sets twice.
+    // A workout that can't be saved doesn't undo the sort: it's in the summary to log by hand.
+    let gymSets: number | undefined
+    const logged = gymSetRows(result.output.gym_sets ?? [], gymExercises, isoDate(new Date(claimed.created_at), deps.timeZone ?? 'UTC'))
+    if (logged.length) {
+      try {
+        gymSets = await store.saveGymSets(logged)
+      } catch (error) {
+        log('gym sets not saved', { capture_id: captureId, cause: String(error) })
+        gymSets = 0
+      }
+    }
     return {
       capture_id: captureId,
       status: 'done',
       already_done: false,
       summary: result.output.summary,
       ...saved,
+      ...(gymSets !== undefined ? { gym_sets: gymSets } : {}),
     }
   } catch (error) {
     const problem = toProcessError(error)
@@ -225,6 +257,25 @@ export async function processCapture(deps: Deps, captureId: string): Promise<Pro
     }
     throw problem
   }
+}
+
+/** "squats" and "Squat" are the same exercise. */
+const exerciseKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(?<=\w)(e?s)$/, '')
+
+/**
+ * The sorter's logged sets as rows: named as in the user's routine where one matches, dated
+ * the dump's day unless it said another day in the week before it.
+ */
+export function gymSetRows(sets: SorterGymSet[], routine: string[], dumpDay: string): GymSetInsert[] {
+  const named = new Map(routine.map((n) => [exerciseKey(n), n]))
+  const weekBefore = new Date(Date.parse(`${dumpDay}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)
+  return sets.map((s) => ({
+    local_date: s.done_on && s.done_on <= dumpDay && s.done_on >= weekBefore ? s.done_on : dumpDay,
+    exercise: named.get(exerciseKey(s.exercise)) ?? s.exercise,
+    sets: s.sets,
+    reps: s.reps,
+    weight: s.weight,
+  }))
 }
 
 async function finished(store: Store, capture: CaptureRow): Promise<ProcessResult> {

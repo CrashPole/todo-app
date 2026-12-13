@@ -27,6 +27,7 @@ export const QUICK_PAGES: readonly QuickPage[] = [
   { id: 'shelf', label: 'Shelf', section: 'Read', href: '#shelf', keywords: ['books', 'podcasts', 'films', 'movies', 'shows', 'media'] },
   { id: 'practice', label: 'Habits', section: 'Practice', href: '#habits', keywords: ['routine', 'streaks', 'daily', 'morning', 'evening'] },
   { id: 'meditate', label: 'Meditate', section: 'Practice', href: '#meditate', keywords: ['timer', 'breath', 'breathing', 'mindfulness', 'calm'] },
+  { id: 'gym', label: 'Gym', section: 'Practice', href: '#gym', keywords: ['workout', 'training', 'lifting', 'weights', 'exercise', 'sets', 'reps', 'routine'] },
   { id: 'journal', label: 'Journal', section: 'Practice', href: '#journal', keywords: ['diary', 'writing', 'affirmations', 'story', 'reflect'] },
   { id: 'weekend', label: 'Parties', section: 'Weekend', href: '#weekend', keywords: ['weekend', 'club', 'dj', 'concerts', 'festivals', 'music', 'nightlife', 'events', 'going out'] },
   { id: 'culture', label: 'Culture', section: 'Weekend', href: '#culture', keywords: ['weekend', 'exhibitions', 'museums', 'theatre', 'film', 'talks', 'classical', 'art', 'events'] },
