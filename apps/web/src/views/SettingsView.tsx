@@ -21,6 +21,7 @@ import {
   type ProfileEdit,
 } from '../lib/profile.ts'
 import { updateProfile, useAppState } from '../lib/store.ts'
+import { BUILD } from '../lib/update.ts'
 
 /** A text field that shows the saved value until edited, and saves when you leave it. */
 function useDraft(saved: string, save: (value: string) => void) {
@@ -114,6 +115,8 @@ function SettingsForm() {
       </div>
 
       <Feeds feeds={feedList(profile.news_feeds)} onChange={(news_feeds) => save({ news_feeds })} />
+
+      <p className="muted small settings-version">Version {BUILD}</p>
     </section>
   )
 }

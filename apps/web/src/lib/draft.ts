@@ -18,6 +18,16 @@ export function loadDraft(store: Store, userId: string): string {
   return old
 }
 
+/** Sent when a dump box changes the saved draft, so another box open for the same account follows it. */
+export const DRAFT_EVENT = 'kuteos:draft'
+
+export interface DraftChange {
+  userId: string
+  text: string
+  /** The box that changed it; it ignores its own news. */
+  from: number
+}
+
 export function saveDraft(store: Store, userId: string, text: string): void {
   if (text) store.setItem(draftKey(userId), text)
   else store.removeItem(draftKey(userId))

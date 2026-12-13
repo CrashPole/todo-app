@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -7,8 +8,19 @@ import { diniGunlerIcs, ICS_FILE } from './src/lib/diniGunler.ts'
 // At switch-over, build with KUTEOS_WEB_BASE=/ to serve it from the site root.
 const base = process.env.KUTEOS_WEB_BASE || '/'
 
+// Shown in Settings, so it's easy to tell which version a device is running.
+function buildName(): string {
+  const at = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  try {
+    return `${at} UTC · ${execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()}`
+  } catch {
+    return `${at} UTC`
+  }
+}
+
 export default defineConfig({
   base,
+  define: { __KUTEOS_BUILD__: JSON.stringify(buildName()) },
   build: {
     rolldownOptions: {
       output: {
