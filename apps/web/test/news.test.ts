@@ -1,10 +1,15 @@
 import type { ItemRow } from '@kuteos/core'
 import { describe, expect, it } from 'vitest'
 import {
+  activeNewsFilter,
   ageText,
   failingFeeds,
+  FILTER_NEWS,
+  FILTER_NEWSLETTERS,
+  filterHeadlines,
   headlines,
   hostName,
+  isNewsletterFeed,
   type NewsFeed,
   readFeeds,
   readNews,
@@ -145,5 +150,46 @@ describe('reading list and failures', () => {
     const broken = feed('https://feeds.bbci.co.uk/news/rss.xml', [], { error: 'Too slow' })
     const other = feed('https://c.example.com/rss', [], { error: 'Gone' })
     expect(failingFeeds([broken, other], [broken.url])).toEqual([{ name: 'BBC News', error: 'Too slow' }])
+  })
+
+  it('distinguishes Substack and newsletter feeds from regular news outlets', () => {
+    expect(isNewsletterFeed(feed('https://example.substack.com/feed', []))).toBe(true)
+    expect(isNewsletterFeed(feed('https://updates.beehiiv.com/rss', []))).toBe(true)
+    expect(isNewsletterFeed(feed('https://buttondown.com/writer/rss', []))).toBe(true)
+    expect(
+      isNewsletterFeed(
+        feed('https://newsletter.example.org/feed', [
+          { url: 'https://newsletter.example.org/p/issue-42' },
+          { url: 'https://newsletter.example.org/p/issue-41' },
+          { url: 'https://newsletter.example.org/podcast/ep-1' },
+        ]),
+      ),
+    ).toBe(true)
+    expect(isNewsletterFeed(feed('https://feeds.bbci.co.uk/news/rss.xml', [{ url: 'https://www.bbc.co.uk/news/world-1' }]))).toBe(false)
+  })
+
+  it('filters News vs Newsletters and resets stale filters cleanly when feeds change', () => {
+    const bbc = feed('https://feeds.bbci.co.uk/news/rss.xml', [{ url: 'https://www.bbc.co.uk/news/1', title: 'World' }])
+    const acx = feed('https://astralcodexten.substack.com/feed', [{ url: 'https://astralcodexten.substack.com/p/post-1', title: 'Essay' }])
+    const all = headlines([bbc, acx], [bbc.url, acx.url])
+    const sources = [
+      { url: bbc.url, newsletter: false },
+      { url: acx.url, newsletter: true },
+    ]
+    const newsletterUrls = new Set([acx.url])
+
+    expect(activeNewsFilter(FILTER_NEWS, sources)).toBe(FILTER_NEWS)
+    expect(activeNewsFilter(FILTER_NEWSLETTERS, sources)).toBe(FILTER_NEWSLETTERS)
+    expect(activeNewsFilter(acx.url, sources)).toBe(acx.url)
+    expect(filterHeadlines(all, FILTER_NEWS, newsletterUrls).map((h) => h.title)).toEqual(['World'])
+    expect(filterHeadlines(all, FILTER_NEWSLETTERS, newsletterUrls).map((h) => h.title)).toEqual(['Essay'])
+    expect(filterHeadlines(all, acx.url, newsletterUrls).map((h) => h.title)).toEqual(['Essay'])
+    expect(filterHeadlines(all, null, newsletterUrls)).toHaveLength(2)
+
+    // When newsletters are unfollowed (only news remains), kind and deleted-feed filters fall back to All.
+    const newsOnly = [{ url: bbc.url, newsletter: false }]
+    expect(activeNewsFilter(FILTER_NEWSLETTERS, newsOnly)).toBeNull()
+    expect(activeNewsFilter(FILTER_NEWS, newsOnly)).toBeNull()
+    expect(activeNewsFilter(acx.url, newsOnly)).toBeNull()
   })
 })

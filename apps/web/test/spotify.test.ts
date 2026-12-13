@@ -30,10 +30,12 @@ describe('which books go to Spotify', () => {
     expect(listenBooks(many)).toHaveLength(MAX_BOOKS)
   })
 
-  it('keys change only with the books asked about', () => {
+  it('keys change with the books or interests asked about', () => {
     const one = listenBooks([book('a', 'Dune')])
     expect(booksKey(one)).toBe(booksKey(listenBooks([book('a', 'Dune', { body: 'notes' })])))
     expect(booksKey(one)).not.toBe(booksKey(listenBooks([book('a', 'Dune Messiah')])))
+    expect(booksKey(one, 'stoicism')).not.toBe(booksKey(one, 'military psychology'))
+    expect(booksKey(one, '  stoicism ')).toBe(booksKey(one, 'stoicism'))
   })
 })
 

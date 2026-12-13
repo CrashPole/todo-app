@@ -53,14 +53,14 @@ Deno.test('books from the app are checked and capped', () => {
   ])
 })
 
-Deno.test('topics come from the interests, short and without repeats', () => {
+Deno.test('topics come from the interests, short and without repeats or ORCID iDs', () => {
   assert.deepEqual(topicsFrom(''), [])
-  assert.deepEqual(topicsFrom('- Behavioural economics\n- behavioural economics, AI safety; x; Turkish history • stoicism • climate'), [
-    'Behavioural economics',
-    'AI safety',
-    'Turkish history',
-    'stoicism',
-  ])
+  assert.deepEqual(
+    topicsFrom(
+      '0000-0002-1825-0097\nhttps://orcid.org/0000-0002-1825-009X\n- Behavioural economics\n- behavioural economics, AI safety; x; Turkish history • stoicism • climate',
+    ),
+    ['Behavioural economics', 'AI safety', 'Turkish history', 'stoicism'],
+  )
 })
 
 Deno.test('long interests are searched with fewer key words too', () => {

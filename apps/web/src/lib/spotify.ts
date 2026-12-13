@@ -61,8 +61,12 @@ export function listenBooks(items: readonly ItemRow[]): BookQuery[] {
     .map((i) => ({ id: i.id, title: i.title.trim(), author: bookAuthor(i) }))
 }
 
-/** One string that changes when the books asked about change. */
-export const booksKey = (books: readonly BookQuery[]) => books.map((b) => `${b.id}:${b.title}:${b.author ?? ''}`).join('|')
+/** One string that changes when the books or interests asked about change. */
+export const booksKey = (books: readonly BookQuery[], interests = '') => {
+  const base = books.map((b) => `${b.id}:${b.title}:${b.author ?? ''}`).join('|')
+  const topic = interests.trim()
+  return topic ? `${base}::${topic}` : base
+}
 
 type Raw = Record<string, unknown>
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)

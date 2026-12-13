@@ -8,7 +8,7 @@ export type ProfileEdit = Partial<
 
 export const RESEARCH_MAX = 4000
 /** The server reads at most this many feeds per person. */
-export const FEEDS_MAX = 20
+export const FEEDS_MAX = 40
 
 /** The device's time zone, or UTC if the browser can't say. */
 export function deviceTimeZone(): string {
@@ -57,8 +57,9 @@ export function sameTime(a: string, b: string): boolean {
 }
 
 /**
- * A feed URL as typed, cleaned up: trims, adds https:// when there's no scheme, and
- * returns null unless it is an http(s) address with a host.
+ * A feed URL as typed, cleaned up: trims, adds https:// when there's no scheme, normalizes bare
+ * Substack publication roots (`name.substack.com`) to their `/feed` RSS address so they don't
+ * double-fetch, and returns null unless it is an http(s) address with a public host.
  */
 export function cleanFeedUrl(input: string): string | null {
   let text = input.trim()
@@ -69,6 +70,16 @@ export function cleanFeedUrl(input: string): string | null {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
     // Feeds are read by the server from the public internet, so local names are no use.
     if (!url.hostname.includes('.') || /\.(localhost|local|internal)\.?$/i.test(url.hostname)) return null
+    const host = url.hostname.toLowerCase()
+    if (
+      host.endsWith('.substack.com') &&
+      host !== 'www.substack.com' &&
+      (url.pathname === '' || url.pathname === '/') &&
+      !url.search &&
+      !url.hash
+    ) {
+      url.pathname = '/feed'
+    }
     return url.href
   } catch {
     return null
@@ -93,6 +104,64 @@ export function addFeed(feeds: readonly string[], input: string): string[] {
 
 export function removeFeed(feeds: readonly string[], url: string): string[] {
   return feeds.filter((f) => f !== url)
+}
+
+const decodeXmlAttr = (s: string) =>
+  s
+    .replace(/&amp;|&#38;|&#x26;/gi, '&')
+    .replace(/&quot;|&#34;|&#x22;/gi, '"')
+    .replace(/&apos;|&#39;|&#x27;/gi, "'")
+    .replace(/&lt;|&#60;/gi, '<')
+    .replace(/&gt;|&#62;/gi, '>')
+
+/** Extracts unique, valid http(s) feed URLs (`xmlUrl`) from an OPML document. */
+export function parseOpml(xml: string): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  const re = /<outline\b[^>]*\bxmlUrl\s*=\s*(?:"([^"]+)"|'([^']+)')/gi
+  let m: RegExpExecArray | null
+  while ((m = re.exec(xml))) {
+    const raw = decodeXmlAttr(m[1] ?? m[2] ?? '')
+    const clean = cleanFeedUrl(raw)
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(clean)
+  }
+  return out
+}
+
+/** Merges imported feed URLs into the current list up to FEEDS_MAX without duplicates. */
+export function mergeFeeds(
+  current: readonly string[],
+  incoming: readonly string[],
+): { feeds: string[]; added: number; skipped: number; capped: number } {
+  const feeds = [...current]
+  const seen = new Set(current.map((f) => f.toLowerCase()))
+  let added = 0
+  let skipped = 0
+  let capped = 0
+  for (const raw of incoming) {
+    const clean = cleanFeedUrl(raw)
+    if (!clean) {
+      skipped++
+      continue
+    }
+    const key = clean.toLowerCase()
+    if (seen.has(key)) {
+      skipped++
+      continue
+    }
+    if (feeds.length >= FEEDS_MAX) {
+      capped++
+      continue
+    }
+    seen.add(key)
+    feeds.push(clean)
+    added++
+  }
+  return { feeds, added, skipped, capped }
 }
 
 /** Feeds as stored: only strings, so a bad value from the server can't break the screen. */

@@ -22,7 +22,7 @@ import {
   type Listen as ListenData,
   type ListenShow,
 } from '../lib/spotify.ts'
-import { addBook } from '../lib/store.ts'
+import { addBook, useAppState } from '../lib/store.ts'
 import { supabase } from '../lib/supabase.ts'
 
 const LINK_MS = 10 * 60_000
@@ -38,8 +38,11 @@ function storage(): Storage | null {
 }
 
 export function Listen({ items }: { items: ItemRow[] }) {
+  const { profile, fresh } = useAppState()
+  const profileReady = profile !== null || fresh
+  const interests = profile?.research_interests ?? ''
   const books = useMemo(() => listenBooks(items), [items])
-  const key = booksKey(books)
+  const key = booksKey(books, interests)
   const booksRef = useRef(books)
   booksRef.current = books
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -75,8 +78,9 @@ export function Listen({ items }: { items: ItemRow[] }) {
   )
 
   useEffect(() => {
+    if (!profileReady) return
     void load(false)
-  }, [load])
+  }, [load, profileReady])
 
   // Back from signing in (or from Spotify's settings): check again.
   const waiting = state.status === 'ready' && state.data.configured && !state.data.connected

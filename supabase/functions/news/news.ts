@@ -24,7 +24,7 @@ export interface FeedStore {
 
 export const STALE_MS = 3 * 3_600_000
 export const ERROR_RETRY_MS = 30 * 60_000
-export const MAX_FEEDS = 20
+export const MAX_FEEDS = 40
 export const FEED_TIMEOUT_MS = 8_000
 export const FEED_MAX_BYTES = 1_500_000
 const CONCURRENCY = 4

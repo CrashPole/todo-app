@@ -155,6 +155,68 @@ export function savedLinks(items: readonly ItemRow[]): Set<string> {
   return out
 }
 
+const NEWSLETTER_HOST = /(^|\.)(substack\.com|buttondown\.(email|com)|beehiiv\.com|ghost\.io|kit\.com|convertkit\.com)$/i
+
+export const FILTER_NEWS = '__news__'
+export const FILTER_NEWSLETTERS = '__newsletters__'
+
+/**
+ * True when a followed feed looks like a newsletter (Substack, Buttondown, Beehiiv, Ghost, or a
+ * custom-domain Substack whose feed sits at `/feed` with `/p/` post links). Used to keep weekly
+ * newsletters one tap apart from fast-moving news headlines.
+ */
+export function isNewsletterFeed(
+  feed: Pick<NewsFeed, 'url' | 'site'> & { items?: readonly Pick<Headline, 'url'>[] },
+): boolean {
+  for (const raw of [feed.url, feed.site]) {
+    if (!raw) continue
+    try {
+      if (NEWSLETTER_HOST.test(new URL(raw).hostname)) return true
+    } catch {
+      // ignore malformed URL
+    }
+  }
+  const items = feed.items ?? []
+  if (items.some((i) => /\/\/([^/]+\.)?substack\.com\//i.test(i.url))) return true
+  if (
+    /\/feed\/?$/i.test(feed.url) &&
+    items.length > 0 &&
+    items.filter((i) => /\/p\/[^/?#]+/.test(i.url)).length >= Math.ceil(items.length / 2)
+  ) {
+    return true
+  }
+  return false
+}
+
+/**
+ * Resolves the active publisher/kind filter on Read → News so removing a feed or losing one of the
+ * two kinds (News vs Newsletters) falls back to All instead of showing an empty list.
+ */
+export function activeNewsFilter(
+  selected: string | null,
+  sources: readonly { url: string; newsletter: boolean }[],
+): string | null {
+  if (!selected) return null
+  const newsletters = sources.filter((s) => s.newsletter).length
+  const hasBothKinds = newsletters > 0 && newsletters < sources.length
+  if (selected === FILTER_NEWS || selected === FILTER_NEWSLETTERS) {
+    return hasBothKinds ? selected : null
+  }
+  return sources.some((s) => s.url === selected) ? selected : null
+}
+
+/** Filters headlines by All (`null`), `FILTER_NEWS`, `FILTER_NEWSLETTERS`, or one feed URL. */
+export function filterHeadlines(
+  all: readonly ShownHeadline[],
+  filter: string | null,
+  newsletterUrls: ReadonlySet<string>,
+): ShownHeadline[] {
+  if (filter === FILTER_NEWSLETTERS) return all.filter((h) => newsletterUrls.has(h.feed))
+  if (filter === FILTER_NEWS) return all.filter((h) => !newsletterUrls.has(h.feed))
+  if (filter) return all.filter((h) => h.feed === filter)
+  return [...all]
+}
+
 /** Feeds that couldn't be read last time, for one quiet line each. */
 export function failingFeeds(feeds: readonly NewsFeed[], followed: readonly string[]): { name: string; error: string }[] {
   return feeds

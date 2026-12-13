@@ -5,6 +5,7 @@ import {
   firstReal,
   geminiCandidates,
   geminiPrompt,
+  interestTopics,
   itunesUrl,
   lookUpBook,
   lookUpPodcast,
@@ -107,18 +108,23 @@ Deno.test('templates: books the owner quotes, then more by finished authors, quo
   assert.equal(templateCandidates(ctx(), WEEK).length, 0)
 })
 
-Deno.test('the prompt carries the shelf, quotes and interests, and asks for real titles only', () => {
+Deno.test('the prompt carries the shelf, quotes and interests without ORCID iDs, and asks for real titles only', () => {
+  assert.deepEqual(
+    interestTopics('0000-0002-1825-0097\nhttps://orcid.org/0000-0002-1825-009X\nstoicism, sleep science'),
+    ['stoicism', 'sleep science'],
+  )
   const prompt = geminiPrompt(
     ctx({
       shelf: [{ title: 'Dune', author: 'Frank Herbert', format: 'book', status: 'done' }],
       quotes: [{ text: 'The obstacle is the way.', author: 'Marcus Aurelius', source: 'Meditations' }],
-      interests: 'stoicism',
+      interests: '0000-0002-1825-0097\nstoicism',
       suggested: ['Hyperion'],
     }),
   )
   assert.match(prompt, /- \[done\] book: Dune by Frank Herbert/)
   assert.match(prompt, /"The obstacle is the way\." \(Marcus Aurelius, Meditations\)/)
   assert.match(prompt, /Interests: stoicism/)
+  assert.doesNotMatch(prompt, /0000-0002-1825-0097/)
   assert.match(prompt, /Suggested before: Hyperion/)
   assert.match(prompt, /Never invent a title/)
 })

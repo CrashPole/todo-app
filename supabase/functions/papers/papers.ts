@@ -13,6 +13,7 @@
 // nothing else about the owner is.
 
 import { embedText, type Embedder } from '../_shared/embedding/embed.ts'
+import { parseInterests as parseSharedInterests } from '../_shared/interests.ts'
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 export type Source = 'openalex' | 'arxiv'
@@ -97,32 +98,13 @@ const LIMITS = { title: 1000, author: 200, authors: 20, venue: 300, abstract: 50
 // Interests
 // ---------------------------------------------------------------------------
 
-const ORCID = /^(https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/i
-
 /**
  * The search terms in the free-text interests: one per line or between semicolons; a line of
  * short comma-separated words ("machine learning, ecology") becomes one term per word group,
  * while a paper title with a comma stays whole. ORCIDs are left out (not searched yet).
  */
 export function parseInterests(text: string, max = MAX_TERMS): string[] {
-  const terms: string[] = []
-  const seen = new Set<string>()
-  for (const line of text.split(/[\r\n;]+/)) {
-    const clean = line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()
-    if (!clean) continue
-    const parts = clean.split(',').map((p) => p.trim()).filter(Boolean)
-    const short = parts.length > 1 && parts.every((p) => p.split(/\s+/).length <= 4)
-    for (const part of short ? parts : [clean]) {
-      const term = part.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200)
-      if (term.length < 2 || ORCID.test(term)) continue
-      const key = term.toLowerCase()
-      if (seen.has(key)) continue
-      seen.add(key)
-      terms.push(term)
-      if (terms.length >= max) return terms
-    }
-  }
-  return terms
+  return parseSharedInterests(text, { max, minLen: 2, maxLen: 200, clip: true, splitList: false })
 }
 
 // ---------------------------------------------------------------------------
