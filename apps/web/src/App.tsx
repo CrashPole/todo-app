@@ -29,6 +29,7 @@ import {
 import { supabase } from './lib/supabase.ts'
 import { dismissToast, showToast, useToasts } from './lib/toast.ts'
 import { TodayView } from './views/TodayView.tsx'
+import { PullToRefresh } from './components/PullToRefresh.tsx'
 import { NewsView } from './components/News.tsx'
 import { WeatherView } from './components/Weather.tsx'
 
@@ -447,6 +448,7 @@ function Shell({ email }: { email: string }) {
         </button>
       )}
       <DumpModal open={dumpOpen} onClose={() => setDumpOpen(false)} />
+      <PullToRefresh />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <Toasts />
     </div>
