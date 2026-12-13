@@ -167,6 +167,7 @@ export function Listen({ items }: { items: ItemRow[] }) {
       {data.failed > 0 && (
         <p className="muted small listen-problem">
           Spotify turned down {data.failed === 1 ? 'a search' : `${data.failed} searches`} just now, so this may be missing things. Look again in a while.
+          {data.reason && <span className="listen-reason">Spotify said: {data.reason}</span>}
         </p>
       )}
 

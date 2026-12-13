@@ -25,6 +25,7 @@ import {
   randomToken,
   readBooks,
   SPOTIFY_CLIENT_ID,
+  spotifyReason,
   STATE_TTL_MS,
   topicQueries,
   topicsFrom,
@@ -51,7 +52,7 @@ interface Listen {
   books: { id: string; audiobook: Audiobook | null; episodes: Episode[] }[]
   shows: Show[]
   /** Spotify calls made and the ones that failed, by HTTP status: for finding out why a list is empty. */
-  checked: { calls: number; failed: Record<string, number> }
+  checked: { calls: number; failed: Record<string, number>; reason?: string }
 }
 
 const cache = new TtlCache<Listen>(6 * 3600_000)
@@ -200,14 +201,16 @@ async function spotify(access: string, path: string, checked: Checked): Promise<
   if (!res?.ok) {
     const status = String(res?.status ?? 'network')
     checked.failed[status] = (checked.failed[status] ?? 0) + 1
-    console.error(JSON.stringify({ fn: 'spotify', step: path.split('?')[0], status }))
+    // The first refusal's own words: they say what to fix (a user not registered, a lapsed Premium).
+    if (res && !checked.reason) checked.reason = spotifyReason(await res.json().catch(() => null), res.status)
+    console.error(JSON.stringify({ fn: 'spotify', step: path.split('?')[0], status, reason: checked.reason }))
     return null
   }
   return res.json().catch(() => null)
 }
 
 const search = (access: string, q: string, type: string, limit: number, checked: Checked) =>
-  spotify(access, `/search?${new URLSearchParams({ q, type, limit: String(limit), market: 'from_token' })}`, checked)
+  spotify(access, `/search?${new URLSearchParams({ q, type, limit: String(Math.min(limit, 10)) })}`, checked)
 
 async function listen(access: string, books: { id: string; title: string; author: string | null }[], topics: string[]): Promise<Listen> {
   const checked: Checked = { calls: 0, failed: {} }

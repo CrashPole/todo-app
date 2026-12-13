@@ -12,6 +12,7 @@ import {
   randomToken,
   readBooks,
   sameBook,
+  spotifyReason,
   topicQueries,
   topicsFrom,
   TtlCache,
@@ -139,6 +140,12 @@ Deno.test('search answers become audiobooks, episodes and shows', () => {
   assert.deepEqual(picked.map((s) => s.id), ['s2', 's3'])
   assert.equal(picked[0].about?.length, 240)
   assert.equal(picked[0].topic, 'stoicism')
+})
+
+Deno.test("a refused call keeps Spotify's own words, short", () => {
+  assert.equal(spotifyReason({ error: { status: 403, message: 'Check settings on developer.spotify.com/dashboard,  the user may not be registered.' } }, 403), '403: Check settings on developer.spotify.com/dashboard, the user may not be registered.')
+  assert.equal(spotifyReason(null, 429), '429')
+  assert.equal(spotifyReason({ error: { message: 'x'.repeat(300) } }, 403).length, 165)
 })
 
 Deno.test('the sign-in ends on kuteos.com with the answer in the hash', () => {

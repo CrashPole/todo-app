@@ -43,7 +43,7 @@ export interface ListenBook {
 export type Listen =
   | { configured: false; connected: false }
   | { configured: true; connected: false }
-  | { configured: true; connected: true; books: ListenBook[]; shows: ListenShow[]; failed: number }
+  | { configured: true; connected: true; books: ListenBook[]; shows: ListenShow[]; failed: number; reason: string | null }
 
 export interface BookQuery {
   id: string
@@ -123,7 +123,9 @@ export function readListen(value: unknown): Listen | null {
       : counts && typeof counts === 'object'
       ? Object.values(counts as Record<string, unknown>).reduce<number>((n, c) => n + (typeof c === 'number' && c > 0 ? c : 0), 0)
       : 0
-  return { configured: true, connected: true, books, shows, failed }
+  const said = (v.checked as { reason?: unknown } | undefined)?.reason ?? v.reason
+  const reason = typeof said === 'string' && said.trim() ? said.trim().slice(0, 200) : null
+  return { configured: true, connected: true, books, shows, failed, reason }
 }
 
 /** Episode details for a line: "52 min · Mar 2024". */
