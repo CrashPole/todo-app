@@ -11,14 +11,17 @@ import {
   sourceZone,
   TIMES_KEY,
   timesStale,
+  withWeatherPlace,
   type DiyanetTimes,
   type NamazSettings,
 } from '../../lib/namazPlace.ts'
 import { supabase } from '../../lib/supabase.ts'
+import { PLACE_KEY, readPlace } from '../../lib/weather.ts'
 
+/** The saved settings; with no place chosen, the weather's place stands in. */
 function loadSettings(): NamazSettings {
   try {
-    return readSettings(localStorage.getItem(SETTINGS_KEY))
+    return withWeatherPlace(readSettings(localStorage.getItem(SETTINGS_KEY)), readPlace(localStorage.getItem(PLACE_KEY)))
   } catch {
     return readSettings(null)
   }

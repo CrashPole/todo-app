@@ -99,6 +99,16 @@ export function readSettings(raw: string | null): NamazSettings {
   }
 }
 
+/**
+ * With no place chosen yet, the weather's place (if any), its times worked out on the device,
+ * so Vakitler and Kıble have something to show from the start.
+ */
+export function withWeatherPlace(settings: NamazSettings, weather: { name: string; lat: number; lon: number } | null): NamazSettings {
+  if (settings.source || !weather) return settings
+  const name = weather.name === 'Current location' ? 'Konumum' : weather.name
+  return { ...settings, source: { kind: 'konum', place: { name, lat: weather.lat, lon: weather.lon, tz: deviceZone() } } }
+}
+
 /** Reads a saved Diyanet table, or null when it doesn't fit. */
 export function readTimes(raw: unknown): DiyanetTimes | null {
   const t = (raw ?? {}) as Record<string, unknown>

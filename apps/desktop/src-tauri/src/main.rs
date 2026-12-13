@@ -35,7 +35,7 @@ fn stays_in_window(url: &Url) -> bool {
 /// else, such as file: or another app's own scheme (search-ms:, ms-settings:), is just stopped,
 /// so a page can never make the system open a local file or another program.
 fn opens_in_browser(url: &Url) -> bool {
-    matches!(url.scheme(), "https" | "http" | "mailto")
+    matches!(url.scheme(), "https" | "http" | "mailto" | "webcal")
 }
 
 /// Cmd+Option+K on a Mac.
