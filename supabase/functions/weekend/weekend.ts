@@ -1,10 +1,11 @@
 // Weekend tab: finds Parties and Culture events for the coming Friday–Sunday using Gemini with
 // Google Search grounding. Pure helpers kept apart from index.ts so everything can be tested
-// without network calls. Only the typed city and short interest chips ever leave Kuteos.
+// without network calls (links.ts checks the event links). Only the typed city and short interest chips ever leave Kuteos.
 
+import { cleanHost, fold, parseHttpsHost, sameSite, verifyEventLinks, type Fetch } from './links.ts'
+
+export type { Fetch } from './links.ts'
 export type WeekendCategory = 'parties' | 'culture'
-
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface WeekendWindow {
   /** Local YYYY-MM-DD of `now`. */
@@ -218,6 +219,7 @@ export function buildWeekendPrompt(
     `- Use Google Search to confirm each event is really happening in ${city} on the given date.`,
     `- Every date must be YYYY-MM-DD between ${window.from} and ${window.sunday}. Never include past events or different weekends.`,
     `- Every link must be a direct https:// URL to the event page, venue page, or ticket listing from the search results. Never invent or guess a URL.`,
+    `- Copy each link exactly as the search result gives it: never change its path, section or language. If you only know the site, use its home page.`,
     `- For ongoing exhibitions open over the weekend, use ${window.from} (or the relevant weekend day) and time: null.`,
     `- Keep "why" to one concise sentence naming what makes it match.`,
     `- If you cannot find enough verified events, return fewer (or an empty list) rather than guessing.`,
@@ -323,39 +325,6 @@ const GENERIC_VENUE_WORDS = new Set(
     ' ',
   ),
 )
-
-const fold = (s: string) =>
-  s
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-
-const cleanHost = (host: string) => host.toLowerCase().replace(/^www\./, '').replace(/\.$/, '')
-
-function parseHttpsHost(link: string): string | null {
-  if (!link || link.length > 1000 || !/^https:\/\//i.test(link)) return null
-  try {
-    const u = new URL(link)
-    if (u.protocol !== 'https:') return null
-    const host = cleanHost(u.hostname)
-    if (!host.includes('.')) return null
-    if (/\.(localhost|local|internal)$/.test(host)) return null
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[')) return null
-    return host
-  } catch {
-    return null
-  }
-}
-
-function sameSite(a: string, b: string): boolean {
-  const ha = cleanHost(a)
-  const hb = cleanHost(b)
-  if (!ha || !hb) return false
-  if (ha === hb) return true
-  return ha.endsWith(`.${hb}`) || hb.endsWith(`.${ha}`)
-}
 
 function isKnownEventHost(host: string): boolean {
   for (const known of KNOWN_EVENT_HOSTS) {
@@ -540,7 +509,7 @@ export async function findWeekendEvents(
   category: WeekendCategory,
   interests: readonly string[],
   window: WeekendWindow,
-  options: { apiKey: string; model?: string; fetch: Fetch; timeoutMs?: number },
+  options: { apiKey: string; model?: string; fetch: Fetch; timeoutMs?: number; checkLinks?: boolean },
 ): Promise<FoundEvent[]> {
   const model = options.model?.trim() || DEFAULT_GEMINI_MODEL
   const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`
@@ -568,5 +537,25 @@ export async function findWeekendEvents(
   }
   const payload = await res.json().catch(() => null)
   if (!payload) throw new WeekendError('Gemini returned an unreadable response.', 502)
-  return parseGeminiEvents(payload, window)
+  const events = parseGeminiEvents(payload, window)
+  if (options.checkLinks === false || events.length === 0) return events
+  // Gemini often gets the site right and the page wrong: check each link and repair or drop it.
+  const candidate = (payload as { candidates?: unknown[] }).candidates?.[0]
+  const checked = await verifyEventLinks(events, extractGroundingSources(candidate).uris, options.fetch)
+  const seen = new Set<string>()
+  const out: FoundEvent[] = []
+  for (const c of checked) {
+    if (!c.link || seen.has(c.link.toLowerCase())) continue
+    seen.add(c.link.toLowerCase())
+    out.push({ ...c.event, link: c.link })
+  }
+  console.log(
+    JSON.stringify({
+      fn: 'weekend',
+      links: checked.length,
+      repaired: checked.filter((c) => c.changed && c.link).length,
+      dropped: checked.filter((c) => !c.link).length,
+    }),
+  )
+  return out
 }
