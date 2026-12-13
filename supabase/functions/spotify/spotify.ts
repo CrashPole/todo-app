@@ -222,23 +222,20 @@ export function pickEpisodes(book: BookIn, answer: unknown): Episode[] {
 }
 
 /**
- * Whether a podcast matches an interest: its name or description mentions at least two of the
- * interest's key words (one for a single-word interest), folded, as whole words or with a
- * trailing "s".
+ * Whether a podcast matches an interest: its name or description mentions the interest's first
+ * key word and at least one other (just the one for a single-word interest), folded, as whole
+ * words or with a trailing "s".
  */
 export function matchesTopic(topic: string, name: string, description: string): boolean {
   const wants = [...new Set(keyWords(topic).map(fold).filter(Boolean))]
   if (!wants.length) return false
-  const need = wants.length === 1 ? 1 : 2
   const text = ` ${fold(name)} ${fold(description.slice(0, 2000))} `
-  let hits = 0
-  for (const w of wants) {
-    if (text.includes(` ${w} `) || text.includes(` ${w}s `)) {
-      hits++
-      if (hits >= need) return true
-    }
-  }
-  return false
+  const has = (w: string) => text.includes(` ${w} `) || text.includes(` ${w}s `)
+  // The first key word names the field ("military" in "Military psychology and decision-making
+  // under stress"); without it, two everyday words such as "decision making" and "stress" let a
+  // productivity podcast through (seen live on 13 Dec).
+  if (!has(wants[0])) return false
+  return wants.length === 1 || wants.slice(1).some(has)
 }
 
 /** Shows for a topic from a search answer, keeping only matching ones not already followed or picked. */

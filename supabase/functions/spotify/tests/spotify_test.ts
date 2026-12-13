@@ -185,7 +185,9 @@ Deno.test('podcast picks must match the interest key words', () => {
   assert.equal(matchesTopic(interest, 'Paramilitary Chronicles', 'Stories about psychology.'), false)
   assert.equal(matchesTopic(interest, 'Combat Mind', 'Research in military psychology and stress.'), true)
   // Hyphenated key word matches unhyphenated text, and accents fold.
-  assert.equal(matchesTopic(interest, 'Decision making', 'Handling stréss in the field.'), true)
+  assert.equal(matchesTopic(interest, 'Military decision making', 'Handling stréss in the field.'), true)
+  // Everyday words alone aren't enough: the interest's first key word must be there too.
+  assert.equal(matchesTopic(interest, 'Productivity: Self-Improvement', 'Better decision making under stress.'), false)
   // Trailing "s" counts as a match.
   assert.equal(matchesTopic('habit', 'Daily Habits', 'Small routines that stick.'), true)
   // Single-word interest still works, and rejects unrelated shows.
