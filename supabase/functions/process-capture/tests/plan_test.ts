@@ -45,7 +45,7 @@ Deno.test('items become rows: first status of their kind, unreviewed, data as re
       due_on: '2026-12-09',
       person: 'Mum',
       priority: 'normal',
-      data: { effort: 'quick', recurring: null },
+      data: { effort: 'quick', recurring: null, url: null },
       reviewed: false,
       done_at: null,
     },

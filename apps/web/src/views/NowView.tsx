@@ -102,7 +102,7 @@ export function NowView() {
         </section>
       )}
 
-      <Tray />
+      <Tray kinds={['task']} elsewhere />
     </>
   )
 }

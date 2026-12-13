@@ -7,6 +7,7 @@ import { ArrowLeft, Link2, Plus, Search, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { NamedIcon } from '../components/icons.tsx'
 import { ItemEditor } from '../components/Item.tsx'
+import { Tray } from '../components/Tray.tsx'
 import { CAPTURE_EVENT } from '../lib/desktop.ts'
 import { connectorPath, groupMap, mapContent, type Box, type IdeaMap } from '../lib/map.ts'
 import { otherEnd } from '../lib/related.ts'
@@ -267,6 +268,8 @@ export function IdeasView() {
           </button>
         )}
       </div>
+
+      <Tray kinds={['idea']} />
 
       {adding && (
         <NewIdea

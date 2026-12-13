@@ -4,6 +4,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { ArchivedCategories, CategoryEditor, NewCategoryForm } from '../components/CategoryForm.tsx'
 import { NamedIcon } from '../components/icons.tsx'
 import { ItemRowView } from '../components/Item.tsx'
+import { Tray } from '../components/Tray.tsx'
 import {
   activeCategories,
   categoryKey,
@@ -96,6 +97,7 @@ export function CategoriesView({ selected, onSelect }: { selected: string | null
   return (
     <>
       <SuggestedCategories />
+      <Tray kinds={['note']} />
       <nav className="cat-tabs" aria-label="Categories">
         {tabs.map((t) => (
           <button

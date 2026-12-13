@@ -13,10 +13,11 @@
         "done",
         "dropped"
       ],
-      "aiHint": "Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks.",
+      "aiHint": "Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks. A shared link to something to buy, book, sign up for or do (a product, a booking, an event, a form) is one task with the link in its url.",
       "dataKeys": {
         "effort": "task_effort",
-        "recurring": "task_recurring"
+        "recurring": "task_recurring",
+        "url": "task_url"
       }
     },
     {
@@ -204,7 +205,7 @@
                 "quote",
                 "book"
               ],
-              "description": "What this item is. \"task\": Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks. \"idea\": A project, business or research idea, a \"what if\", something to explore rather than a clear action. Keep the user's own wording in the body; ideas often link to other ideas. \"note\": A thought, reflection, fact or piece of information worth keeping that is neither an action nor an idea to develop (e.g. \"Aysegul prefers the Tuesday slot\", a feeling about work). \"article\": Something to read, watch or listen to: a Substack post, article, Instagram or Facebook post, video, podcast episode. A whole book, audiobook or podcast show is a book instead. File it under a reading category (scope \"reading\"), and put a one or two sentence summary of what it is about in the body when the content is known. \"job\": A job posting or role the user might apply to. Use the application deadline as `due_on`. Title it \"Role at Company\". File it under the Work category unless the user says otherwise. \"quote\": A quotation: words someone said or wrote that the user wants to keep, with or without an author (\"The obstacle is the way. Marcus Aurelius\", a line in quotation marks). Keep the exact words, never paraphrase, shorten or correct them, and leave out the quotation marks and the author. A short quote (up to about 15 words) is the title, with an empty body. A longer one has the full exact words in the body and its first few words followed by \"…\" as the title. Put who said it in `quote_author` and the book or talk in `quote_source`. File it under a reading category if one fits, otherwise leave its category \"\". \"book\": A whole book, audiobook or podcast show the user wants to read or listen to, is reading, or has finished (\"read Atomic Habits\", \"try the Huberman Lab podcast\", \"finished Dune\"). Not a single article, video or podcast episode link: those are articles. Title it with the title only, as given, without the author. Set `book_format` to book, podcast or audiobook, and put the author or host in `book_author`. Mark it done only when the user says they finished it. File it under a reading category if one fits, otherwise leave its category \"\"."
+              "description": "What this item is. \"task\": Something the user needs to do: work to-dos, errands, calls, emails, admin. Errands for someone else (e.g. Aysegul) are tasks with `person` set. Split a sentence that holds several actions into separate tasks. A shared link to something to buy, book, sign up for or do (a product, a booking, an event, a form) is one task with the link in its url. \"idea\": A project, business or research idea, a \"what if\", something to explore rather than a clear action. Keep the user's own wording in the body; ideas often link to other ideas. \"note\": A thought, reflection, fact or piece of information worth keeping that is neither an action nor an idea to develop (e.g. \"Aysegul prefers the Tuesday slot\", a feeling about work). \"article\": Something to read, watch or listen to: a Substack post, article, Instagram or Facebook post, video, podcast episode. A whole book, audiobook or podcast show is a book instead. File it under a reading category (scope \"reading\"), and put a one or two sentence summary of what it is about in the body when the content is known. \"job\": A job posting or role the user might apply to. Use the application deadline as `due_on`. Title it \"Role at Company\". File it under the Work category unless the user says otherwise. \"quote\": A quotation: words someone said or wrote that the user wants to keep, with or without an author (\"The obstacle is the way. Marcus Aurelius\", a line in quotation marks). Keep the exact words, never paraphrase, shorten or correct them, and leave out the quotation marks and the author. A short quote (up to about 15 words) is the title, with an empty body. A longer one has the full exact words in the body and its first few words followed by \"…\" as the title. Put who said it in `quote_author` and the book or talk in `quote_source`. File it under a reading category if one fits, otherwise leave its category \"\". \"book\": A whole book, audiobook or podcast show the user wants to read or listen to, is reading, or has finished (\"read Atomic Habits\", \"try the Huberman Lab podcast\", \"finished Dune\"). Not a single article, video or podcast episode link: those are articles. Title it with the title only, as given, without the author. Set `book_format` to book, podcast or audiobook, and put the author or host in `book_author`. Mark it done only when the user says they finished it. File it under a reading category if one fits, otherwise leave its category \"\"."
             },
             "title": {
               "type": "string",
@@ -260,6 +261,10 @@
                     ""
                   ],
                   "description": "Only for task items: Only when the user says it repeats. \"\" for other kinds, or when not known."
+                },
+                "task_url": {
+                  "type": "string",
+                  "description": "Only for task items: Link to what to buy, book, sign up for or do, exactly as given; \"\" when there is none. \"\" for other kinds, or when not known."
                 },
                 "idea_next_step": {
                   "type": "string",
@@ -331,6 +336,7 @@
               "required": [
                 "task_effort",
                 "task_recurring",
+                "task_url",
                 "idea_next_step",
                 "article_url",
                 "article_site",

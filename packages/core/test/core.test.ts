@@ -147,7 +147,7 @@ describe('sorter output schema', () => {
         {
           ref: 'n1', kind: 'task', title: 'Book dentist for Aysegul', body: null,
           category: 'For Aysegul', due_on: '2026-12-15', person: 'Aysegul', priority: 'normal',
-          data: { effort: 'quick', recurring: null },
+          data: { effort: 'quick', recurring: null, url: null },
         },
         {
           ref: 'n2', kind: 'job', title: 'Data analyst at Acme', body: null, category: 'Work',
@@ -204,7 +204,7 @@ describe('wire format', () => {
       {
         ref: 'n1', kind: 'task', title: 'Book dentist for Aysegul', body: null, category: 'For Aysegul',
         due_on: '2026-12-15', person: 'Aysegul', priority: 'normal', done: false,
-        data: { effort: 'quick', recurring: null },
+        data: { effort: 'quick', recurring: null, url: null },
       },
       {
         ref: 'n2', kind: 'job', title: 'Data analyst at Acme', body: null, category: 'Work',

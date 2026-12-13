@@ -4,6 +4,7 @@ import type { ItemRow } from '@kuteos/core'
 import { Archive, ArchiveRestore, Check, Pencil, Star } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { ItemEditor } from '../components/Item.tsx'
+import { Tray } from '../components/Tray.tsx'
 import { statusPatch } from '../lib/logic.ts'
 import { isArchivedQuote, isFavourite, isQuote, parseQuote, quoteCredit, quoteText, sortQuotes } from '../lib/quotes.ts'
 import { addQuote, setFavourite, updateItem, useAppState } from '../lib/store.ts'
@@ -118,6 +119,7 @@ export function QuotesView() {
       <div className="section-head">
         <h1 id="quotes-heading" className="page-title">Quotes</h1>
       </div>
+      <Tray kinds={['quote']} />
       <QuoteForm />
       <nav className="cat-tabs" aria-label="Quotes">
         {(['saved', 'archived'] as const).map((s) => {

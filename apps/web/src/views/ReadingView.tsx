@@ -5,6 +5,7 @@ import { Archive, BookOpen, Check, Pencil, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ArchivedCategories, NewCategoryForm } from '../components/CategoryForm.tsx'
 import { ItemEditor } from '../components/Item.tsx'
+import { Tray } from '../components/Tray.tsx'
 import {
   itemUrl,
   linkHost,
@@ -90,6 +91,7 @@ export function ReadingView({ selected, onSelect }: { selected: string | null; o
         </button>
       </div>
       {adding && <NewCategoryForm scope="reading" onClose={() => setAdding(false)} />}
+      <Tray kinds={['article']} />
       {!readingCategories && !adding && ready && articles.length > 0 && (
         <p className="muted small">Add a reading category, then move articles into it with Edit.</p>
       )}

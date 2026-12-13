@@ -710,3 +710,43 @@ export function linkHost(url: string): string {
     return url
   }
 }
+
+// ---------------------------------------------------------------------------
+// Where each kind of item lives
+// ---------------------------------------------------------------------------
+
+/** The page each kind of item lives on; its "New from your dumps" list is there too. */
+export const KIND_PLACES: Readonly<Record<string, { label: string; href: string; one: string; many: string }>> = {
+  task: { label: 'To do', href: '#now', one: 'to-do', many: 'to-dos' },
+  note: { label: 'Categories', href: '#categories', one: 'note', many: 'notes' },
+  idea: { label: 'Ideas', href: '#ideas', one: 'idea', many: 'ideas' },
+  job: { label: 'Jobs', href: '#jobs', one: 'job', many: 'jobs' },
+  article: { label: 'Read', href: '#reading', one: 'article', many: 'articles' },
+  quote: { label: 'Quotes', href: '#quotes', one: 'quote', many: 'quotes' },
+  book: { label: 'Shelf', href: '#shelf', one: 'book', many: 'books' },
+}
+
+export interface NewElsewhere {
+  kind: string
+  count: number
+  /** "1 quote", "2 articles" */
+  what: string
+  label: string
+  href: string
+}
+
+/** New items from dumps that live on other pages than these kinds', by page, in KIND_PLACES order. */
+export function newElsewhere(items: readonly ItemRow[], kinds: readonly string[]): NewElsewhere[] {
+  const counts = new Map<string, number>()
+  for (const item of items) {
+    if (item.reviewed || kinds.includes(item.kind) || !KIND_PLACES[item.kind]) continue
+    counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1)
+  }
+  return Object.keys(KIND_PLACES)
+    .filter((kind) => counts.has(kind))
+    .map((kind) => {
+      const count = counts.get(kind)!
+      const { label, href, one, many } = KIND_PLACES[kind]
+      return { kind, count, what: `${count} ${count === 1 ? one : many}`, label, href }
+    })
+}

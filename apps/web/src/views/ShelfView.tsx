@@ -6,6 +6,7 @@ import { Check, ExternalLink, Headphones, Pencil, Play, Plus, RefreshCw, Undo2 }
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ItemEditor } from '../components/Item.tsx'
 import { Listen } from '../components/Listen.tsx'
+import { Tray } from '../components/Tray.tsx'
 import { statusPatch } from '../lib/logic.ts'
 import {
   BOOK_FORMATS,
@@ -271,6 +272,7 @@ export function ShelfView() {
       <div className="section-head">
         <h1 id="shelf-heading" className="page-title">Shelf</h1>
       </div>
+      <Tray kinds={['book']} />
       <Suggestion items={items} />
       <Listen items={items} />
       <BookForm />

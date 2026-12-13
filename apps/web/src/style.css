@@ -7269,3 +7269,32 @@ p.listen-about {
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
 }
+
+/* Where the rest of a dump went (To do), and a to-do's own link */
+.tray-elsewhere {
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.tray .tray-elsewhere {
+  margin: var(--space-3) 0 0;
+}
+
+.tray-elsewhere a {
+  color: var(--accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tray-elsewhere a:hover {
+  text-decoration: underline;
+}
+
+.icon-button.row-link {
+  flex: none;
+  align-self: center;
+  color: var(--muted);
+}
+
+.icon-button.row-link:hover {
+  color: var(--accent-text);
+}
