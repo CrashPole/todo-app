@@ -2,37 +2,20 @@
 // and the kıble saati, for the chosen place. The first page of the Gratitude tab.
 
 import { MapPin, Minus, Plus, RotateCcw, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { dayMonth, hicriFor, hicriText, ramazanFor, shortDate, untilText } from '../../lib/diniGunler.ts'
 import { clockIn, countdown, dateIn, nextDay, nextVakit, VAKITLER, type VakitKey } from '../../lib/namaz.ts'
-import { ADJUST_MAX, dayTimes, deviceZone, NO_ADJUST, qiblaTimeText, sourceName, sourceZone, type NamazSettings } from '../../lib/namazPlace.ts'
-import { PLACE_KEY, readPlace } from '../../lib/weather.ts'
+import { ADJUST_MAX, dayTimes, NO_ADJUST, qiblaTimeText, sourceName, sourceZone, type NamazSettings } from '../../lib/namazPlace.ts'
 import { Konum } from './Konum.tsx'
 import { useNamaz, useNow } from './useNamaz.ts'
 
 const NAME: Record<VakitKey, string> = Object.fromEntries(VAKITLER.map((v) => [v.key, v.name])) as Record<VakitKey, string>
 
-/** With nothing chosen yet, start from the weather's place, if there is one. */
-function weatherStart(settings: NamazSettings): NamazSettings | null {
-  if (settings.source) return null
-  try {
-    const p = readPlace(localStorage.getItem(PLACE_KEY))
-    return p ? { ...settings, source: { kind: 'konum', place: { name: p.name === 'Current location' ? 'Konumum' : p.name, lat: p.lat, lon: p.lon, tz: deviceZone() } } } : null
-  } catch {
-    return null
-  }
-}
-
 export function Vakitler() {
-  const { settings: saved, save, table, status, retry } = useNamaz()
+  const { settings, save, table, status, retry } = useNamaz()
   const [picking, setPicking] = useState(false)
   const now = useNow(1000)
-  const settings = weatherStart(saved) ?? saved
   const source = settings.source
-
-  useEffect(() => {
-    if (!saved.source) setPicking(!weatherStart(saved))
-  }, [saved])
 
   if (!source || picking) {
     return (

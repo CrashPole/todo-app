@@ -13,6 +13,7 @@ import {
   timesStale,
   titleCase,
   type DiyanetTimes,
+  withWeatherPlace,
   type NamazSettings,
 } from '../src/lib/namazPlace.ts'
 
@@ -142,6 +143,17 @@ describe('saved settings', () => {
     })
     expect(readTimes({ ...TABLE, days: [{ date: 'x' }] })).toBeNull()
     expect(readTimes(TABLE)).toEqual(TABLE)
+  })
+})
+
+describe('with no place chosen', () => {
+  it("starts from the weather's place, worked out on the device", () => {
+    const none = readSettings(null)
+    expect(withWeatherPlace(none, null)).toBe(none)
+    const s = withWeatherPlace(none, { name: 'Current location', lat: 50.85, lon: 4.35 })
+    expect(s.source).toMatchObject({ kind: 'konum', place: { name: 'Konumum', lat: 50.85, lon: 4.35 } })
+    const chosen: NamazSettings = { source: { kind: 'diyanet', city: CITY }, adjust: { ...NO_ADJUST } }
+    expect(withWeatherPlace(chosen, { name: 'Gent', lat: 51, lon: 3.7 })).toBe(chosen)
   })
 })
 

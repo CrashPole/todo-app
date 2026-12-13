@@ -29,7 +29,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Kuteos takes photos of notes you want to dump.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Kuteos uses your location on this device to show local rain and weather.</string>
+	<string>Kuteos uses your location on this device to show local rain and weather, prayer times and the qibla.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Kuteos records your voice when you talk a dump.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
