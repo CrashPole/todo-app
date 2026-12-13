@@ -1,8 +1,9 @@
-// The iPhone app (apps/ios) runs this same web app inside Capacitor. Its Share Extension
-// keeps links and text shared from other apps; once someone is signed in, and whenever the
-// app comes back to the front, they are taken here and saved as `share` dumps straight
-// away, so a shared article is sorted into Read without a stop in the dump box. Only a
-// share that can't be kept even on this device goes into the dump box instead (share.ts).
+// The iPhone and Android apps (apps/ios, apps/android) run this same web app inside
+// Capacitor. Their native share targets keep links and text shared from other apps; once
+// someone is signed in, and whenever the app comes back to the front, they are taken here
+// and saved as `share` dumps straight away, so a shared article is sorted into Read without
+// a stop in the dump box. Only a share that can't be kept even on this device goes into the
+// dump box instead (share.ts).
 
 import { mergeShare, parseShare, SHARE_KEY } from './share.ts'
 

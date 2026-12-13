@@ -1,5 +1,5 @@
-// Live text in the iPhone app. The iPhone's own speech recognition (Apple's, free) does the
-// listening through @capacitor-community/speech-recognition, in place of the web view's own
+// Live text in the iPhone and Android apps. Each platform's own speech recognition (free)
+// listens through the SpeechRecognition Capacitor plugin, in place of the web view's own
 // (which, on kuteos.com, wrote nothing on a second take in the same dump). It is
 // shaped like the browser's SpeechRecognition so voice.ts can use it unchanged. The audio
 // is still recorded by voice.ts as in the browser.
@@ -29,6 +29,8 @@ export function appResults(text: string): SpeechResultList {
   return [Object.assign([{ transcript: text }], { isFinal: false })]
 }
 
+/** How long stop() waits for the native call itself to answer before opening the final-words window. */
+export const STOP_CALL_MS = 400
 /** After stop(), how long to wait for the plugin's last words before giving up on them. */
 export const FINAL_WAIT_MS = 1800
 /** The longest a new listening session waits for the one before it to finish. */
@@ -74,8 +76,10 @@ export function createAppRecognition(load: () => Promise<{ SpeechRecognition: Sp
     stop(): void {
       if (this.stopping) return
       this.stopping = true
-      void load()
-        .then(({ SpeechRecognition }) => SpeechRecognition.stop())
+      void Promise.race([
+        load().then(({ SpeechRecognition }) => SpeechRecognition.stop()),
+        wait(STOP_CALL_MS),
+      ])
         .catch(() => {})
         .finally(() => {
           this.stopAnswered = true

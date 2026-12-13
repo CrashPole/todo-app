@@ -1,0 +1,55 @@
+# Builds the Android APK (apps/android) and runs its JUnit tests: by hand, or when a push
+# to kuteos-2 or nightly changes the Android wrapper.
+name: Android app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [kuteos-2, nightly, android-ci]
+    paths:
+      - apps/android/**
+      - package-lock.json
+      - .github/workflows/android.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -x "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+      - run: npm ci
+      - name: Sync Capacitor Android project
+        working-directory: apps/android
+        run: npm run build
+      - name: Run Android unit tests and build APK
+        working-directory: apps/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk Kuteos.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kuteos-android
+          path: apps/android/android/Kuteos.apk
+          if-no-files-found: error
+          retention-days: 14

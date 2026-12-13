@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { appLanguage, appResults, createAppRecognition, FINAL_WAIT_MS, type SpeechPlugin } from '../src/lib/appSpeech.ts'
+import { appLanguage, appResults, createAppRecognition, FINAL_WAIT_MS, STOP_CALL_MS, type SpeechPlugin } from '../src/lib/appSpeech.ts'
 import { readResults } from '../src/lib/voice.ts'
 
 type Listener = (data: never) => void
@@ -156,6 +156,18 @@ describe('live text in the iPhone app', () => {
     t.r.start()
     await settle()
     expect(t.errors).toEqual(['service-not-allowed'])
+    expect(t.ended()).toBe(1)
+  })
+
+  it('still finishes when a native stop() call never resolves', async () => {
+    vi.useFakeTimers()
+    const fake = fakePlugin()
+    fake.plugin.stop = () => new Promise<void>(() => {})
+    const t = recognition(fake)
+    t.r.start()
+    await vi.advanceTimersByTimeAsync(0)
+    t.r.stop()
+    await vi.advanceTimersByTimeAsync(STOP_CALL_MS + FINAL_WAIT_MS + 50)
     expect(t.ended()).toBe(1)
   })
 })

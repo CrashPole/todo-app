@@ -1,0 +1,19 @@
+{
+  "name": "@kuteos/android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Android app: Capacitor showing kuteos.com, plus Share to Kuteos and native speech recognition",
+  "scripts": {
+    "build": "cap sync android",
+    "open": "cap open android",
+    "android": "bash scripts/install-android.sh"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  }
+}

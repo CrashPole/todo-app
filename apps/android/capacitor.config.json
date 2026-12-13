@@ -1,0 +1,15 @@
+{
+  "appId": "com.kuteos.app",
+  "appName": "Kuteos",
+  "webDir": "www",
+  "server": {
+    "url": "https://kuteos.com",
+    "errorPath": "index.html"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

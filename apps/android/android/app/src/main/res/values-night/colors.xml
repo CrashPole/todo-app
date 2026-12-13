@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kuteos_canvas">#0A0A0C</color>
+    <color name="colorPrimary">#F5F5F7</color>
+    <color name="colorPrimaryDark">#0A0A0C</color>
+    <color name="colorAccent">#F5F5F7</color>
+</resources>

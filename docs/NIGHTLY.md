@@ -171,6 +171,7 @@ The owner wants no recurring AI bill, including when family and friends use the 
   - Rust isn't installed on the build PC, so write it without building it locally. The first CI run and install test are `needs-you`.
   - Speech recognition may be missing in the desktop webview; fall back as in V1.
 - **N2 · `done` · iPhone app.** Capacitor, a Share Extension and native speech recognition. Needs a Mac with Xcode, so it's done in the daytime. Built on the Mac (`apps/ios`) for a free Apple account and tried on an iPhone: shared links are saved and sorted into Read, and live text uses the iPhone's own speech recognition. Not built: reminders in the app (no push on a free account) and a quick-record shortcut.
+- **N3 · `done` (Gemini) · Android app (`apps/android`, Capacitor).** Capacitor wrapper pointing at `https://kuteos.com` with offline fallback (`www/index.html`), native Android share-sheet receiver (`ShareActivity` + `SharedQueue` + `KuteosSharePlugin` feeding `apps/web/src/lib/native.ts`), native Android speech recognition (`KuteosSpeechPlugin` handling pauses and multiple takes), Obsidian & Alabaster Day/Night splash and WebView canvas, dialog-aware Back navigation, camera/mic/location WebView permissions, `scripts/install-android.sh`, Android-specific reminder copy in `push.ts`, and `apps/android/android.workflow.yml` ready to move into `.github/workflows/android.yml` (Mac `gh` token lacks `workflow` scope; pre-staged on local branch `gemini-n3-workflow`).
 
 ### Fixes from the review
 - **F1 · `done` · Idea map polish.**

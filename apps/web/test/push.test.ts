@@ -42,6 +42,7 @@ describe('push support', () => {
   it('says why not, in order', () => {
     expect(pushSupport(env({ isDesktop: true, vapidKey: '' }))).toBe('desktop')
     expect(pushSupport(env({ isNativeApp: true, isIos: true, vapidKey: '' }))).toBe('iphone-app')
+    expect(pushSupport(env({ isNativeApp: true, isIos: false, vapidKey: '' }))).toBe('android-app')
     expect(pushSupport(env({ vapidKey: '' }))).toBe('no-key')
     expect(pushSupport(env({ vapidKey: 'not-a-key' }))).toBe('no-key')
     expect(pushSupport(env({ isIos: true, hasPushManager: false }))).toBe('ios-install')
@@ -51,8 +52,10 @@ describe('push support', () => {
   })
 
   it('has words for every case', () => {
-    for (const s of ['no-key', 'desktop', 'ios-install', 'unsupported', 'denied'] as const) expect(supportText(s)).toMatch(/\w/)
+    for (const s of ['no-key', 'desktop', 'iphone-app', 'android-app', 'ios-install', 'unsupported', 'denied'] as const)
+      expect(supportText(s)).toMatch(/\w/)
     expect(supportText('no-key')).toMatch(/aren't set up yet/)
+    expect(supportText('android-app')).toMatch(/Android app/)
   })
 
   it('has no key in tests, so Settings explains push is not set up', () => {

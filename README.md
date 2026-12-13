@@ -3,8 +3,8 @@
 A brain-dump life organiser, live at [kuteos.com](https://kuteos.com). Type or speak everything on
 your mind; Kuteos saves it, sorts it into tasks, ideas, notes, articles and jobs across your life
 categories (Work, Business ideas, Academia, Personal errands, For Aysegul, For others), and shows how
-ideas connect. Runs in the browser and, once built, as Mac and Windows apps (`apps/desktop`) and
-an iPhone app (`apps/ios`). All synced.
+ideas connect. Runs in the browser and, once built, as Mac and Windows apps (`apps/desktop`),
+an iPhone app (`apps/ios`) and an Android app (`apps/android`). All synced.
 
 **Status:** Kuteos 2 is built on the `kuteos-2` branch and serves kuteos.com. The classic app
 (`classic/`) is at `kuteos.com/classic/`, where old grocery and guest list links are sent.
@@ -18,6 +18,7 @@ Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY
 | `apps/web/` | The Kuteos 2 app: Vite + React + TypeScript. The same code is wrapped for iOS and desktop later. |
 | `apps/desktop/` | The Mac and Windows app: a Tauri wrapper around `apps/web`. Its [README](apps/desktop/README.md) explains how to build the installers. |
 | `apps/ios/` | The iPhone app: a Capacitor wrapper around `apps/web` with a Share Extension. Its [README](apps/ios/README.md) explains how to install it from a Mac with a free Apple account. |
+| `apps/android/` | The Android app: a Capacitor wrapper around `apps/web` with Share to Kuteos and native speech recognition. Its [README](apps/android/README.md) explains how to install the APK from GitHub Actions or over USB. |
 | `packages/core/` | The shared contract: item kinds (`src/kinds/`), default categories, row types, and the AI sorter's output schema. |
 | `supabase/migrations/` | Database tables, Row Level Security, the private `voice` bucket, the daily sorting limit and the "related items" search. |
 | `supabase/functions/` | Edge Functions. `process-capture/` is the AI sorter (see its [README](supabase/functions/process-capture/README.md)); `embed/` prepares items for "related" search with Supabase's free built-in model; `weather/` gives the Today weather tile; `papers/` picks the day's research paper from OpenAlex (needs the free `OPENALEX_API_KEY` secret) and arXiv; `shelf-suggest/` finds the Shelf's suggestion of the week, checked in Open Library or Apple Podcasts. Shared code in `_shared/`: `sorter-contract.json` (generated from `packages/core`), `link-reader/` (reads web pages for saved links) and `embedding/`. |
@@ -26,7 +27,7 @@ Phases 2 onwards are built in nightly chunks; see [docs/NIGHTLY.md](docs/NIGHTLY
 | `classic/` | The classic Kuteos app (plain JS), unchanged. |
 | `docs/` | The plan ([PLAN.md](docs/PLAN.md)) and how the nightly build runs work ([NIGHTLY.md](docs/NIGHTLY.md)). |
 | `scripts/` | `nightly-lock.mjs`, the lock that lets only one build run work at a time. |
-| `.github/workflows/` | `desktop.yml`, which builds the Mac and Windows installers when started by hand. |
+| `.github/workflows/` | `desktop.yml` (Mac and Windows installers); `apps/android/android.workflow.yml` is ready to move here for Android APK builds once pushed with `workflow` scope. |
 
 ## Commands
 
