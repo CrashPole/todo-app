@@ -18,6 +18,7 @@ import {
   readHref,
   READ_PAGES,
   routeKey,
+  showsDumpButton,
   TAB_HREF,
 } from './lib/routes.ts'
 import { supabase } from './lib/supabase.ts'
@@ -382,7 +383,7 @@ function Shell({ email }: { email: string }) {
           </ViewBoundary>
         )}
       </main>
-      {!dumpOpen && !searchOpen && (
+      {!dumpOpen && !searchOpen && showsDumpButton(route) && (
         <button
           type="button"
           className="dump-fab"

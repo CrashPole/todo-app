@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  freshMiss,
+  MISS_WAIT_MS,
   articleFromPick,
   authorsText,
   hasInterests,
@@ -100,5 +102,24 @@ describe('papers', () => {
     })
     const bare: PaperPick = { ...p.pick, venue: null, abstract: null, authors: [], source: 'openalex' }
     expect(articleFromPick(bare)).toMatchObject({ site: 'OpenAlex', body: null, author: null })
+  })
+})
+
+describe('remembering a day with no paper', () => {
+  const miss = { date: '2026-12-13', interests: 'ai safety', at: 1_000_000, kind: 'none-found' }
+  it('holds for half an hour, for the same day and interests', () => {
+    expect(freshMiss(miss, '2026-12-13', 'ai safety', 1_000_000 + 60_000)).toEqual(miss)
+    expect(freshMiss({ ...miss, kind: 'unreachable' }, '2026-12-13', 'ai safety', 1_000_000)?.kind).toBe('unreachable')
+  })
+  it('lapses after the wait, on a new day, or when the interests change', () => {
+    expect(freshMiss(miss, '2026-12-13', 'ai safety', 1_000_000 + MISS_WAIT_MS)).toBeNull()
+    expect(freshMiss(miss, '2026-12-14', 'ai safety', 1_000_000)).toBeNull()
+    expect(freshMiss(miss, '2026-12-13', 'oceans', 1_000_000)).toBeNull()
+  })
+  it('ignores anything else stored there', () => {
+    expect(freshMiss(null, '2026-12-13', 'ai safety', 1_000_000)).toBeNull()
+    expect(freshMiss({ ...miss, kind: 'ok' }, '2026-12-13', 'ai safety', 1_000_000)).toBeNull()
+    expect(freshMiss({ ...miss, at: 'soon' }, '2026-12-13', 'ai safety', 1_000_000)).toBeNull()
+    expect(freshMiss({ ...miss, at: 2_000_000 }, '2026-12-13', 'ai safety', 1_000_000)).toBeNull()
   })
 })

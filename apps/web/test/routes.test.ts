@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doSubTab, parseRoute, practiceHref, readHref, routeKey, TAB_HREF } from '../src/lib/routes.ts'
+import { doSubTab, parseRoute, practiceHref, readHref, routeKey, showsDumpButton, TAB_HREF } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
   it('opens the weather detail from Today', () => {
@@ -92,5 +92,18 @@ describe('doSubTab and routeKey', () => {
   it('links the Practice pages', () => {
     expect(parseRoute(practiceHref('meditate'))).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute(practiceHref('habits'))).toEqual({ tab: 'practice', page: 'habits' })
+  })
+})
+
+describe('the floating new dump button', () => {
+  it('shows everywhere but To do and Meditate', () => {
+    expect(showsDumpButton(parseRoute('#today'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#weather'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#reading'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#practice'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#numbers'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#categories'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#now'))).toBe(false)
+    expect(showsDumpButton(parseRoute('#meditate'))).toBe(false)
   })
 })

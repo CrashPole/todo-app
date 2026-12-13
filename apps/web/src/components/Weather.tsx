@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase.ts'
 import {
   barShare,
   clock,
+  chipText,
   currentTemp,
   geocodeUrl,
   labelSteps,
@@ -326,7 +327,7 @@ export function WeatherChip({ evening = false, zone }: { evening?: boolean; zone
   const rain = report ? nextHourRain(report.rain, now, zone) : null
   const temp = currentTemp(report, now)
   const wet = rain?.willRain ?? false
-  const label = rain?.text ?? (status === 'offline' ? 'Offline' : status === 'failed' ? place.name : 'Checking rain…')
+  const label = chipText(rain, Boolean(report), status, place.name)
   const Icon = wet ? CloudRain : evening ? Moon : Sun
 
   return (

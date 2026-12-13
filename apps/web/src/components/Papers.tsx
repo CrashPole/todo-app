@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   authorsText,
   FEEDBACK_NOTE,
+  freshMiss,
   hasInterests,
   paperMeta,
   readAnswer,
@@ -23,6 +24,24 @@ const PICK_COLUMNS =
 const PAPERS_CACHE_PREFIX = 'kuteos.papers.v1:'
 const PAPERS_REFRESH_MS = 30 * 60_000
 const PAPERS_EVENT = 'kuteos:papers'
+const PAPERS_MISS_PREFIX = 'kuteos.papers.miss.v1:'
+
+function readMiss(userId: string, today: string, interests: string) {
+  try {
+    return freshMiss(JSON.parse(localStorage.getItem(PAPERS_MISS_PREFIX + userId) ?? 'null'), today, interests, Date.now())
+  } catch {
+    return null
+  }
+}
+
+function writeMiss(userId: string, entry: { date: string; interests: string; kind: 'none-found' | 'unreachable' } | null): void {
+  try {
+    if (entry) localStorage.setItem(PAPERS_MISS_PREFIX + userId, JSON.stringify({ ...entry, at: Date.now() }))
+    else localStorage.removeItem(PAPERS_MISS_PREFIX + userId)
+  } catch {
+    // Private mode or storage full.
+  }
+}
 
 export type PapersStatus =
   | { kind: 'loading'; recent: PaperPick[] }
@@ -113,6 +132,11 @@ export function usePapers() {
         setStatus({ kind: 'ok', pick: cached.pick, recent: cached.recent })
         if (!force && Date.now() - cached.fetchedAt < PAPERS_REFRESH_MS) return
       }
+      const miss = !cached && !force && userId && interests ? readMiss(userId, today, interests) : null
+      if (miss) {
+        setStatus((prev) => ({ kind: miss.kind, recent: 'recent' in prev ? prev.recent : [] }))
+        return
+      }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         if (!cached) setStatus({ kind: 'failed', offline: true, recent: [] })
         return
@@ -135,11 +159,13 @@ export function usePapers() {
           const allRecent = mergePicks(answer.pick, recent)
           if (userId && interests) {
             writeCache(userId, { date: today, interests, fetchedAt: Date.now(), pick: answer.pick, recent: allRecent })
+            writeMiss(userId, null)
           }
           setStatus({ kind: 'ok', pick: answer.pick, recent: allRecent })
         } else if (answer.status === 'no-interests') {
           setStatus({ kind: 'no-interests' })
         } else {
+          if (userId && interests) writeMiss(userId, { date: today, interests, kind: answer.status })
           setStatus({ kind: answer.status, recent })
         }
       } catch {

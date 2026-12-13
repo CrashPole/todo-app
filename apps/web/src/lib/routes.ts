@@ -17,6 +17,14 @@ export type ReadPage = (typeof READ_PAGES)[number]
 export const PRACTICE_PAGES = ['habits', 'meditate', 'gratitude', 'journal'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
+/**
+ * Whether the floating "+" (new dump) shows. Not on To do, which has its own dump box at the
+ * top, nor on Meditate, where it would cover the Start button and has no place during a sit.
+ */
+export function showsDumpButton(route: Route): boolean {
+  return !('page' in route) || (route.page !== 'now' && route.page !== 'meditate')
+}
+
 export type Route =
   | { tab: 'today' }
   /** The weather detail, opened from the Today tile. */

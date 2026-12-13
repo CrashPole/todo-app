@@ -288,6 +288,7 @@ Claude went through every screen signed in, at desktop and phone width, after th
   - At 390 px the Read sub-tabs run off the right edge ("Shelf" is hidden) with no hint they scroll. Make all five fit, or fade the edge.
   - Weekly review opens on last week; on the last day of a week, or once this week has some numbers, open on this week.
 - **SR1 · `done` (Gemini, unasked, merged after review) · Quick search.** ⌘K or Ctrl K, `/`, or the search button in the header opens a search across tasks, categories, dumps and pages, all on the device (`lib/search.ts`, `SearchModal.tsx`). Journal and gratitude entries are left out on purpose.
+- **GM1 · `done` (Gemini on the Mac, pushed and published straight to kuteos-2, reviewed after) · Editorial Today and a black and white theme.** Today is a quote line, the greeting with a weather chip, urgent to-dos, news with thumbnails (the news function fetches them) and the paper of the day; capture moved to a floating + that opens a New dump window. Every habit can be ticked by hand. Meditate has five synthesized bells, interval modes and ambient sound, and plays on with the iPhone screen locked. Review fixes: the + is hidden on To do and Meditate, short labels no longer break on a phone, the weather chip never sticks on "Checking rain…", and Today waits half an hour after a day with no paper before searching again.
 
 ## Setup (done once)
 ### Windows PC
