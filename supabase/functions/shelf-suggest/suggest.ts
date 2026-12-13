@@ -6,6 +6,8 @@
 // Podcasts directory for podcasts. Only a title found there is returned, with the directory's link,
 // so a suggestion is never invented. Journal and gratitude entries are never read.
 
+import { parseInterests } from '../_shared/interests.ts'
+
 export type Format = 'book' | 'podcast' | 'audiobook'
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
@@ -136,13 +138,9 @@ function countBy<T>(list: T[], key: (t: T) => string | null): Map<string, { labe
   return out
 }
 
-/** Interests as single phrases: "machine learning, sleep; stoicism" gives three. */
+/** Interests as single phrases: "machine learning, sleep; stoicism" gives three (ORCIDs stripped). */
 export function interestTopics(interests: string): string[] {
-  return interests
-    .split(/[,;\n]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 3 && s.length <= 60)
-    .slice(0, 10)
+  return parseInterests(interests, { max: 10, minLen: 3, maxLen: 60, clip: false, splitList: true })
 }
 
 /**
@@ -235,6 +233,7 @@ export function geminiPrompt(ctx: SuggestContext): string {
   const quotes = ctx.quotes
     .slice(0, 25)
     .map((q) => `- "${clip(q.text, 160)}"${q.author ? ` (${clip(q.author, 60)}${q.source ? `, ${clip(q.source, 80)}` : ''})` : ''}`)
+  const cleanInterests = parseInterests(ctx.interests, { max: 12, minLen: 2, maxLen: 200, clip: true, splitList: false }).join('; ')
   return [
     'Suggest one book, podcast or audiobook for this week to someone, from what they read, listen to, quote, and their interests.',
     'Give 5 ideas, best first. Each must be a real, published title that can be found in Open Library (books,',
@@ -244,7 +243,7 @@ export function geminiPrompt(ctx: SuggestContext): string {
     '',
     `Shelf:\n${shelf.length ? shelf.join('\n') : '- (empty)'}`,
     `Quotes they saved:\n${quotes.length ? quotes.join('\n') : '- (none)'}`,
-    `Interests: ${clip(ctx.interests.trim(), 600) || '(none given)'}`,
+    `Interests: ${clip(cleanInterests, 600) || '(none given)'}`,
     `Suggested before: ${ctx.suggested.slice(0, 20).map((t) => clip(t, 100)).join('; ') || '(nothing)'}`,
   ].join('\n')
 }

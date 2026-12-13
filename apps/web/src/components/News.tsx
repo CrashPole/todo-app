@@ -5,9 +5,14 @@
 import { BookmarkCheck, BookmarkPlus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  activeNewsFilter,
   ageText,
   failingFeeds,
+  FILTER_NEWS,
+  FILTER_NEWSLETTERS,
+  filterHeadlines,
   headlines,
+  isNewsletterFeed,
   NEWS_KEY,
   NEWS_REFRESH_MS,
   type NewsFeed,
@@ -145,7 +150,7 @@ function SaveButton({ headline, saved }: { headline: ShownHeadline; saved: boole
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
-    const id = await addArticle({ title: headline.title, url: headline.url, site: headline.source })
+    const id = await addArticle({ title: headline.title, url: headline.url, site: headline.source, summary: headline.summary })
     setBusy(false)
     if (id) showToast('Saved to your reading list')
   }
@@ -257,7 +262,7 @@ export function FeedSuggestions({ feeds, onAdd }: { feeds: readonly string[]; on
   )
 }
 
-/** The News page: every headline from the followed feeds, newest first, by publisher if chosen. */
+/** The News page: every headline from the followed feeds, newest first, by publisher or kind if chosen. */
 export function NewsView() {
   const { items, profile, ready } = useAppState()
   const { feeds, followed, status, hasProfile } = useNews()
@@ -267,10 +272,16 @@ export function NewsView() {
   const all = useMemo(() => headlines(feeds, followed), [feeds, followed])
   const saved = useMemo(() => savedLinks(items), [items])
   const sources = useMemo(
-    () => feeds.filter((f) => followed.includes(f.url) && f.items.length > 0).map((f) => ({ url: f.url, name: sourceName(f) })),
+    () =>
+      feeds
+        .filter((f) => followed.includes(f.url) && f.items.length > 0)
+        .map((f) => ({ url: f.url, name: sourceName(f), newsletter: isNewsletterFeed(f) })),
     [feeds, followed],
   )
-  const shown = source ? all.filter((h) => h.feed === source) : all
+  const newsletterUrls = useMemo(() => new Set(sources.filter((s) => s.newsletter).map((s) => s.url)), [sources])
+  const hasBothKinds = newsletterUrls.size > 0 && newsletterUrls.size < sources.length
+  const activeSource = activeNewsFilter(source, sources)
+  const shown = useMemo(() => filterHeadlines(all, activeSource, newsletterUrls), [all, activeSource, newsletterUrls])
   const failing = failingFeeds(feeds, followed)
   const note = quietNote(status, all.length > 0)
 
@@ -285,22 +296,42 @@ export function NewsView() {
 
       {hasProfile && followed.length === 0 && (
         <>
-          <p className="empty">Pick a publisher or two, or add any RSS or Atom feed in Settings.</p>
+          <p className="empty">Pick a publisher or two, or add any Substack, RSS or Atom feed in Settings.</p>
           <FeedSuggestions feeds={followed} onAdd={(url) => void updateProfile({ news_feeds: [...followed, url] })} />
         </>
       )}
 
       {sources.length > 1 && (
         <nav className="cat-tabs" aria-label="Publishers">
-          <button type="button" className="chip cat-tab" aria-current={source === null ? 'true' : undefined} onClick={() => setSource(null)}>
+          <button type="button" className="chip cat-tab" aria-current={activeSource === null ? 'true' : undefined} onClick={() => setSource(null)}>
             All
           </button>
+          {hasBothKinds && (
+            <>
+              <button
+                type="button"
+                className="chip cat-tab"
+                aria-current={activeSource === FILTER_NEWS ? 'true' : undefined}
+                onClick={() => setSource(FILTER_NEWS)}
+              >
+                News
+              </button>
+              <button
+                type="button"
+                className="chip cat-tab"
+                aria-current={activeSource === FILTER_NEWSLETTERS ? 'true' : undefined}
+                onClick={() => setSource(FILTER_NEWSLETTERS)}
+              >
+                Newsletters
+              </button>
+            </>
+          )}
           {sources.map((s) => (
             <button
               key={s.url}
               type="button"
               className="chip cat-tab"
-              aria-current={source === s.url ? 'true' : undefined}
+              aria-current={activeSource === s.url ? 'true' : undefined}
               onClick={() => setSource(s.url)}
             >
               {s.name}

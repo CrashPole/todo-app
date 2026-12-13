@@ -4,9 +4,12 @@ import {
   addFeed,
   cleanFeedUrl,
   deviceTimeZone,
+  FEEDS_MAX,
   feedList,
   feedProblem,
   isTime,
+  mergeFeeds,
+  parseOpml,
   profilePatch,
   removeFeed,
   sameTime,
@@ -70,6 +73,10 @@ describe('news feeds', () => {
     expect(cleanFeedUrl('  https://example.com/feed.xml ')).toBe('https://example.com/feed.xml')
     expect(cleanFeedUrl('example.com/rss')).toBe('https://example.com/rss')
     expect(cleanFeedUrl('http://news.site.org')).toBe('http://news.site.org/')
+    expect(cleanFeedUrl('astralcodexten.substack.com')).toBe('https://astralcodexten.substack.com/feed')
+    expect(cleanFeedUrl('https://astralcodexten.substack.com/')).toBe('https://astralcodexten.substack.com/feed')
+    expect(cleanFeedUrl('https://astralcodexten.substack.com/feed')).toBe('https://astralcodexten.substack.com/feed')
+    expect(cleanFeedUrl('https://www.substack.com/')).toBe('https://www.substack.com/')
     expect(cleanFeedUrl('')).toBeNull()
     expect(cleanFeedUrl('not a url')).toBeNull()
     expect(cleanFeedUrl('javascript:alert(1)')).toBeNull()
@@ -84,8 +91,39 @@ describe('news feeds', () => {
     expect(feedProblem(feeds, 'nope')).toMatch(/web address/)
     expect(feedProblem(feeds, 'HTTPS://example.com/feed.xml')).toMatch(/already/)
     expect(feedProblem(feeds, 'other.com/feed')).toBeNull()
-    const full = Array.from({ length: 20 }, (_, i) => `https://f${i}.com/rss`)
-    expect(feedProblem(full, 'other.com/feed')).toMatch(/up to 20/)
+    const full = Array.from({ length: FEEDS_MAX }, (_, i) => `https://f${i}.com/rss`)
+    expect(feedProblem(full, 'other.com/feed')).toMatch(new RegExp(`up to ${FEEDS_MAX}`))
+  })
+
+  it('parses OPML files and merges feeds cleanly up to FEEDS_MAX', () => {
+    const opml = `<?xml version="1.0" encoding="UTF-8"?>
+      <opml version="2.0"><body>
+        <outline text="Newsletters">
+          <outline type="rss" text="ACX" xmlUrl="https://astralcodexten.substack.com/" />
+          <outline type="rss" text="Dup" xmlUrl="https://astralcodexten.substack.com/feed" />
+          <outline type="rss" text="Encoded" xmlUrl='https://blog.example.org/rss?a=1&amp;b=2' />
+          <outline type="rss" text="Local" xmlUrl="http://localhost/rss" />
+        </outline>
+      </body></opml>`
+    expect(parseOpml(opml)).toEqual([
+      'https://astralcodexten.substack.com/feed',
+      'https://blog.example.org/rss?a=1&b=2',
+    ])
+    const res = mergeFeeds(['https://astralcodexten.substack.com/feed'], [
+      'https://astralcodexten.substack.com',
+      'https://new.example.com/feed',
+    ])
+    expect(res).toEqual({
+      feeds: ['https://astralcodexten.substack.com/feed', 'https://new.example.com/feed'],
+      added: 1,
+      skipped: 1,
+      capped: 0,
+    })
+    const nearFull = Array.from({ length: FEEDS_MAX - 1 }, (_, i) => `https://f${i}.com/rss`)
+    const capped = mergeFeeds(nearFull, ['https://extra1.com/rss', 'https://extra2.com/rss'])
+    expect(capped.added).toBe(1)
+    expect(capped.capped).toBe(1)
+    expect(capped.feeds).toHaveLength(FEEDS_MAX)
   })
 
   it('adds and removes feeds without changing the original list', () => {

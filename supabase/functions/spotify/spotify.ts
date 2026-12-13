@@ -1,6 +1,8 @@
 // Spotify for the Shelf: sign-in (Authorization Code with PKCE, so no client secret) and the
 // searches behind the suggestions. Pure helpers, kept apart from index.ts so they can be tested.
 
+import { parseInterests } from '../_shared/interests.ts'
+
 /**
  * The Spotify app's Client ID, from the owner's Spotify developer dashboard. It is a public
  * identifier (it shows in every sign-in link), not a secret. Empty: Spotify isn't set up.
@@ -68,20 +70,9 @@ export function readBooks(body: unknown): BookIn[] {
   return out
 }
 
-/** Up to MAX_TOPICS short topics from the free-text interests in Settings. */
+/** Up to MAX_TOPICS short topics from the free-text interests in Settings (ORCIDs stripped). */
 export function topicsFrom(interests: string): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const raw of interests.split(/[\n,;•·]+/)) {
-    const t = raw.replace(/^[-*\s]+/, '').replace(/\s+/g, ' ').trim()
-    if (t.length < 3 || t.length > 60) continue
-    const key = t.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(t)
-    if (out.length === MAX_TOPICS) break
-  }
-  return out
+  return parseInterests(interests, { max: MAX_TOPICS, minLen: 3, maxLen: 60, clip: false, splitList: true })
 }
 
 const STOP_WORDS = new Set(

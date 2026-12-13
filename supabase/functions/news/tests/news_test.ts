@@ -223,8 +223,8 @@ Deno.test("a publisher's home page leads to the feed it names", () => {
   assert.equal(discoverFeed('<html></html>', FEED), null)
 })
 
-Deno.test('profile lists are cleaned: http(s) only, no repeats, at most 20', () => {
-  const many = Array.from({ length: 30 }, (_, i) => `https://f${i}.example.com/rss`)
+Deno.test('profile lists are cleaned: http(s) only, no repeats, at most MAX_FEEDS', () => {
+  const many = Array.from({ length: MAX_FEEDS + 10 }, (_, i) => `https://f${i}.example.com/rss`)
   assert.equal(feedUrls(many).length, MAX_FEEDS)
   assert.deepEqual(feedUrls([FEED, FEED, 'ftp://x.example.com/', 42, 'https://', null]), [FEED])
   assert.deepEqual(feedUrls({}), [])
