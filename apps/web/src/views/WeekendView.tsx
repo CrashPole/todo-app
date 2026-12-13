@@ -1,13 +1,14 @@
-// Weekend tab: Parties and Culture picks for the coming Friday–Sunday in a typed city.
+// Weekend tab: an Overview of the events you saved, and Parties and Culture picks for the coming Friday–Sunday in a typed city.
 // Device location never leaves the device — only the typed city and short interest chips
 // are sent to the `weekend` Edge Function. Saved events live in Supabase + localStorage so
 // the tab opens immediately; fresh looks run Thursday morning (local) and on "Look again".
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import { Bookmark, Check, ExternalLink, MapPin, Pencil, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
+import { Bookmark, Check, ExternalLink, MapPin, Pencil, Plus, RefreshCw, Sparkles, Ticket, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { isDone } from '../lib/logic.ts'
 import { deviceTimeZone } from '../lib/profile.ts'
 import type { WeekendPage } from '../lib/routes.ts'
-import { addTask, useAppState } from '../lib/store.ts'
+import { addTask, deleteItem, setDone, useAppState } from '../lib/store.ts'
 import { supabase } from '../lib/supabase.ts'
 import { showToast } from '../lib/toast.ts'
 import {
@@ -29,6 +30,7 @@ import {
   readWeekendResponse,
   safeEventLink,
   sameInterests,
+  savedByDay,
   toggleInterest,
   visibleEvents,
   writeWeekendCache,
@@ -81,8 +83,11 @@ async function readInvokeError(error: unknown): Promise<string> {
   return "Couldn't look for weekend events right now. Try again shortly."
 }
 
-export function WeekendView({ page }: { page: WeekendPage }) {
-  const { userId, profile } = useAppState()
+export function WeekendView({ page: route }: { page: WeekendPage }) {
+  const { userId, profile, items, ready } = useAppState()
+  // The Overview shows what you saved from both lists; the rest of the page is one list.
+  const overview = route === 'overview'
+  const page: WeekendCategory = route === 'overview' ? 'parties' : route
   const timeZone = profile?.time_zone || deviceTimeZone()
   const weekend = useMemo(() => comingWeekend(new Date(), timeZone), [timeZone])
 
@@ -240,7 +245,7 @@ export function WeekendView({ page }: { page: WeekendPage }) {
 
   // Automatically look once per (weekend, tab, city) when a look is due (first look or Thursday morning).
   useEffect(() => {
-    if (!loaded || missingTables || looking || !prefs.city) return
+    if (overview || !loaded || missingTables || looking || !prefs.city) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     const key = `${weekend.friday}:${page}:${prefs.city.toLowerCase()}`
     if (autoLookedKey.current === key) return
@@ -248,7 +253,7 @@ export function WeekendView({ page }: { page: WeekendPage }) {
       autoLookedKey.current = key
       void runLook(page, false)
     }
-  }, [loaded, missingTables, looking, prefs.city, currentLook, currentInterests, weekend, page, timeZone, runLook])
+  }, [overview, loaded, missingTables, looking, prefs.city, currentLook, currentInterests, weekend, page, timeZone, runLook])
 
   const savePrefs = useCallback(
     async (next: WeekendPrefs): Promise<boolean> => {
@@ -311,10 +316,13 @@ export function WeekendView({ page }: { page: WeekendPage }) {
     await savePrefs(nextPrefs)
   }
 
+  const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
+
   const handleSaveEvent = async (ev: WeekendEvent) => {
-    if (savingId || ev.decision === 'saved') return
+    if (savingId) return
+    if (ev.decision === 'saved' && ev.item_id && itemsById.has(ev.item_id)) return
     setSavingId(ev.id)
-    const taskId = await addTask(eventTaskInput(ev))
+    const taskId = await addTask(eventTaskInput(ev, weekend.today))
     if (!taskId) {
       setSavingId(null)
       return
@@ -333,10 +341,30 @@ export function WeekendView({ page }: { page: WeekendPage }) {
       showToast('Added to To do, but could not mark as saved')
       return
     }
-    showToast(`Saved: ${ev.name}`, {
-      label: 'Open To do',
-      run: () => (window.location.hash = '#now'),
+    showToast(ev.decision === 'saved' ? 'Ticket to-do added to Do' : `Saved to your weekend, with a ticket to-do: ${ev.name}`, {
+      label: overview ? 'Open Do' : 'See weekend',
+      run: () => (window.location.hash = overview ? '#now' : '#weekend'),
     })
+  }
+
+  // Removing a saved event puts it back in its list and deletes its ticket to-do if still open
+  // (that toast can undo it); a to-do already ticked off stays.
+  const handleRemoveSaved = async (ev: WeekendEvent) => {
+    const item = ev.item_id ? itemsById.get(ev.item_id) : undefined
+    const nextEvents = events.map((row) =>
+      row.id === ev.id ? { ...row, decision: 'new' as const, item_id: null } : row,
+    )
+    setEvents(nextEvents)
+    persistCache(prefs, nextEvents, looks)
+    const { error } = await supabase.from('weekend_events').update({ decision: 'new', item_id: null }).eq('id', ev.id)
+    if (error) {
+      setEvents(events)
+      persistCache(prefs, events, looks)
+      showToast("Couldn't remove that from your weekend")
+      return
+    }
+    if (item && !isDone(item)) await deleteItem(item.id)
+    else showToast(`Removed from your weekend: ${ev.name}`)
   }
 
   const restoreDismissed = async (eventId: string) => {
@@ -393,6 +421,8 @@ export function WeekendView({ page }: { page: WeekendPage }) {
 
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false
 
+  const plan = useMemo(() => savedByDay(events, weekend.from), [events, weekend.from])
+
   if (missingTables) {
     return (
       <section className="weekend-view">
@@ -402,6 +432,119 @@ export function WeekendView({ page }: { page: WeekendPage }) {
             Apply the latest database migration and deploy the <code>weekend</code> function, then reload this tab.
           </p>
         </div>
+      </section>
+    )
+  }
+
+  if (overview) {
+    return (
+      <section className="weekend-view" aria-labelledby="weekend-heading">
+        <header className="weekend-head">
+          <div className="weekend-title-block">
+            <p className="weekend-dates">{rangeLabel}</p>
+            <h1 className="page-title" id="weekend-heading">
+              Your weekend
+            </h1>
+            <p className="muted small weekend-lead">
+              What you saved from Parties and Culture, by day. Each one has a to-do in Do to get the tickets.
+            </p>
+          </div>
+        </header>
+
+        {errorMsg && (
+          <div className="weekend-banner" role="alert">
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {plan.length === 0 ? (
+          loaded || events.length > 0 ? (
+            <div className="weekend-empty">
+              <p className="muted">
+                Nothing saved for this weekend yet. Save events from Parties or Culture and they show up here, with a to-do to get the tickets.
+              </p>
+              <div className="weekend-overview-links">
+                <a className="keep small" href="#parties">
+                  Find parties
+                </a>
+                <a className="ghost small" href="#culture">
+                  Find culture
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="weekend-empty" role="status" aria-busy="true">
+              <p className="muted">Loading your weekend…</p>
+            </div>
+          )
+        ) : (
+          plan.map(({ day, events: dayEvents }) => (
+            <section key={day} className="weekend-day" aria-label={formatEventWhen(day, null)}>
+              <h2 className="weekend-day-head">{formatEventWhen(day, null)}</h2>
+              <ul className="weekend-list">
+                {dayEvents.map((ev) => {
+                  const href = safeEventLink(ev.link)
+                  const item = ev.item_id ? itemsById.get(ev.item_id) : undefined
+                  const sorted = item ? isDone(item) : false
+                  return (
+                    <li key={ev.id} className="weekend-card saved">
+                      <div className="weekend-card-top">
+                        <span className="weekend-when">
+                          {ev.start_time ?? 'Time not listed'} · {ev.category === 'parties' ? 'Party' : 'Culture'}
+                        </span>
+                        {ev.price && <span className="weekend-price">{ev.price}</span>}
+                      </div>
+                      {href ? (
+                        <a className="weekend-name" href={href} target="_blank" rel="noreferrer noopener">
+                          {ev.name}
+                        </a>
+                      ) : (
+                        <span className="weekend-name">{ev.name}</span>
+                      )}
+                      <p className="weekend-venue muted small">
+                        <MapPin size={13} />
+                        <span>{ev.venue}</span>
+                      </p>
+                      <div className="weekend-actions">
+                        {item ? (
+                          <button
+                            type="button"
+                            className={sorted ? 'keep small weekend-ticket done' : 'ghost small weekend-ticket'}
+                            aria-pressed={sorted}
+                            onClick={() => void setDone(item, !sorted)}
+                          >
+                            {sorted ? <Check size={14} /> : <Ticket size={14} />}
+                            {sorted ? 'Tickets sorted' : 'Tickets to get'}
+                          </button>
+                        ) : ready ? (
+                          <button
+                            type="button"
+                            className="ghost small"
+                            disabled={savingId === ev.id}
+                            onClick={() => void handleSaveEvent(ev)}
+                          >
+                            <Plus size={14} />
+                            {savingId === ev.id ? 'Adding…' : 'Ticket to-do'}
+                          </button>
+                        ) : null}
+                        <button type="button" className="ghost small" onClick={() => void handleRemoveSaved(ev)}>
+                          <X size={14} />
+                          Remove
+                        </button>
+                        {href && (
+                          <a className="ghost small weekend-ext" href={href} target="_blank" rel="noreferrer noopener">
+                            <ExternalLink size={13} />
+                            <span>{eventHost(href)}</span>
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))
+        )}
       </section>
     )
   }
@@ -610,7 +753,7 @@ export function WeekendView({ page }: { page: WeekendPage }) {
                     {ev.reason && <p className="weekend-reason">{ev.reason}</p>}
                     <div className="weekend-actions">
                       {saved ? (
-                        <a className="ghost small weekend-saved-badge" href="#now">
+                        <a className="ghost small weekend-saved-badge" href="#weekend" title="See your weekend">
                           <Check size={14} />
                           Saved
                         </a>

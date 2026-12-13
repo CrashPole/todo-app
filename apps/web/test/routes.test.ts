@@ -54,12 +54,15 @@ describe('parseRoute', () => {
     expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     // Weekend tab: Parties and Culture.
-    expect(parseRoute('#weekend')).toEqual({ tab: 'weekend', page: 'parties' })
+    // Weekend opens on the Overview of saved events.
+    expect(parseRoute('#weekend')).toEqual({ tab: 'weekend', page: 'overview' })
+    expect(parseRoute('#weekend/overview')).toEqual({ tab: 'weekend', page: 'overview' })
     expect(parseRoute('#weekend/parties')).toEqual({ tab: 'weekend', page: 'parties' })
     expect(parseRoute('#weekend/culture')).toEqual({ tab: 'weekend', page: 'culture' })
-    expect(parseRoute('#weekend/other')).toEqual({ tab: 'weekend', page: 'parties' })
+    expect(parseRoute('#weekend/other')).toEqual({ tab: 'weekend', page: 'overview' })
     expect(parseRoute('#parties')).toEqual({ tab: 'weekend', page: 'parties' })
     expect(parseRoute('#culture')).toEqual({ tab: 'weekend', page: 'culture' })
+    expect(parseRoute(weekendHref('overview'))).toEqual({ tab: 'weekend', page: 'overview' })
     expect(parseRoute(weekendHref('parties'))).toEqual({ tab: 'weekend', page: 'parties' })
     expect(parseRoute(weekendHref('culture'))).toEqual({ tab: 'weekend', page: 'culture' })
     // Gratitude is the Turkish prayer tab; it opens on the prayer times.
@@ -118,7 +121,8 @@ describe('doSubTab and routeKey', () => {
     expect(routeKey(parseRoute('#numbers'))).toBe('numbers')
     expect(routeKey(parseRoute(''))).toBe('today')
     expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#habits')))
-    expect(routeKey(parseRoute('#weekend'))).toBe('weekend/parties')
+    expect(routeKey(parseRoute('#weekend'))).toBe('weekend/overview')
+    expect(routeKey(parseRoute('#parties'))).toBe('weekend/parties')
     expect(routeKey(parseRoute('#culture'))).toBe('weekend/culture')
     expect(routeKey(parseRoute('#gratitude'))).toBe('gratitude/vakitler')
   })

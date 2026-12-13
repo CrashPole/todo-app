@@ -267,14 +267,55 @@ export function visibleEvents(
 }
 
 /** Converts a Weekend event into a task with its date and https:// link. */
-export function eventTaskInput(ev: Pick<WeekendEvent, 'name' | 'venue' | 'starts_on' | 'start_time' | 'price' | 'link'>): NewTask {
-  const details = [ev.venue, ev.start_time, ev.price].filter(Boolean).join(' · ')
+/** True when the price says the event costs nothing. */
+export function isFreeEvent(price: string | null | undefined): boolean {
+  return /\b(free|gratis|gratuit|kostenlos|ücretsiz|bedava)\b/i.test(price ?? '')
+}
+
+/** When to get the tickets: the day before the event, or today if that has passed. */
+export function ticketDueOn(startsOn: DateOnly, today?: DateOnly): DateOnly {
+  const before = addDays(startsOn, -1)
+  return today && before < today ? today : before
+}
+
+/**
+ * The to-do a saved event makes: "Buy tickets: …" ("Get tickets: …" when it is free), due the day
+ * before, with the venue, day and price as its note and the event's link.
+ */
+export function eventTaskInput(
+  ev: Pick<WeekendEvent, 'name' | 'venue' | 'starts_on' | 'start_time' | 'price' | 'link'>,
+  today?: DateOnly,
+): NewTask {
+  const details = [ev.venue, formatEventWhen(ev.starts_on, ev.start_time), ev.price].filter(Boolean).join(' · ')
   return {
-    title: ev.name,
-    dueOn: ev.starts_on,
+    title: `${isFreeEvent(ev.price) ? 'Get' : 'Buy'} tickets: ${ev.name}`,
+    dueOn: ticketDueOn(ev.starts_on, today),
     body: details || null,
     url: safeEventLink(ev.link),
   }
+}
+
+/** The Overview: saved events from today on, both lists, grouped by day in time order. */
+export function savedByDay(
+  events: readonly WeekendEvent[],
+  fromDate: DateOnly,
+): { day: DateOnly; events: WeekendEvent[] }[] {
+  const saved = events
+    .filter((ev) => ev.decision === 'saved' && ev.starts_on >= fromDate && safeEventLink(ev.link))
+    .slice()
+    .sort(
+      (a, b) =>
+        a.starts_on.localeCompare(b.starts_on) ||
+        (a.start_time ?? '99:99').localeCompare(b.start_time ?? '99:99') ||
+        a.name.localeCompare(b.name),
+    )
+  const days: { day: DateOnly; events: WeekendEvent[] }[] = []
+  for (const ev of saved) {
+    const last = days[days.length - 1]
+    if (last && last.day === ev.starts_on) last.events.push(ev)
+    else days.push({ day: ev.starts_on, events: [ev] })
+  }
+  return days
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

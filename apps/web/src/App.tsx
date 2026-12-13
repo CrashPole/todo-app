@@ -189,6 +189,7 @@ const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
 }
 
 const WEEKEND_LABELS: Record<(typeof WEEKEND_PAGES)[number], string> = {
+  overview: 'Overview',
   parties: 'Parties',
   culture: 'Culture',
 }

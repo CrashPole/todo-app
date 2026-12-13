@@ -2,7 +2,7 @@
 // Every hash the app has ever used keeps working: #now, #categories/<key>, #ideas,
 // #reading/<status>, #jobs, #dumps and #settings land on their page inside the new tabs.
 // #quotes, #news, #papers and #shelf open those pages in Read. #weather opens the weather detail from Today.
-// #weekend (#parties, #culture) opens the Weekend tab.
+// #weekend (the Overview of saved events; #parties, #culture) opens the Weekend tab.
 // Numbers sits under Settings (#numbers). #gratitude opens the Gratitude tab (namaz vakitleri,
 // kıble, dini günler and kaza takibi, in Turkish), on its prayer times.
 
@@ -21,7 +21,7 @@ export const PRACTICE_PAGES = ['meditate', 'gym', 'journal', 'habits'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
 /** The pages inside the Weekend tab, in the order of its sub-tabs. */
-export const WEEKEND_PAGES = ['parties', 'culture'] as const
+export const WEEKEND_PAGES = ['overview', 'parties', 'culture'] as const
 export type WeekendPage = (typeof WEEKEND_PAGES)[number]
 
 /** The pages inside the Gratitude tab, in the order of its sub-tabs. */
@@ -74,7 +74,8 @@ function practicePage(page: string | undefined): PracticePage {
 }
 
 function weekendPage(page: string | undefined): WeekendPage {
-  return page?.toLowerCase() === 'culture' ? 'culture' : 'parties'
+  const p = page?.toLowerCase()
+  return p === 'parties' || p === 'culture' ? p : 'overview'
 }
 
 function gratitudePage(page: string | undefined): GratitudePage {
@@ -177,7 +178,7 @@ export function practiceHref(page: PracticePage): string {
 
 /** The hash for a Weekend page. */
 export function weekendHref(page: WeekendPage): string {
-  return page === 'parties' ? '#weekend' : `#${page}`
+  return page === 'overview' ? '#weekend' : `#${page}`
 }
 
 /** The hash for a Gratitude page. */
