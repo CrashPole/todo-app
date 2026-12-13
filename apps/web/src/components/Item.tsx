@@ -1,14 +1,14 @@
 // An item as a row (check circle, title, quiet details) that opens into an editor, plus
 // the small pickers used by both the row editor and the "Just sorted" tray. A task the owner
-// hasn't kept yet shows in the lists with a "New" mark and a Keep button; changing it from a
-// list keeps it too, while changes in the tray leave it there for review.
+// hasn't kept yet shows in the lists with a "New" mark; changing it from a list keeps it, while
+// changes in the tray leave it there for review. Each open to-do has a button to move it to Urgent.
 import { getKind, KINDS } from '@kuteos/core'
 import type { CategoryRow, ItemRow, Priority } from '@kuteos/core'
-import { Check, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Check, Flag, FlagOff, Trash2 } from 'lucide-react'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { dueLabel, isDone, keepPatch, kindPatch, localDate, statusPatch, type ItemPatch } from '../lib/logic.ts'
+import { dueLabel, inTaskLists, isDone, isUrgent, keepPatch, kindPatch, localDate, statusPatch, type ItemPatch } from '../lib/logic.ts'
 import { personPatch, PRIORITIES } from '../lib/details.ts'
-import { acceptItems, deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
+import { deleteItem, setDone, updateItem, useAppState } from '../lib/store.ts'
 import { NamedIcon } from './icons.tsx'
 import { RelatedPanel } from './Related.tsx'
 
@@ -160,13 +160,6 @@ export function ItemMeta({
   if (due) parts.push(<span key="due" className={`due due-${due.tone}`}>{due.text}</span>)
   if (item.person) parts.push(<span key="person">{item.person}</span>)
   if (item.priority === 'high') parts.push(<span key="prio" className="high">High</span>)
-  if (item.pinned) {
-    parts.push(
-      <span key="pin" className="pinned" aria-label="Pinned">
-        <Pin size={12} />
-      </span>,
-    )
-  }
   if (!parts.length) return null
   return <div className="meta">{parts}</div>
 }
@@ -199,21 +192,35 @@ export function ItemRowView({ item, showCategory = true }: { item: ItemRow; show
             <span className="item-title">{item.title}</span>
             <ItemMeta item={item} showCategory={showCategory} showNew />
           </button>
-          {!item.reviewed && (
-            <button
-              type="button"
-              className="keep keep-row"
-              aria-label={`Keep "${item.title}"`}
-              onClick={() => void acceptItems([item.id])}
-            >
-              <Check size={14} strokeWidth={2.4} />
-              Keep
-            </button>
-          )}
+          <UrgentButton item={item} />
         </div>
         {open && <ItemEditor item={item} onClose={() => setOpen(false)} />}
       </li>
     </KeepOnChange.Provider>
+  )
+}
+
+/**
+ * Moves an open to-do into Urgent (it then shows on Today too), or back out. Shown on rows that
+ * aren't urgent yet, and on flagged ones to unflag them; due dates and high priority make a row
+ * urgent on their own, so those have nothing to undo here.
+ */
+function UrgentButton({ item }: { item: ItemRow }) {
+  if (!inTaskLists(item) || isDone(item)) return null
+  const flagged = item.pinned
+  if (!flagged && isUrgent(item, localDate())) return null
+  return (
+    <button
+      type="button"
+      className={flagged ? 'keep keep-row urgent-row is-on' : 'keep keep-row urgent-row'}
+      aria-pressed={flagged}
+      aria-label={flagged ? `Take "${item.title}" out of Urgent` : `Move "${item.title}" to Urgent`}
+      title={flagged ? 'Take out of Urgent' : 'Move to Urgent'}
+      onClick={() => void updateItem(item.id, keepPatch(item, { pinned: !flagged }))}
+    >
+      <Flag size={14} strokeWidth={2.4} fill={flagged ? 'currentColor' : 'none'} aria-hidden="true" />
+      {!flagged && 'Urgent'}
+    </button>
   )
 }
 
@@ -367,8 +374,8 @@ export function ItemEditor({ item, onClose }: { item: ItemRow; onClose: () => vo
       <RelatedPanel item={item} />
       <div className="editor-actions">
         <button type="button" className="ghost" onClick={() => save({ pinned: !item.pinned })}>
-          {item.pinned ? <PinOff size={16} /> : <Pin size={16} />}
-          {item.pinned ? 'Unpin' : 'Pin to Now'}
+          {item.pinned ? <FlagOff size={16} /> : <Flag size={16} />}
+          {item.pinned ? 'Take out of Urgent' : 'Move to Urgent'}
         </button>
         <button type="button" className="ghost danger" onClick={() => void deleteItem(item.id)}>
           <Trash2 size={16} />

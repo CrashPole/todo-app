@@ -48,7 +48,9 @@ describe('parseRoute', () => {
     expect(parseRoute('#shelf')).toEqual({ tab: 'read', page: 'shelf', sub: null })
     expect(parseRoute('#read/shelf')).toEqual({ tab: 'read', page: 'shelf', sub: null })
     expect(parseRoute(readHref('shelf'))).toEqual({ tab: 'read', page: 'shelf', sub: null })
-    expect(parseRoute('#practice')).toEqual({ tab: 'practice', page: 'habits' })
+    expect(parseRoute('#practice')).toEqual({ tab: 'practice', page: 'meditate' })
+    expect(parseRoute('#habits')).toEqual({ tab: 'practice', page: 'habits' })
+    expect(parseRoute('#practice/habits')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     // Gratitude is the Turkish prayer tab; it opens on the prayer times.
@@ -63,11 +65,11 @@ describe('parseRoute', () => {
     for (const page of ['vakitler', 'kible', 'dini-gunler', 'kaza'] as const) {
       expect(parseRoute(gratitudeHref(page))).toEqual({ tab: 'gratitude', page })
     }
-    expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'habits' })
+    expect(parseRoute('#practice/gratitude')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#journal')).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute('#practice/journal')).toEqual({ tab: 'practice', page: 'journal' })
     expect(parseRoute(practiceHref('journal'))).toEqual({ tab: 'practice', page: 'journal' })
-    expect(parseRoute('#practice/other')).toEqual({ tab: 'practice', page: 'habits' })
+    expect(parseRoute('#practice/other')).toEqual({ tab: 'practice', page: 'meditate' })
     // Numbers sits under Settings.
     expect(parseRoute('#numbers')).toEqual({ tab: null, page: 'numbers' })
     expect(parseRoute('#settings/numbers')).toEqual({ tab: null, page: 'numbers' })
@@ -102,7 +104,7 @@ describe('doSubTab and routeKey', () => {
     expect(routeKey(parseRoute('#settings'))).toBe('settings')
     expect(routeKey(parseRoute('#numbers'))).toBe('numbers')
     expect(routeKey(parseRoute(''))).toBe('today')
-    expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#meditate')))
+    expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#habits')))
     expect(routeKey(parseRoute('#gratitude'))).toBe('gratitude/vakitler')
   })
 
@@ -117,7 +119,8 @@ describe('the floating new dump button', () => {
     expect(showsDumpButton(parseRoute('#today'))).toBe(true)
     expect(showsDumpButton(parseRoute('#weather'))).toBe(true)
     expect(showsDumpButton(parseRoute('#reading'))).toBe(true)
-    expect(showsDumpButton(parseRoute('#practice'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#habits'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#practice'))).toBe(false)
     expect(showsDumpButton(parseRoute('#numbers'))).toBe(true)
     expect(showsDumpButton(parseRoute('#categories'))).toBe(true)
     expect(showsDumpButton(parseRoute('#now'))).toBe(false)

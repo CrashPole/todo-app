@@ -16,7 +16,7 @@ export const READ_PAGES = ['reading', 'quotes', 'news', 'papers', 'shelf'] as co
 export type ReadPage = (typeof READ_PAGES)[number]
 
 /** The pages inside the Practice tab. */
-export const PRACTICE_PAGES = ['habits', 'meditate', 'journal'] as const
+export const PRACTICE_PAGES = ['meditate', 'journal', 'habits'] as const
 export type PracticePage = (typeof PRACTICE_PAGES)[number]
 
 /** The pages inside the Gratitude tab, in the order of its sub-tabs. */
@@ -64,7 +64,7 @@ function doRoute(page: string | undefined, sub: string | undefined): Route {
 
 function practicePage(page: string | undefined): PracticePage {
   const p = page?.toLowerCase()
-  return p === 'meditate' || p === 'journal' ? p : 'habits'
+  return p === 'habits' || p === 'journal' ? p : 'meditate'
 }
 
 function gratitudePage(page: string | undefined): GratitudePage {
@@ -88,6 +88,7 @@ export function parseRoute(hash: string): Route {
       return { tab: 'practice', page: practicePage(rest[0]) }
     case 'meditate':
     case 'journal':
+    case 'habits':
       return { tab: 'practice', page: first }
     case 'gratitude':
       return { tab: 'gratitude', page: gratitudePage(rest[0]) }
@@ -154,7 +155,7 @@ export function doSubTab(page: DoPage): (typeof DO_PAGES)[number] {
 
 /** The hash for a Practice page. */
 export function practiceHref(page: PracticePage): string {
-  return page === 'habits' ? '#practice' : `#${page}`
+  return page === 'meditate' ? '#practice' : `#${page}`
 }
 
 /** The hash for a Gratitude page. */

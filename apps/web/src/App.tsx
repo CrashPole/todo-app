@@ -1,5 +1,6 @@
 import { BookOpen, ChartColumn, CircleUser, ListChecks, LogOut, MoonStar, Plus, Search, Settings, Sprout, Sun } from 'lucide-react'
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazyView, preloadWhenIdle } from './lib/lazyView.tsx'
 import { Auth, NewPassword } from './components/Auth.tsx'
 import { DumpModal } from './components/DumpModal.tsx'
 import { SearchModal } from './components/SearchModal.tsx'
@@ -33,21 +34,24 @@ import { WeatherView } from './components/Weather.tsx'
 
 // Load every view that isn't the first screen (Today) on demand.
 // Workbox still precaches every split chunk in the background so the offline app shell works.
-const NowView = lazy(() => import('./views/NowView.tsx').then((m) => ({ default: m.NowView })))
-const CategoriesView = lazy(() => import('./views/CategoriesView.tsx').then((m) => ({ default: m.CategoriesView })))
-const IdeasView = lazy(() => import('./views/IdeasView.tsx').then((m) => ({ default: m.IdeasView })))
-const JobsView = lazy(() => import('./views/JobsView.tsx').then((m) => ({ default: m.JobsView })))
-const DumpsView = lazy(() => import('./views/DumpsView.tsx').then((m) => ({ default: m.DumpsView })))
-const ReadingView = lazy(() => import('./views/ReadingView.tsx').then((m) => ({ default: m.ReadingView })))
-const QuotesView = lazy(() => import('./views/QuotesView.tsx').then((m) => ({ default: m.QuotesView })))
-const PapersView = lazy(() => import('./views/PapersView.tsx').then((m) => ({ default: m.PapersView })))
-const ShelfView = lazy(() => import('./views/ShelfView.tsx').then((m) => ({ default: m.ShelfView })))
-const PracticeView = lazy(() => import('./views/PracticeView.tsx').then((m) => ({ default: m.PracticeView })))
-const MeditateView = lazy(() => import('./views/MeditateView.tsx').then((m) => ({ default: m.MeditateView })))
-const JournalView = lazy(() => import('./views/JournalView.tsx').then((m) => ({ default: m.JournalView })))
-const GratitudeView = lazy(() => import('./views/GratitudeView.tsx').then((m) => ({ default: m.GratitudeView })))
-const NumbersView = lazy(() => import('./views/NumbersView.tsx').then((m) => ({ default: m.NumbersView })))
-const SettingsView = lazy(() => import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView })))
+const NowView = lazyView(() => import('./views/NowView.tsx').then((m) => m.NowView))
+const CategoriesView = lazyView(() => import('./views/CategoriesView.tsx').then((m) => m.CategoriesView))
+const IdeasView = lazyView(() => import('./views/IdeasView.tsx').then((m) => m.IdeasView))
+const JobsView = lazyView(() => import('./views/JobsView.tsx').then((m) => m.JobsView))
+const DumpsView = lazyView(() => import('./views/DumpsView.tsx').then((m) => m.DumpsView))
+const ReadingView = lazyView(() => import('./views/ReadingView.tsx').then((m) => m.ReadingView))
+const QuotesView = lazyView(() => import('./views/QuotesView.tsx').then((m) => m.QuotesView))
+const PapersView = lazyView(() => import('./views/PapersView.tsx').then((m) => m.PapersView))
+const ShelfView = lazyView(() => import('./views/ShelfView.tsx').then((m) => m.ShelfView))
+const PracticeView = lazyView(() => import('./views/PracticeView.tsx').then((m) => m.PracticeView))
+const MeditateView = lazyView(() => import('./views/MeditateView.tsx').then((m) => m.MeditateView))
+const JournalView = lazyView(() => import('./views/JournalView.tsx').then((m) => m.JournalView))
+const GratitudeView = lazyView(() => import('./views/GratitudeView.tsx').then((m) => m.GratitudeView))
+const NumbersView = lazyView(() => import('./views/NumbersView.tsx').then((m) => m.NumbersView))
+const SettingsView = lazyView(() => import('./views/SettingsView.tsx').then((m) => m.SettingsView))
+
+/** Every page, loaded ahead while idle so the first open of a tab is instant. */
+const VIEWS = [NowView, CategoriesView, IdeasView, JobsView, DumpsView, ReadingView, QuotesView, PapersView, ShelfView, PracticeView, MeditateView, JournalView, GratitudeView, NumbersView, SettingsView]
 
 class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -86,6 +90,8 @@ export function App() {
   const [recovering, setRecovering] = useState(false)
   // Whoever was signed in last on this device: their cached data shows while sign-in is checked.
   const [cachedUser] = useState(lastUser)
+
+  useEffect(() => preloadWhenIdle(VIEWS), [])
 
   useEffect(() => {
     if (cachedUser) openUser(cachedUser)
@@ -171,9 +177,9 @@ const READ_LABELS: Record<(typeof READ_PAGES)[number], string> = {
 }
 
 const PRACTICE_LABELS: Record<(typeof PRACTICE_PAGES)[number], string> = {
-  habits: 'Habits',
   meditate: 'Meditate',
   journal: 'Journal',
+  habits: 'Habits',
 }
 
 /** The Gratitude tab is in Turkish. */

@@ -2,7 +2,7 @@
 // finished. At the top, the suggestion of the week with its reason, always a real title found in
 // Open Library or the Apple Podcasts directory (see supabase/functions/shelf-suggest).
 import { weekStart, type ItemRow } from '@kuteos/core'
-import { Check, ExternalLink, Pencil, Play, Plus, RefreshCw, Undo2 } from 'lucide-react'
+import { Check, ExternalLink, Headphones, Pencil, Play, Plus, RefreshCw, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ItemEditor } from '../components/Item.tsx'
 import { statusPatch } from '../lib/logic.ts'
@@ -21,6 +21,7 @@ import {
   shelfCounts,
   shelfList,
   SOURCE_LABELS,
+  spotifySearchUrl,
   statusLabel,
   type BookFormat,
   type ShelfPick,
@@ -127,6 +128,7 @@ function Suggestion({ items }: { items: ItemRow[] }) {
                 <ExternalLink size={14} />
                 {SOURCE_LABELS[pick.source]}
               </a>
+              <SpotifyLink title={pick.title} creator={pick.creator} format={pick.format} />
             </div>
           </div>
         </div>
@@ -184,6 +186,17 @@ function BookForm() {
   )
 }
 
+/** Finds it on Spotify: the podcast, the audiobook, or a book's audiobook version. */
+function SpotifyLink({ title, creator, format }: { title: string; creator: string | null; format: BookFormat }) {
+  const what = format === 'podcast' ? 'this podcast' : format === 'audiobook' ? 'this audiobook' : 'an audiobook of this book'
+  return (
+    <a className="ghost small" href={spotifySearchUrl(title, creator)} target="_blank" rel="noreferrer noopener" title={`Look for ${what} on Spotify`}>
+      <Headphones size={14} />
+      Spotify
+    </a>
+  )
+}
+
 function BookCard({ item }: { item: ItemRow }) {
   const [editing, setEditing] = useState(false)
   const format = bookFormat(item)
@@ -235,6 +248,7 @@ function BookCard({ item }: { item: ItemRow }) {
             ))}
           </select>
         </label>
+        {status !== 'done' && <SpotifyLink title={item.title} creator={bookAuthor(item)} format={format} />}
         <button type="button" className="ghost small" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
           <Pencil size={14} />
           Edit

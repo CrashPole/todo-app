@@ -135,3 +135,14 @@ describe('readPick', () => {
     expect(readPick({ pick: { ...pick, cover_url: 'data:image/png;base64,x' } })?.cover_url).toBeNull()
   })
 })
+
+describe('finding it on Spotify', () => {
+  it('searches for the title and creator, safely encoded', async () => {
+    const { spotifySearchUrl } = await import('../src/lib/shelf.ts')
+    expect(spotifySearchUrl('Thinking, Fast and Slow', 'Daniel Kahneman')).toBe(
+      'https://open.spotify.com/search/Thinking%2C%20Fast%20and%20Slow%20Daniel%20Kahneman',
+    )
+    expect(spotifySearchUrl('  Hard   Fork ', null)).toBe('https://open.spotify.com/search/Hard%20Fork')
+    expect(spotifySearchUrl('a/b?c#d', '')).toBe('https://open.spotify.com/search/a%2Fb%3Fc%23d')
+  })
+})

@@ -211,7 +211,7 @@ describe('reminderFor', () => {
     const m = reminderFor(habit({ key: 'meditate', name: 'Meditate', source: 'auto', routine: 'morning' }), 'morning')
     expect(m).toMatchObject({ href: '#meditate', action: 'Start', hint: 'Morning routine' })
     expect(reminderFor(habit({ key: 'read', name: 'Read', source: 'auto' }), 'day')).toMatchObject({ href: '#reading' })
-    expect(reminderFor(habit({ key: 'run', name: 'Run', source: 'auto' }), 'day')).toMatchObject({ href: '#practice' })
+    expect(reminderFor(habit({ key: 'run', name: 'Run', source: 'auto' }), 'day')).toMatchObject({ href: '#habits' })
   })
 
   it('says "Journal tonight" in the evening only', () => {
