@@ -66,6 +66,17 @@ export interface SorterNewCategory {
   reason: string
 }
 
+/** Sets the user logged in a dump ("squats 3x5 at 80"), saved to their Gym page. */
+export interface SorterGymSet {
+  exercise: string
+  sets: number
+  reps: number
+  /** Kilograms; null for bodyweight. */
+  weight: number | null
+  /** The day it was done when the dump says another day; null for the dump's own day. */
+  done_on: string | null
+}
+
 export interface SorterOutput {
   /** Photo dumps only: what the pages say, line by line, written out before sorting. */
   transcript?: string
@@ -73,6 +84,8 @@ export interface SorterOutput {
   items: SorterItem[]
   links: SorterLink[]
   new_categories: SorterNewCategory[]
+  /** Missing in answers from before gym logging; read as none. */
+  gym_sets?: SorterGymSet[]
 }
 
 // ---------------------------------------------------------------------------

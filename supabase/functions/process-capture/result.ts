@@ -4,6 +4,7 @@ import type {
   Priority,
   Scope,
   SorterContract,
+  SorterGymSet,
   SorterItem,
   SorterLink,
   SorterNewCategory,
@@ -99,6 +100,28 @@ export function parseSorterOutput(text: string, contract: SorterContract): Sorte
     })
     .filter((c) => c.name.length > 0)
 
+  // Gym sets are a bonus: a line that doesn't make sense is skipped, never the whole dump.
+  const gymSets: SorterGymSet[] = (Array.isArray(root.gym_sets) ? root.gym_sets : [])
+    .flatMap((value): SorterGymSet[] => {
+      if (!value || typeof value !== 'object') return []
+      const g = value as Record<string, unknown>
+      const exercise = typeof g.exercise === 'string' ? g.exercise.replace(/\s+/g, ' ').trim().slice(0, 60) : ''
+      const sets = Math.round(Number(g.sets))
+      const reps = Math.round(Number(g.reps))
+      const weight = Number(g.weight_kg)
+      if (!exercise || !Number.isFinite(sets) || sets < 1 || !Number.isFinite(reps) || reps < 0) return []
+      return [
+        {
+          exercise,
+          sets: Math.min(20, sets),
+          reps: Math.min(1000, reps),
+          weight: Number.isFinite(weight) && weight > 0 ? Math.min(2000, Math.round(weight * 4) / 4) : null,
+          done_on: validDate(nullableText(g.done_on)),
+        },
+      ]
+    })
+    .slice(0, 40)
+
   return {
     // Only asked for with photos; kept as written, apart from blank lines at either end.
     ...(typeof root.transcript === 'string' ? { transcript: root.transcript.replace(/^\s*\n|\s+$/g, '') } : {}),
@@ -106,6 +129,8 @@ export function parseSorterOutput(text: string, contract: SorterContract): Sorte
     items,
     links,
     new_categories: newCategories,
+    // Only when asked for (answers from before gym logging have none).
+    ...(Array.isArray(root.gym_sets) ? { gym_sets: gymSets } : {}),
   }
 }
 

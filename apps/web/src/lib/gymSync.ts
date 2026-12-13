@@ -5,7 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { addDays } from '@kuteos/core'
 import { readRoutine, sameExercise, type GymRoutine, type GymSet } from './gym.ts'
-import { habitToday, useAppState } from './store.ts'
+import { GYM_LOGGED_EVENT, habitToday, useAppState } from './store.ts'
 import { supabase } from './supabase.ts'
 import { showToast } from './toast.ts'
 
@@ -124,6 +124,14 @@ export function refreshGym(): Promise<void> {
     }
   })()
   return fetching
+}
+
+// A dump that logged sets: fetch them now, or on the next look if nothing is showing gym data.
+if (typeof window !== 'undefined') {
+  window.addEventListener(GYM_LOGGED_EVENT, () => {
+    lastFetch = 0
+    void refreshGym()
+  })
 }
 
 function useUser(userId: string | null) {
