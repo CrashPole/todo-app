@@ -31,3 +31,10 @@ describe('the desktop app', () => {
     expect(isDesktop).toBe(false)
   })
 })
+
+describe('links that ask for a new window', () => {
+  it('go to the browser instead of being dropped', () => {
+    expect(rust).toContain('.on_new_window(move |url, _features| {')
+    expect(rust).toMatch(/on_new_window[\s\S]*opens_in_browser\(&url\)[\s\S]*open_url\(url\.as_str\(\)[\s\S]*NewWindowResponse::Deny/)
+  })
+})

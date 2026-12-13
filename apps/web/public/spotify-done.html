@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Spotify · Kuteos</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #f7f7f5; color: #1c1c1e; }
+    main { max-width: 22rem; padding: 2rem 1.5rem; text-align: center; }
+    img { width: 48px; height: 48px; }
+    h1 { font-size: 1.25rem; margin: 1rem 0 .5rem; }
+    p { margin: 0 0 1.25rem; line-height: 1.5; color: #5c5c62; }
+    a { display: inline-block; padding: .7rem 1.2rem; border-radius: 999px; background: #1c1c1e; color: #fff; text-decoration: none; font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0a0a0c; color: #f2f2f4; }
+      p { color: #a1a1a8; }
+      a { background: #f2f2f4; color: #0a0a0c; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/logo.svg" alt="">
+    <h1 id="title">Spotify</h1>
+    <p id="text">Back to Kuteos.</p>
+    <a href="/#shelf">Open Kuteos</a>
+  </main>
+  <script>
+    // The spotify function sends the sign-in here with #ok or #error=<reason>.
+    var hash = location.hash.slice(1)
+    var reason = (hash.match(/^error=([\w-]{1,40})$/) || [])[1]
+    var title = document.getElementById('title')
+    var text = document.getElementById('text')
+    if (hash === 'ok') {
+      title.textContent = 'Spotify is connected'
+      text.textContent = 'Your Shelf now shows audiobooks, episodes and podcasts from Spotify. You can close this tab.'
+    } else if (reason === 'access_denied') {
+      title.textContent = 'Nothing was connected'
+      text.textContent = 'You said no on Spotify, so Kuteos has no access. You can connect any time from Read → Shelf.'
+    } else if (reason === 'expired' || reason === 'state') {
+      title.textContent = 'That link ran out'
+      text.textContent = 'Sign-in links work once, for 15 minutes. Press Connect Spotify on Read → Shelf again.'
+    } else if (reason) {
+      title.textContent = 'Spotify didn’t connect'
+      text.textContent = 'Something went wrong on the way back. Try Connect Spotify on Read → Shelf again.'
+    }
+  </script>
+</body>
+</html>
