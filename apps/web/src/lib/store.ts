@@ -1263,19 +1263,22 @@ export async function addTask(input: NewTask): Promise<string | null> {
   const fields = taskFields(input)
   if (!fields) return null
   const now = new Date().toISOString()
+  const dataPayload: Record<string, unknown> = fields.url
+    ? { effort: null, recurring: null, url: fields.url }
+    : { effort: null, recurring: null }
   const row: ItemRow = {
     id: uuid(),
     user_id: state.userId,
     capture_id: null,
     kind: 'task',
     title: fields.title,
-    body: null,
+    body: fields.body ?? null,
     category_id: fields.category_id,
     status: 'open',
     due_on: fields.due_on,
     person: null,
     priority: fields.priority,
-    data: { effort: null, recurring: null },
+    data: dataPayload,
     reviewed: true,
     pinned: false,
     created_at: now,
@@ -1290,6 +1293,7 @@ export async function addTask(input: NewTask): Promise<string | null> {
       id: row.id,
       kind: row.kind,
       title: row.title,
+      body: row.body,
       category_id: row.category_id,
       status: row.status,
       due_on: row.due_on,

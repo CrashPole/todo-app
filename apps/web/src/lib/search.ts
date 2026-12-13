@@ -28,6 +28,8 @@ export const QUICK_PAGES: readonly QuickPage[] = [
   { id: 'practice', label: 'Habits', section: 'Practice', href: '#habits', keywords: ['routine', 'streaks', 'daily', 'morning', 'evening'] },
   { id: 'meditate', label: 'Meditate', section: 'Practice', href: '#meditate', keywords: ['timer', 'breath', 'breathing', 'mindfulness', 'calm'] },
   { id: 'journal', label: 'Journal', section: 'Practice', href: '#journal', keywords: ['diary', 'writing', 'affirmations', 'story', 'reflect'] },
+  { id: 'weekend', label: 'Parties', section: 'Weekend', href: '#weekend', keywords: ['weekend', 'club', 'dj', 'concerts', 'festivals', 'music', 'nightlife', 'events', 'going out'] },
+  { id: 'culture', label: 'Culture', section: 'Weekend', href: '#culture', keywords: ['weekend', 'exhibitions', 'museums', 'theatre', 'film', 'talks', 'classical', 'art', 'events'] },
   { id: 'vakitler', label: 'Namaz vakitleri', section: 'Gratitude', href: '#gratitude', keywords: ['prayer', 'times', 'namaz', 'vakit', 'ezan', 'imsak', 'iftar', 'ramazan', 'diyanet'] },
   { id: 'kible', label: 'Kıble', section: 'Gratitude', href: '#kible', keywords: ['qibla', 'kible', 'compass', 'pusula', 'mecca', 'kaaba', 'kabe'] },
   { id: 'dini-gunler', label: 'Dini Günler', section: 'Gratitude', href: '#dini-gunler', keywords: ['religious', 'days', 'holidays', 'kandil', 'bayram', 'ramazan', 'calendar', 'takvim'] },

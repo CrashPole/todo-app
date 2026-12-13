@@ -860,3 +860,126 @@ describe('spotify tokens', () => {
     await expect(as(A, 'delete from spotify_tokens')).rejects.toThrow(/permission denied/)
   })
 })
+
+describe('weekend prefs, events, looks and daily limit', () => {
+  const FRI = '2026-12-18'
+  const addEvent = (user: string | null, extra: Record<string, unknown> = {}) => {
+    const row = {
+      weekend_start: FRI,
+      category: 'parties',
+      city: 'Brussels',
+      name: 'Late Night Techno',
+      venue: 'Fuse',
+      starts_on: '2026-12-19',
+      start_time: '23:00',
+      price: '€18',
+      reason: 'Matches techno in Brussels.',
+      link: 'https://fuse.be/events/late-night-techno',
+      ...extra,
+    }
+    const cols = Object.keys(row)
+    return as<{ id: string; user_id: string; decision: string }>(
+      user,
+      `insert into weekend_events (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')}) returning id, user_id, decision`,
+      Object.values(row),
+    )
+  }
+
+  it('stores per-user weekend preferences privately', async () => {
+    const [row] = await as<{ user_id: string; city: string; parties_interests: string[] }>(
+      A,
+      `insert into weekend_prefs (city, parties_interests, culture_interests)
+       values ('Brussels', array['techno', 'jazz'], array['contemporary art'])
+       returning user_id, city, parties_interests`,
+    )
+    expect(row).toEqual({ user_id: A, city: 'Brussels', parties_interests: ['techno', 'jazz'] })
+    expect(await as(B, 'select * from weekend_prefs')).toHaveLength(0)
+    await expect(as(null, 'select * from weekend_prefs')).rejects.toThrow(/permission denied/)
+    await expect(
+      as(B, `insert into weekend_prefs (user_id, city) values ($1, 'Paris')`, [A]),
+    ).rejects.toThrow(/row-level security/)
+  })
+
+  it('enforces Friday weekend_start, Fri-Sun dates, https links, and valid categories/times', async () => {
+    const [ok] = await addEvent(A)
+    expect(ok.user_id).toBe(A)
+    expect(ok.decision).toBe('new')
+
+    // Duplicate link in same weekend + category refused
+    await expect(addEvent(A)).rejects.toThrow(/duplicate key/)
+    // Non-Friday weekend_start refused (Saturday 2026-12-19)
+    await expect(addEvent(A, { weekend_start: '2026-12-19', link: 'https://fuse.be/e2' })).rejects.toThrow(/check constraint/)
+    // Date outside Fri..Sun refused (Monday 2026-12-21)
+    await expect(addEvent(A, { starts_on: '2026-12-21', link: 'https://fuse.be/e3' })).rejects.toThrow(/check constraint/)
+    // Non-https links refused
+    await expect(addEvent(A, { link: 'http://fuse.be/e4' })).rejects.toThrow(/check constraint/)
+    await expect(addEvent(A, { link: 'javascript:alert(1)' })).rejects.toThrow(/check constraint/)
+    // Invalid category or bad time refused
+    await expect(addEvent(A, { category: 'sports', link: 'https://fuse.be/e5' })).rejects.toThrow(/check constraint/)
+    await expect(addEvent(A, { start_time: '25:00', link: 'https://fuse.be/e6' })).rejects.toThrow(/check constraint/)
+    // All-day culture event (null time, null price) allowed
+    const [cult] = await addEvent(A, {
+      category: 'culture',
+      name: 'Retrospective',
+      venue: 'Bozar',
+      starts_on: FRI,
+      start_time: null,
+      price: null,
+      link: 'https://bozar.be/en/calendar/retrospective',
+    })
+    expect(cult.user_id).toBe(A)
+  })
+
+  it('lets the owner update only decision and item_id, and keeps events private across users', async () => {
+    const [task] = await as<{ id: string }>(
+      A,
+      `insert into items (kind, title, status) values ('task', 'Late Night Techno', 'open') returning id`,
+    )
+    const [updated] = await as<{ decision: string; item_id: string }>(
+      A,
+      `update weekend_events set decision = 'saved', item_id = $1 where category = 'parties' returning decision, item_id`,
+      [task.id],
+    )
+    expect(updated).toEqual({ decision: 'saved', item_id: task.id })
+
+    // Cannot edit event fields directly
+    await expect(as(A, `update weekend_events set name = 'Hacked' where category = 'parties'`)).rejects.toThrow(/permission denied/)
+    await expect(as(A, `update weekend_events set link = 'https://evil.example/' where category = 'parties'`)).rejects.toThrow(/permission denied/)
+
+    // Another user cannot see, modify, or point at A's task
+    expect(await as(B, 'select * from weekend_events')).toHaveLength(0)
+    await expect(as(null, 'select * from weekend_events')).rejects.toThrow(/permission denied/)
+    const [bEv] = await addEvent(B, { link: 'https://fuse.be/events/b-only' })
+    await expect(as(B, `update weekend_events set item_id = $1 where id = $2`, [task.id, bEv.id])).rejects.toThrow(/foreign key/)
+
+    // Deleting A's task leaves the event with item_id = null
+    await as(A, 'delete from items where id = $1', [task.id])
+    const [after] = await as<{ decision: string; item_id: string | null }>(
+      A,
+      `select decision, item_id from weekend_events where category = 'parties'`,
+    )
+    expect(after).toEqual({ decision: 'saved', item_id: null })
+  })
+
+  it('tracks looks per user and enforces take_weekend_slot daily limit', async () => {
+    await as(
+      A,
+      `insert into weekend_looks (weekend_start, category, city, interests) values ($1, 'parties', 'Brussels', array['techno'])`,
+      [FRI],
+    )
+    expect(await as(B, 'select * from weekend_looks')).toHaveLength(0)
+    await expect(as(null, 'select * from weekend_looks')).rejects.toThrow(/permission denied/)
+
+    // Usage table itself is inaccessible directly
+    await expect(as(A, 'select * from weekend_usage')).rejects.toThrow(/permission denied/)
+    await expect(as(null, 'select take_weekend_slot(2)')).rejects.toThrow(/permission denied/)
+
+    // Allows up to daily_limit per user, then refuses, independently per user
+    const take = (user: string, limit: number) =>
+      as<{ ok: boolean }>(user, 'select take_weekend_slot($1) as ok', [limit]).then((r) => r[0].ok)
+    expect(await take(A, 2)).toBe(true)
+    expect(await take(A, 2)).toBe(true)
+    expect(await take(A, 2)).toBe(false)
+    expect(await take(B, 2)).toBe(true)
+  })
+})

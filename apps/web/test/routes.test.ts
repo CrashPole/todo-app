@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doSubTab, gratitudeHref, parseRoute, practiceHref, readHref, routeKey, settingsHref, showsDumpButton, TAB_HREF } from '../src/lib/routes.ts'
+import { doSubTab, gratitudeHref, parseRoute, practiceHref, readHref, routeKey, settingsHref, showsDumpButton, TAB_HREF, weekendHref } from '../src/lib/routes.ts'
 
 describe('parseRoute', () => {
   it('opens the weather detail from Today', () => {
@@ -53,6 +53,15 @@ describe('parseRoute', () => {
     expect(parseRoute('#practice/habits')).toEqual({ tab: 'practice', page: 'habits' })
     expect(parseRoute('#meditate')).toEqual({ tab: 'practice', page: 'meditate' })
     expect(parseRoute('#practice/meditate')).toEqual({ tab: 'practice', page: 'meditate' })
+    // Weekend tab: Parties and Culture.
+    expect(parseRoute('#weekend')).toEqual({ tab: 'weekend', page: 'parties' })
+    expect(parseRoute('#weekend/parties')).toEqual({ tab: 'weekend', page: 'parties' })
+    expect(parseRoute('#weekend/culture')).toEqual({ tab: 'weekend', page: 'culture' })
+    expect(parseRoute('#weekend/other')).toEqual({ tab: 'weekend', page: 'parties' })
+    expect(parseRoute('#parties')).toEqual({ tab: 'weekend', page: 'parties' })
+    expect(parseRoute('#culture')).toEqual({ tab: 'weekend', page: 'culture' })
+    expect(parseRoute(weekendHref('parties'))).toEqual({ tab: 'weekend', page: 'parties' })
+    expect(parseRoute(weekendHref('culture'))).toEqual({ tab: 'weekend', page: 'culture' })
     // Gratitude is the Turkish prayer tab; it opens on the prayer times.
     expect(parseRoute('#gratitude')).toEqual({ tab: 'gratitude', page: 'vakitler' })
     expect(parseRoute('#gratitude/kible')).toEqual({ tab: 'gratitude', page: 'kible' })
@@ -87,8 +96,9 @@ describe('parseRoute', () => {
     expect(parseRoute(TAB_HREF.do).tab).toBe('do')
     expect(parseRoute(TAB_HREF.read).tab).toBe('read')
     expect(parseRoute(TAB_HREF.practice).tab).toBe('practice')
+    expect(parseRoute(TAB_HREF.weekend).tab).toBe('weekend')
     expect(parseRoute(TAB_HREF.gratitude).tab).toBe('gratitude')
-    expect(Object.keys(TAB_HREF)).toEqual(['today', 'do', 'read', 'practice', 'gratitude'])
+    expect(Object.keys(TAB_HREF)).toEqual(['today', 'do', 'read', 'practice', 'weekend', 'gratitude'])
   })
 })
 
@@ -105,6 +115,8 @@ describe('doSubTab and routeKey', () => {
     expect(routeKey(parseRoute('#numbers'))).toBe('numbers')
     expect(routeKey(parseRoute(''))).toBe('today')
     expect(routeKey(parseRoute('#practice'))).not.toBe(routeKey(parseRoute('#habits')))
+    expect(routeKey(parseRoute('#weekend'))).toBe('weekend/parties')
+    expect(routeKey(parseRoute('#culture'))).toBe('weekend/culture')
     expect(routeKey(parseRoute('#gratitude'))).toBe('gratitude/vakitler')
   })
 
@@ -126,6 +138,8 @@ describe('the floating new dump button', () => {
     expect(showsDumpButton(parseRoute('#now'))).toBe(false)
     expect(showsDumpButton(parseRoute('#meditate'))).toBe(false)
     expect(showsDumpButton(parseRoute('#gratitude'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#weekend'))).toBe(true)
+    expect(showsDumpButton(parseRoute('#culture'))).toBe(true)
     expect(showsDumpButton(parseRoute('#kible'))).toBe(false)
   })
 })

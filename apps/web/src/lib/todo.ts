@@ -12,6 +12,10 @@ export interface NewTask {
   dueOn?: DateOnly | null
   /** Flagged: it shows under Urgent until it is done. */
   urgent?: boolean
+  /** Optional short note saved as the task body (e.g. venue and time from Weekend). */
+  body?: string | null
+  /** Optional link (`https://` or `http://`) attached to the task in `data.url`. */
+  url?: string | null
 }
 
 export interface TaskFields {
@@ -19,6 +23,8 @@ export interface TaskFields {
   category_id: string | null
   due_on: DateOnly | null
   priority: Priority
+  body?: string
+  url?: string
 }
 
 /** The title of a to-do typed by hand: one line, spaces tidied, at most 300 characters. Null when empty. */
@@ -32,12 +38,17 @@ export function taskFields(input: NewTask): TaskFields | null {
   const title = taskTitle(input.title)
   if (!title) return null
   const due = input.dueOn && /^\d{4}-\d{2}-\d{2}$/.test(input.dueOn) ? input.dueOn : null
-  return {
+  const fields: TaskFields = {
     title,
     category_id: input.categoryId || null,
     due_on: due,
     priority: input.urgent ? 'high' : 'normal',
   }
+  const body = typeof input.body === 'string' ? input.body.replace(/\s+/g, ' ').trim().slice(0, 1000).trim() : ''
+  if (body) fields.body = body
+  const url = typeof input.url === 'string' ? input.url.trim() : ''
+  if (/^https?:\/\//i.test(url)) fields.url = url
+  return fields
 }
 
 /** The categories a to-do can go under: the active life categories, in their own order. */
