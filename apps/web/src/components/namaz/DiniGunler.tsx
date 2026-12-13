@@ -110,7 +110,7 @@ export function DiniGunler() {
       {menu && (
         <div className="dini-menu namaz-card">
           <p className="small">
-            Takviminize abone olun: günler takviminizde görünür, Diyanet'in {last}'e kadarki listesiyle.
+            Takviminize abone olun: Diyanet'in {last} yılı sonuna kadarki dini günleri takviminizde görünür.
           </p>
           <a className="dini-menu-item" href={links.webcal}>
             <CalendarPlus size={16} aria-hidden="true" />
@@ -150,8 +150,8 @@ export function DiniGunler() {
                     <h3 className="dini-name">{d.name}</h3>
                     <p className="dini-date">{longDate(d.date)}</p>
                     <p className="dini-hicri">{hicriText(d.hicri)}</p>
+                    <span className="dini-until">{until === 'Bugün' || until === 'Yarın' ? until : `${until} sonra`}</span>
                   </div>
-                  <span className="dini-until">{until === 'Bugün' || until === 'Yarın' ? until : `${until} sonra`}</span>
                 </article>
               </li>
             )

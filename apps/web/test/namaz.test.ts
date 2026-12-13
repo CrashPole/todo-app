@@ -152,6 +152,7 @@ describe("Diyanet's capital names", () => {
     expect(titleCase('LIEGE')).toBe('Liege')
     expect(titleCase('BADEN WURTTEMBERG')).toBe('Baden Wurttemberg')
     expect(titleCase('Gent')).toBe('Gent')
+    expect(titleCase('ABD')).toBe('ABD')
     expect(plain('Belçika')).toBe(plain('BELCIKA'))
     expect(plain('Türkiye')).toBe(plain('TÜRKİYE'))
     const results = [

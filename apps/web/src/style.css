@@ -6404,9 +6404,9 @@ a.read-title:hover {
 
 .dini-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
-  align-items: center;
+  align-items: start;
   padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
 }
 
@@ -6452,7 +6452,9 @@ a.read-title:hover {
 }
 
 .dini-until {
-  padding: 4px 10px;
+  justify-self: start;
+  margin-top: 6px;
+  padding: 3px 10px;
   border-radius: var(--radius-pill);
   background: var(--namaz-soft);
   color: var(--namaz);
@@ -6465,10 +6467,5 @@ a.read-title:hover {
 @media (max-width: 380px) {
   .namaz-strip-time {
     font-size: 0.85rem;
-  }
-
-  .dini-until {
-    white-space: normal;
-    max-width: 72px;
   }
 }
