@@ -1,7 +1,8 @@
 // Checks the links Gemini gives for weekend events, and repairs broken ones.
 //
 // With Search grounding Gemini only sees Google's redirect links, so it often names the right site
-// with a made-up path, which leads to "page not found". Each link is fetched (plain GETs, no paid
+// with a made-up path, which leads to "page not found", or a made-up id that opens another event
+// (a deep link whose page title shares no word with the event's name counts as broken too). Each link is fetched (plain GETs, no paid
 // API). A broken one is replaced, in this order, by: a real page Google found for the event, a
 // matching link on the site's home page, or the home page itself. Failing all of these, the event
 // is dropped. Bot walls (401, 403, 412, 429…), server errors and timeouts count as "unknown" and keep
@@ -78,6 +79,46 @@ export function titleOf(html: string): string {
 }
 
 const segments = (url: string) => new URL(url).pathname.split('/').filter(Boolean)
+
+const decodeEntities = (s: string) =>
+  s
+    .replace(/&amp;|&#38;/gi, '&')
+    .replace(/&quot;|&#34;/gi, '"')
+    .replace(/&#39;|&apos;|&#x27;/gi, "'")
+    .replace(/&nbsp;|&#160;/gi, ' ')
+
+const wordsOf = (s: string) => new Set(fold(decodeEntities(s)).split(' ').filter((w) => w.length >= 3 || /^\d{2,}$/.test(w)))
+
+/** What a page says it is about: its title, og:title and first heading. */
+export function pageHeadline(html: string): string {
+  const og =
+    /<meta[^>]+property\s*=\s*["']og:title["'][^>]*content\s*=\s*["']([^"']*)/i.exec(html)?.[1] ??
+    /<meta[^>]+content\s*=\s*["']([^"']*)["'][^>]*property\s*=\s*["']og:title["']/i.exec(html)?.[1] ??
+    ''
+  const h1 = (/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? '').replace(/<[^>]+>/g, ' ')
+  return [titleOf(html), og, h1].join(' ').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * True when a deep link opens a page about something else: what the page says it is about shares
+ * no word with the event's name, yet names at least three other things (so a page titled only with
+ * the site's name, as some apps have, is given the benefit of the doubt).
+ */
+export function aboutSomethingElse(name: string, link: string, html: string): boolean {
+  let deep: boolean
+  try {
+    deep = segments(link).length >= 2
+  } catch {
+    return false
+  }
+  const wanted = nameWords(name)
+  if (!deep || wanted.length === 0) return false
+  const said = wordsOf(pageHeadline(html))
+  if (wanted.some((w) => said.has(w))) return false
+  const host = fold(parseHttpsHost(link) ?? '').split(' ')
+  const other = [...said].filter((w) => !host.some((h) => h.includes(w) || w.includes(h)))
+  return other.length >= 3
+}
 
 /** A deep link that lands on the front page (or a language root like /en/) was not found. */
 function landedOnFront(from: string, to: string): boolean {
@@ -260,7 +301,9 @@ export async function repairLink(
   const works = async (url: string | null): Promise<string | null> => {
     if (!url || tried.has(url.toLowerCase())) return null
     tried.add(url.toLowerCase())
-    return (await fetchPage(url, fetch)).state === 'broken' ? null : url
+    const page = await fetchPage(url, fetch)
+    if (page.state === 'broken' || (page.state === 'ok' && aboutSomethingElse(ev.name, url, page.html))) return null
+    return url
   }
 
   // 1. A page Google really found for it: on the same site, or elsewhere if it matches closely.
@@ -314,8 +357,11 @@ export async function verifyEventLinks<T extends { name: string; link: string }>
     })
     const work = (async (): Promise<CheckedLink<T>> => {
       const page = await fetchPage(ev.link, fetch)
-      if (page.state !== 'broken') return keep
+      const wrong = page.state === 'ok' && aboutSomethingElse(ev.name, ev.link, page.html)
+      if (page.state !== 'broken' && !wrong) return keep
       const fixed = await repairLink(ev, grounded, fetch)
+      // Repair can only offer the same address back (a home page): nothing to change then.
+      if (fixed && fixed.toLowerCase() === ev.link.toLowerCase()) return keep
       return { event: ev, link: fixed, changed: true }
     })()
     try {
