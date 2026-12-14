@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { bestMatch, fetchPage, nameWords, pageLinks, resolveGrounding, verifyEventLinks, type Fetch } from '../links.ts'
+import { aboutSomethingElse, bestMatch, fetchPage, nameWords, pageLinks, resolveGrounding, verifyEventLinks, type Fetch } from '../links.ts'
 
 type Reply = { status: number; html?: string; location?: string } | 'dns' | 'timeout'
 
@@ -160,4 +160,39 @@ Deno.test('verifyEventLinks keeps the link when a check runs out of time', async
   const fetch: Fetch = () => new Promise(() => {})
   const checked = await verifyEventLinks([{ name: 'Slow', link: 'https://slow.example/a/b' }], [], fetch, { budgetMs: 20 })
   assert.deepEqual(checked.map((c) => [c.link, c.changed]), [['https://slow.example/a/b', false]])
+})
+
+Deno.test('aboutSomethingElse spots a real page for another event', () => {
+  const porto = page("Jantar Surpresa na Miss'Opo - Porto | Fever")
+  assert.equal(aboutSomethingElse('Candlelight: Musiques de Noël', 'https://feverup.com/m/88636', porto), true)
+  // The right event, by title, og:title or heading.
+  assert.equal(aboutSomethingElse(FERRARI, REAL, page('75 YEARS OF FERRARI IN BELGIUM - A LOVE STORY • Autoworld')), false)
+  assert.equal(
+    aboutSomethingElse('Ali Cherri: Soul Witness', 'https://wiels.org/en/exhibitions/x', '<title>WIELS</title><meta property="og:title" content="Soul Witness">'),
+    false,
+  )
+  assert.equal(aboutSomethingElse('Ali Cherri', 'https://wiels.org/en/exhibitions/x', '<title>Exhibitions</title><h1><span>Ali</span> Cherri</h1>'), false)
+  // A title with only the site's name gets the benefit of the doubt; so does a home page.
+  assert.equal(aboutSomethingElse('Winter Concert', 'https://www.bozar.be/en/calendar/x', page('Bozar Brussels')), false)
+  assert.equal(aboutSomethingElse('BEN plg', 'https://la-madeleine.be/', page('Accueil - La Madeleine, salle de concerts')), false)
+})
+
+Deno.test('verifyEventLinks replaces a page about another event', async () => {
+  const { fetch } = web({
+    'https://feverup.com/m/88636': { status: 200, html: page("Jantar Surpresa na Miss'Opo - Porto | Fever") },
+    'https://feverup.com/': {
+      status: 200,
+      html: page('Fever', '<a href="/m/12345">Candlelight: Musiques de Noël à la Madeleine</a><a href="/m/99">Porto</a>'),
+    },
+    'https://feverup.com/m/12345': { status: 200, html: page('Candlelight: Musiques de Noël | Fever') },
+  })
+  const checked = await verifyEventLinks([{ name: 'Candlelight: Musiques de Noël', link: 'https://feverup.com/m/88636' }], [], fetch)
+  // The home page's links have no words to match here, so it falls back to the home page.
+  assert.deepEqual(checked.map((c) => [c.link, c.changed]), [['https://feverup.com/', true]])
+})
+
+Deno.test('verifyEventLinks leaves a link alone when the only repair is the same address', async () => {
+  const { fetch } = web({ 'https://site.example/': { status: 200, html: page('Something else entirely here today') } })
+  const checked = await verifyEventLinks([{ name: 'Gig', link: 'https://site.example/' }], [], fetch)
+  assert.deepEqual(checked.map((c) => [c.link, c.changed]), [['https://site.example/', false]])
 })
